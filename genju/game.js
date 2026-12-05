@@ -133,7 +133,8 @@ function cardHTML(id, o = {}) {
   const c = CMAP[id], lv = o.lv ?? lvOf(id), locked = o.locked;
   const cls = ['card', c.r, o.size || '', locked ? 'locked' : '', o.cls || ''].join(' ');
   return `<div class="${cls}" data-id="${id}">
-    <img src="img/cards/${id}.jpg" alt="${locked ? '？？？' : c.name}" loading="lazy">
+    <img class="bg" src="img/cards/${id}.jpg" alt="" loading="lazy">
+    <img class="art" src="img/cards/${id}.jpg" alt="${locked ? '？？？' : c.name}" loading="lazy">
     <div class="top"><span class="rb ${c.r}">${c.r}</span><span class="el">${EL[c.el].i}</span></div>
     ${o.isNew ? '<span class="newb">NEW</span>' : (!locked && lv > 1 ? `<span class="lv">Lv.${lv}</span>` : '')}
     ${o.count ? `<span class="cnt">×${o.count}</span>` : ''}
