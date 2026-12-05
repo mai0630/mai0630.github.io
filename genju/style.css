@@ -363,3 +363,11 @@ body.inbattle .handrow .card{width:clamp(54px,14vw,76px)}
 .surrender{white-space:nowrap;flex:none}
 .binfo b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .binfo .muted{white-space:nowrap}
+.card .awk{position:absolute;left:6px;top:30px;z-index:2;font-size:10px;font-weight:900;padding:1px 7px;border-radius:99px;color:#3a2300;
+  background:linear-gradient(90deg,#fff3c4,#ffd66b);box-shadow:0 0 8px #ffd66b}
+.card.sm .awk{top:24px;font-size:9px;padding:0 5px}
+.card.fc .awk{top:20px}
+.card .awk{position:absolute;left:6px;top:30px;z-index:2;font-size:10px;font-weight:900;padding:1px 7px;border-radius:99px;color:#3a2300;
+  background:linear-gradient(90deg,#fff3c4,#ffd66b);box-shadow:0 0 8px #ffd66b}
+.card.sm .awk{top:24px;font-size:9px;padding:0 5px}
+.card.fc .awk{top:20px}
