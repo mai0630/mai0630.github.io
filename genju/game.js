@@ -81,7 +81,7 @@ function freshSave() {
 }
 let S;
 try { S = Object.assign(freshSave(), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { S = freshSave(); }
-const save = () => localStorage.setItem(KEY, JSON.stringify(S));
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 
 // ---------- ユーティリティ ----------
 const $ = s => document.querySelector(s);
@@ -537,9 +537,10 @@ function endBattle() {
 
 // ---------- その他 ----------
 $('#btnSound').onclick = () => { S.sound = !S.sound; save(); render(); SFX.click(); };
+let resetArm = 0;
 $('#btnReset').onclick = () => {
-  if (!confirm('セーブデータをすべて消して最初からやり直しますか？')) return;
-  localStorage.removeItem(KEY); location.reload();
+  if (Date.now() - resetArm > 4000) { resetArm = Date.now(); $('#btnReset').textContent = 'もう一度押すとリセット'; toast('本当に消す場合はもう一度押してください'); return; }
+  try { localStorage.removeItem(KEY); } catch (e) {} location.reload();
 };
 
 function dailyCheck() {
