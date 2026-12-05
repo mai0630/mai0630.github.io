@@ -1,9 +1,9 @@
 'use strict';
 /* =========================================================
-   幻獣覚醒 ‐ GENJUU KAKUSEI ‐  オリジナルカードゲーム
+   幻獣覚醒 ‐ GENJUU KAKUSEI ‐  オリジナルカードゲーム v2
    ========================================================= */
 
-// ---------- データ ----------
+// ---------- 基本データ ----------
 const EL = {
   fire:    { n: '火', i: '🔥' },
   water:   { n: '水', i: '💧' },
@@ -12,40 +12,85 @@ const EL = {
   light:   { n: '光', i: '✨' },
   dark:    { n: '闇', i: '🌙' },
 };
-// 有利な相手（1.5倍）
-const ADV = { fire: ['grass'], grass: ['thunder'], thunder: ['water'], water: ['fire'], light: ['dark'], dark: ['light'] };
-const advOf = (a, b) => ADV[a].includes(b);
+const KEY2EL = { F: 'fire', W: 'water', G: 'grass', T: 'thunder', L: 'light', D: 'dark', '*': 'any' };
+// a が b に強い（b の弱点が a。弱点を突くとダメージ+20）
+const ADV = { fire: 'grass', grass: 'thunder', thunder: 'water', water: 'fire', light: 'dark', dark: 'light' };
+const weakOf = el => Object.keys(ADV).find(k => ADV[k] === el);
+const ICON = e => e === 'any' ? '⚪' : EL[e].i;
+const SERIES = { 1: '第1弾', 2: '第2弾', 3: '第3弾' };
 
-const SKILL = {
-  noweak:   { n: '属性不利を受けない' },
-  adv2:     { n: '有利属性のとき倍率が2倍' },
-  debuff:   { n: '相手のパワーを下げる' },
-  comeback: { n: '負けているときパワーアップ' },
-  first:    { n: '1ラウンド目にパワーアップ' },
+const FX = {
+  heal:    v => `自分のHPを${v}回復`,
+  healAll: v => `自分の幻獣全員のHPを${v}回復`,
+  draw:    v => `山札からカードを${v}枚引く`,
+  coin:    v => `コインを投げてオモテならダメージ+${v}`,
+  snipe:   v => `相手のベンチ全員にも${v}ダメージ`,
+  discard: v => `自分のエネルギーを${v}個トラッシュ`,
 };
 
-const CARDS = [
-  // 第2弾（幻獣覚醒）
-  { id: 'crystal_wolf',  s: 2, r: 'SSR', el: 'water',   atk: 78, name: 'クリスタルウルフ', sk: ['noweak'],       skn: '氷晶の鎧', fl: '氷の結晶をまとう孤高の狼。その牙はどんな属性の守りも砕く。' },
-  { id: 'star_whale',    s: 2, r: 'SSR', el: 'light',   atk: 74, name: 'ホシミクジラ',     sk: ['comeback', 20], skn: '星海の祈り', fl: '星の海を泳ぐ大きなクジラ。仲間がピンチのとき、星々が力を貸す。' },
-  { id: 'flame_lion',    s: 2, r: 'SR',  el: 'fire',    atk: 62, name: 'グレンレオ',       sk: ['adv2'],         skn: '獅子王の咆哮', fl: '黄金の鎧をまとう炎の獅子王。燃えさかるたてがみは誇りの証。' },
-  { id: 'star_owl',      s: 2, r: 'SR',  el: 'dark',    atk: 60, name: 'ホシヨミフクロウ', sk: ['comeback', 12], skn: '夜明けの導き', fl: 'ランタンを手に星を読む魔法使いのフクロウ。夜の森の道しるべ。' },
-  { id: 'leaf_dragon',   s: 2, r: 'R',   el: 'grass',   atk: 46, name: 'ワカバリュウ',     sk: ['first', 8],     skn: '芽吹きの一撃', fl: '花と若葉に包まれた小さな竜。春の訪れとともに目を覚ます。' },
-  { id: 'sakura_rabbit', s: 2, r: 'R',   el: 'grass',   atk: 44, name: 'サクラウサギ',     sk: null,             fl: '桜の花びらをまとうウサギ。ひと跳びごとに春風が舞う。' },
-  // 第1弾
-  { id: 'white_dragon',  s: 1, r: 'SSR', el: 'light',   atk: 76, name: 'ハクギンリュウ',   sk: ['debuff', 12],   skn: '白銀の息吹', fl: '雲海の上に住む白銀の竜。その息吹は相手の闘志をしずめる。' },
-  { id: 'thunder_wolf',  s: 1, r: 'SR',  el: 'thunder', atk: 63, name: 'ライガ',           sk: ['first', 15],    skn: '迅雷', fl: '稲妻とともに駆ける狼。誰よりも速く戦場に現れる。' },
-  { id: 'sky_griffin',   s: 1, r: 'SR',  el: 'thunder', atk: 61, name: 'ソラノグリフ',     sk: ['debuff', 8],    skn: '天空の威圧', fl: '断崖の空を統べるグリフォン。鋭い眼光で相手をすくませる。' },
-  { id: 'moon_cat',      s: 1, r: 'R',   el: 'dark',    atk: 45, name: 'ツキヨネコ',       sk: null,             fl: '満月の夜にだけ姿を見せる黒猫。三日月の模様が光る。' },
-  { id: 'jellyfish',     s: 1, r: 'R',   el: 'water',   atk: 43, name: 'ユメクラゲ',       sk: null,             fl: '夢の海をただようクラゲ。ふれると不思議な夢を見るという。' },
-  { id: 'crystal_golem', s: 1, r: 'R',   el: 'light',   atk: 42, name: 'ショウセキゴーレム', sk: null,           fl: '光る鉱石でできた岩の番人。山奥の遺跡を何百年も守っている。' },
-  { id: 'panda',         s: 1, r: 'N',   el: 'grass',   atk: 33, name: 'タケノコパンダ',   sk: null,             fl: 'ゴーグルとハンマーがトレードマークの冒険家パンダ。' },
-  { id: 'fire_fox',      s: 1, r: 'N',   el: 'fire',    atk: 31, name: 'ホムラギツネ',     sk: null,             fl: 'しっぽの炎がゆらめく元気な子ギツネ。' },
-  { id: 'water_otter',   s: 1, r: 'N',   el: 'water',   atk: 31, name: 'ミズタマラッコ',   sk: null,             fl: '波と泡で遊ぶのが大好きな水の子。' },
-  { id: 'leaf_sprite',   s: 1, r: 'N',   el: 'grass',   atk: 30, name: 'ハナメブキ',       sk: null,             fl: '頭の葉っぱで日なたぼっこする、森の小さな精。' },
+// [id, 弾, レア, 属性, 名前, HP, にげる, 技[[名前, コスト, ダメージ, 効果, 値]], 説明]
+const RAW = [
+  // ===== 第2弾 =====
+  ['crystal_wolf', 2, 'SSR', 'W', 'クリスタルウルフ', 160, 2, [['氷晶の牙', 'W*', 60], ['ダイヤモンドハウル', 'WW**', 150, 'discard', 2]], '氷の結晶をまとう孤高の狼。その牙はどんな守りも砕く。'],
+  ['star_whale', 2, 'SSR', 'L', 'ホシミクジラ', 180, 3, [['星のうた', '**', 30, 'healAll', 30], ['星海のさざなみ', 'LL**', 120, 'snipe', 20]], '星の海を泳ぐ大きなクジラ。仲間がピンチのとき、星々が力を貸す。'],
+  ['flame_lion', 2, 'SR', 'F', 'グレンレオ', 130, 2, [['ほのおのキバ', '**', 40], ['獅子王の咆哮', 'FF*', 110, 'discard', 1]], '黄金の鎧をまとう炎の獅子王。燃えさかるたてがみは誇りの証。'],
+  ['star_owl', 2, 'SR', 'D', 'ホシヨミフクロウ', 100, 1, [['星詠み', '*', 10, 'draw', 2], ['ナイトメアウィング', 'DD*', 90]], 'ランタンを手に星を読む魔法使いのフクロウ。夜の森の道しるべ。'],
+  ['leaf_dragon', 2, 'R', 'G', 'ワカバリュウ', 90, 2, [['つるのムチ', '*', 20], ['若葉のブレス', 'GG*', 80]], '花と若葉に包まれた小さな竜。春の訪れとともに目を覚ます。'],
+  ['sakura_rabbit', 2, 'R', 'G', 'サクラウサギ', 70, 1, [['花びらまい', '*', 20], ['桜のいやし', 'G*', 30, 'healAll', 20]], '桜の花びらをまとうウサギ。ひと跳びごとに春風が舞う。'],
+  // ===== 第1弾 =====
+  ['white_dragon', 1, 'SSR', 'L', 'ハクギンリュウ', 170, 3, [['白銀の息吹', 'L**', 80], ['天翔ける白銀', 'LL**', 160, 'discard', 2]], '雲海の上に住む白銀の竜。その息吹は相手の闘志をしずめる。'],
+  ['thunder_wolf', 1, 'SR', 'T', 'ライガ', 110, 1, [['迅雷', '**', 40], ['ライトニングファング', 'TT*', 100]], '稲妻とともに駆ける狼。誰よりも速く戦場に現れる。'],
+  ['sky_griffin', 1, 'SR', 'T', 'ソラノグリフ', 110, 1, [['疾風', '*', 20, 'snipe', 10], ['天空のかぎ爪', 'T**', 80]], '断崖の空を統べるグリフォン。鋭い眼光で相手をすくませる。'],
+  ['moon_cat', 1, 'R', 'D', 'ツキヨネコ', 80, 1, [['シャドーステップ', '*', 10, 'draw', 1], ['つきよのツメ', 'D*', 30, 'coin', 30]], '満月の夜にだけ姿を見せる黒猫。三日月の模様が光る。'],
+  ['jellyfish', 1, 'R', 'W', 'ユメクラゲ', 70, 1, [['ゆめのしずく', '*', 10, 'draw', 1], ['しびれるしょくしゅ', 'W*', 30, 'snipe', 10]], '夢の海をただようクラゲ。ふれると不思議な夢を見るという。'],
+  ['crystal_golem', 1, 'R', 'L', 'ショウセキゴーレム', 120, 3, [['いわおとし', '**', 30], ['光晶のこぶし', 'L**', 70]], '光る鉱石でできた岩の番人。山奥の遺跡を何百年も守っている。'],
+  ['panda', 1, 'N', 'G', 'タケノコパンダ', 80, 2, [['たけやり', '*', 20], ['ハンマーナックル', 'G**', 60]], 'ゴーグルとハンマーがトレードマークの冒険家パンダ。'],
+  ['fire_fox', 1, 'N', 'F', 'ホムラギツネ', 60, 1, [['たいあたり', '*', 10], ['ひのこ', 'F*', 40]], 'しっぽの炎がゆらめく元気な子ギツネ。'],
+  ['water_otter', 1, 'N', 'W', 'ミズタマラッコ', 70, 1, [['みずあそび', '*', 10], ['アクアジェット', 'W*', 40]], '波と泡で遊ぶのが大好きな水の子。'],
+  ['leaf_sprite', 1, 'N', 'G', 'ハナメブキ', 60, 1, [['こうごうせい', '*', 0, 'heal', 30], ['はっぱカッター', 'G*', 40]], '頭の葉っぱで日なたぼっこする、森の小さな精。'],
+  // ===== 第3弾 =====
+  ['phoenix', 3, 'SSR', 'F', 'ツキヨノホウオウ', 160, 2, [['不死鳥の羽ばたき', 'F**', 70, 'heal', 30], ['紅蓮の月輪', 'FF**', 150, 'discard', 2]], '月夜にだけ舞い降りる炎の鳥。その羽は傷をいやし、闇を焼きはらう。'],
+  ['kitsune', 3, 'SSR', 'D', 'キュウビ', 150, 1, [['狐火', 'D**', 60, 'snipe', 20], ['九尾の幻術', 'DD**', 140, 'coin', 30]], '九本の尾を持つ白狐。紅い組紐に古い術が宿っている。'],
+  ['thunder_dragon', 3, 'SSR', 'T', 'ライジンリュウ', 170, 3, [['雷雲の咆哮', 'T**', 80], ['天雷', 'TT**', 160, 'discard', 2]], '雷雲の中を泳ぐ黄金の竜。ひと吠えで空が光る。'],
+  ['aqua_serpent', 3, 'SR', 'W', 'アオミズチ', 120, 2, [['うずしお', '**', 40], ['蒼き大波', 'WW*', 100]], '清流の底で眠る水の竜。目覚めると川があふれるという。'],
+  ['wave_dragon', 3, 'SR', 'W', 'ナミノリュウ', 130, 2, [['しぶき', '*', 20], ['怒涛', 'W**', 90, 'discard', 1]], '荒れる海の主。大波とともに姿を現す。'],
+  ['crystal_dragon', 3, 'SR', 'W', 'ヒョウショウリュウ', 130, 3, [['氷のつぶて', '**', 40, 'snipe', 10], ['クリスタルブレス', 'WW*', 100]], '氷の結晶でできた竜。息を吐くと辺り一面が凍りつく。'],
+  ['star_deer', 3, 'SR', 'L', 'ホシカゲジカ', 110, 1, [['星の角', '**', 40], ['流星の導き', 'LL*', 90, 'healAll', 10]], '星座の角を持つ白い鹿。迷った旅人を星明かりで導く。'],
+  ['pegasus', 3, 'SR', 'L', 'ニジノペガサス', 110, 1, [['虹のはばたき', '*', 20, 'draw', 1], ['レインボーダイブ', 'L**', 90]], '虹色のたてがみの天馬。空を駆けたあとには虹がかかる。'],
+  ['wind_dragon', 3, 'SR', 'T', 'コガネカゼリュウ', 120, 2, [['つむじ風', '**', 40], ['黄金の竜巻', 'TT*', 100]], '風をまとう黄金の竜。通ったあとにはつむじ風が残る。'],
+  ['qilin', 3, 'SR', 'T', 'コガネキリン', 120, 2, [['瑞雲', '*', 20, 'heal', 20], ['霹靂', 'TT*', 100]], '雲に乗って現れる金色の霊獣。めでたいことの前ぶれとされる。'],
+  ['moss_golem', 3, 'SR', 'G', 'コケノモリビト', 140, 3, [['大地のこぶし', '**', 40], ['森のいかり', 'GG*', 100, 'heal', 20]], '苔むした森の番人。何百年も森を見守ってきた。'],
+  ['snow_leopard', 3, 'R', 'W', 'ユキヒョウ', 90, 1, [['こおりのツメ', '*', 20], ['ふぶき', 'W*', 50]], '雪山に住むしなやかなヒョウ。足音ひとつ立てずに歩く。'],
+  ['moss_turtle', 3, 'R', 'G', 'コケガメ', 120, 3, [['こうらでガード', '*', 10, 'heal', 20], ['たきのぼり', 'G**', 60]], '背中に小さな森を背負った大亀。滝のそばでのんびり暮らす。'],
+  ['koi', 3, 'R', 'F', 'モミジゴイ', 80, 1, [['はねる', '*', 20], ['紅葉のうず', 'F*', 50]], '紅葉の川を泳ぐ鯉。秋になると体が燃えるように色づく。'],
+  ['crystal_fox', 3, 'R', 'L', 'スイショウギツネ', 80, 1, [['きらめき', '*', 20], ['プリズムビーム', 'L*', 50]], '水晶の耳を持つキツネ。光を集めて虹をつくる。'],
+  ['snow_owl', 3, 'R', 'D', 'オーロラフクロウ', 80, 1, [['夜の見張り', '*', 10, 'draw', 1], ['オーロラウィング', 'D*', 50]], 'オーロラの夜に現れるシロフクロウ。'],
+  ['spirit_deer', 3, 'R', 'L', 'セイレイジカ', 90, 1, [['せいれいの歌', '*', 0, 'healAll', 20], ['ひかりの角', 'L*', 50]], '雲の上を歩く精霊の鹿。体は月の光でできている。'],
+  ['gold_drake', 3, 'R', 'T', 'コガネドラ', 80, 1, [['ちいさなツメ', '*', 20], ['ピリピリブレス', 'T*', 50]], '金色の小さなドラゴン。まだ上手に雷を出せない。'],
+  ['fairy_fox', 3, 'R', 'G', 'ハネヨウセイ', 70, 1, [['りんぷん', '*', 10, 'snipe', 10], ['ようせいのいたずら', 'G*', 40, 'coin', 30]], '蝶の羽を持つ森の妖精。いたずらが大好き。'],
+  ['crow', 3, 'R', 'D', 'ヨルガラス', 80, 1, [['つつく', '*', 20], ['やみのはばたき', 'D*', 50]], '夜桜の枝にとまる黒いカラス。闇夜を自由に飛ぶ。'],
+  ['aurora_fox', 3, 'R', 'D', 'オーロラギツネ', 80, 1, [['ゆきあそび', '*', 20], ['極光のまぼろし', 'D*', 40, 'coin', 30]], 'オーロラの下で踊る氷のキツネ。'],
+  ['night_fennec', 3, 'N', 'D', 'ヨイヤミフェネック', 60, 1, [['おおきなみみ', '*', 10, 'draw', 1], ['よいやみダッシュ', 'D*', 30]], '大きな耳で夜の音を聞く小さなキツネ。'],
+  ['red_panda', 3, 'N', 'F', 'モミジレッサー', 70, 1, [['ひっかく', '*', 20], ['もみじびんた', 'F*', 40]], '紅葉の森に住むレッサーパンダ。しっぽのしましまが自慢。'],
+  ['bubble_dragon', 3, 'N', 'W', 'アワワドラ', 70, 1, [['あわ', '*', 10], ['バブルショット', 'W*', 40]], 'あわを吹くのが得意な水の子竜。'],
+  ['hedgehog', 3, 'N', 'G', 'キノコハリネズミ', 70, 2, [['ころがる', '*', 20], ['トゲトゲ', 'G*', 40]], 'キノコの森に住むハリネズミ。'],
+  ['squirrel', 3, 'N', 'G', 'ドングリリス', 60, 1, [['どんぐりなげ', '*', 20], ['ほおぶくろ', 'G*', 20, 'heal', 20]], 'どんぐり集めに夢中なリス。'],
+  ['penguin', 3, 'N', 'W', 'マフラーペンギン', 70, 1, [['すべりこみ', '*', 20], ['こおりのくちばし', 'W*', 40]], 'お気に入りのマフラーを手放さないペンギン。'],
+  ['dolphin', 3, 'N', 'W', 'ユウヒイルカ', 70, 1, [['ジャンプ', '*', 20], ['しおふき', 'W*', 40]], '夕日の海で跳ねる元気なイルカ。'],
+  ['seal', 3, 'N', 'W', 'ユキアザラシ', 80, 2, [['ごろごろ', '*', 20], ['こおりのいき', 'W*', 40]], '流氷の上でオーロラを見るのが好きなアザラシ。'],
+  ['tanuki', 3, 'N', 'D', 'トリイタヌキ', 80, 2, [['はらつづみ', '*', 10, 'heal', 20], ['ばけばけ', 'D*', 40]], '鳥居のそばに住むタヌキ。化けるのはまだ練習中。'],
+  ['crane', 3, 'N', 'L', 'サクラヅル', 60, 1, [['はばたき', '*', 20], ['しらはねの舞', 'L*', 40]], '桜の下で舞うツル。'],
+  ['shiba', 3, 'N', 'F', 'チョウチンシバ', 70, 1, [['かみつく', '*', 20], ['ちょうちんビーム', 'F*', 40]], 'ちょうちんを持って夜道を照らすシバ犬。'],
+  ['axolotl', 3, 'N', 'F', 'モミジウーパー', 60, 1, [['ぷかぷか', '*', 10, 'heal', 20], ['もみじのうず', 'F*', 40]], '紅葉の池に住むピンクのウーパールーパー。'],
+  ['lotus_frog', 3, 'N', 'G', 'ハスカエル', 60, 1, [['はっぱジャンプ', '*', 20], ['はすのしずく', 'G*', 30, 'heal', 10]], '満月の夜、ハスの葉の上で歌うカエル。'],
 ];
+const CARDS = RAW.map(([id, s, r, el, name, hp, rt, atks, fl]) => ({
+  id, s, r, el: KEY2EL[el], name, hp, rt, fl,
+  atks: atks.map(([n, c, d, fx, v]) => ({ n, cost: [...c].map(k => KEY2EL[k]), d, fx, v })),
+}));
 const CMAP = Object.fromEntries(CARDS.map(c => [c.id, c]));
 const RORDER = { N: 0, R: 1, SR: 2, SSR: 3 };
+const ptsOf = id => CMAP[id].r === 'SSR' ? 2 : 1;
 
 const RATES = {
   normal:  [['N', 60], ['R', 27], ['SR', 10], ['SSR', 3]],
@@ -59,29 +104,53 @@ const PACK_VARIANTS = [
   { n: 'フォレスト',   f: 'hue-rotate(215deg) saturate(1.1)' },
   { n: 'スターリー',   f: 'hue-rotate(280deg) saturate(1.2)' },
 ];
+const H = 3600e3, PACK_INTERVAL = 12 * H, PACK_MAX = 2, PICK_INTERVAL = 4 * H;
 
+const D = (...p) => { const o = {}; for (let i = 0; i < p.length; i += 2) o[p[i]] = p[i + 1]; return o; };
+const RENTAL = {
+  blaze: { n: '紅蓮と若葉のデッキ', i: '🔥', types: ['fire', 'grass'],
+    cards: D('fire_fox', 2, 'red_panda', 2, 'shiba', 2, 'koi', 2, 'flame_lion', 2, 'leaf_sprite', 2, 'panda', 2, 'sakura_rabbit', 2, 'leaf_dragon', 2, 'moss_turtle', 2) },
+  storm: { n: '蒼い雷鳴のデッキ', i: '⚡', types: ['water', 'thunder'],
+    cards: D('water_otter', 2, 'penguin', 2, 'dolphin', 2, 'jellyfish', 2, 'snow_leopard', 2, 'gold_drake', 2, 'thunder_wolf', 2, 'sky_griffin', 2, 'bubble_dragon', 2, 'seal', 2) },
+  night: { n: '星と月夜のデッキ', i: '🌙', types: ['light', 'dark'],
+    cards: D('crane', 2, 'night_fennec', 2, 'tanuki', 2, 'moon_cat', 2, 'crow', 2, 'crystal_fox', 2, 'spirit_deer', 2, 'star_owl', 2, 'crystal_golem', 2, 'snow_owl', 2) },
+};
 const DIFFS = {
-  easy: { n: '初級', i: '🐣', cpu: 'もりの見習いテイマー', lv: 1, pick: { N: 4, R: 1 } },
-  mid:  { n: '中級', i: '🦉', cpu: 'ほしよみの魔法使い',   lv: 2, pick: { R: 3, SR: 2 } },
-  hard: { n: '上級', i: '🐉', cpu: '幻獣王の使者',         lv: 3, pick: { SR: 4, SSR: 1 } },
+  easy: { n: '初級', i: '🐣', cpu: 'もりの見習いテイマー', deck: D('fire_fox', 2, 'water_otter', 2, 'leaf_sprite', 2, 'panda', 2, 'squirrel', 2, 'hedgehog', 2, 'lotus_frog', 2, 'penguin', 2, 'sakura_rabbit', 2, 'jellyfish', 2) },
+  mid:  { n: '中級', i: '🦉', cpu: 'ほしよみの魔法使い', deck: D('night_fennec', 2, 'tanuki', 2, 'moon_cat', 2, 'snow_owl', 2, 'crow', 2, 'crystal_fox', 2, 'spirit_deer', 2, 'star_owl', 2, 'star_deer', 2, 'pegasus', 2) },
+  hard: { n: '上級', i: '🐉', cpu: '幻獣王の使者', deck: D('water_otter', 2, 'snow_leopard', 2, 'aqua_serpent', 2, 'crystal_dragon', 2, 'crystal_wolf', 2, 'gold_drake', 2, 'thunder_wolf', 2, 'wind_dragon', 2, 'qilin', 1, 'thunder_dragon', 2, 'jellyfish', 1) },
 };
 
-const LV_MAX = 5, LV_BONUS = 3;
-
-// ---------- セーブデータ ----------
-const KEY = 'genjuu_kakusei_save_v1';
+// ---------- セーブ ----------
+const KEY = 'genjuu_kakusei_save_v2', OLDKEY = 'genjuu_kakusei_save_v1';
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 function freshSave() {
   return {
-    cards: {}, seen: {}, normal: 0, prem: 0, deck: [],
-    stats: { wins: 0, battles: 0, packs: 0, loginDays: 0, lastLogin: '', dw: { easy: 0, mid: 0, hard: 0 }, ssr: 0 },
-    daily: { date: '', battles: 0, wins: 0, packs: 0, claimed: {} },
-    claimed: {}, repBase: 0, sound: true, started: false,
+    cards: {}, normal: 0, prem: 0, hour: 0, star: 0,
+    packBase: Date.now() - PACK_INTERVAL * PACK_MAX, pick: null,
+    myDeck: { cards: {}, types: [] },
+    stats: { wins: 0, battles: 0, packs: 0, loginDays: 0, lastLogin: '', dw: { easy: 0, mid: 0, hard: 0 }, ssr: 0, picks: 0, kos: 0 },
+    daily: { date: '', battles: 0, wins: 0, packs: 0, kos: 0, claimed: {} },
+    claimed: {}, repBase: 0, sound: true, started: false, v2: false,
   };
 }
-let S;
-try { S = Object.assign(freshSave(), JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { S = freshSave(); }
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+function load() {
+  let s = null;
+  try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { s = null; }
+  if (s) { const n = Object.assign(freshSave(), s); n.stats = Object.assign(freshSave().stats, s.stats); n.daily = Object.assign(freshSave().daily, s.daily); return n; }
+  const n = freshSave();
+  try { // 旧バージョンから引き継ぎ
+    const o = JSON.parse(localStorage.getItem(OLDKEY) || 'null');
+    if (o) {
+      n.cards = o.cards || {}; n.normal = o.normal || 0; n.prem = o.prem || 0;
+      Object.assign(n.stats, o.stats || {}); n.stats.dw = Object.assign({ easy: 0, mid: 0, hard: 0 }, (o.stats || {}).dw);
+      n.claimed = o.claimed || {}; n.repBase = o.repBase || 0; n.started = !!o.started; n.sound = o.sound !== false;
+    }
+  } catch (e) { /* ignore */ }
+  return n;
+}
+const S = load();
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* ignore */ } };
 
 // ---------- ユーティリティ ----------
 const $ = s => document.querySelector(s);
@@ -90,10 +159,11 @@ const rnd = a => a[Math.floor(Math.random() * a.length)];
 const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const owned = id => S.cards[id] || 0;
-const lvOf = id => Math.max(1, Math.min(LV_MAX, owned(id)));
-const atkOf = (id, lv = lvOf(id)) => CMAP[id].atk + (lv - 1) * LV_BONUS;
 const totalCards = () => Object.values(S.cards).reduce((a, b) => a + b, 0);
 const kinds = (f = () => true) => CARDS.filter(c => owned(c.id) && f(c)).length;
+const fmtTime = ms => { ms = Math.max(0, ms); const h = Math.floor(ms / H), m = Math.floor(ms % H / 60e3), s = Math.floor(ms % 60e3 / 1e3);
+  return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`; };
+const costHTML = cost => `<span class="costs">${cost.map(e => `<i class="en ${e}">${ICON(e)}</i>`).join('')}</span>`;
 
 function toast(msg) {
   const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg;
@@ -104,7 +174,7 @@ function flash(rainbow) {
   void f.offsetWidth; f.classList.add('go');
 }
 
-// ---------- サウンド（WebAudio） ----------
+// ---------- サウンド ----------
 let AC;
 function tone(freq, dur = .12, type = 'sine', vol = .15, delay = 0) {
   if (!S.sound) return;
@@ -124,70 +194,104 @@ const SFX = {
   tear:  () => { for (let i = 0; i < 6; i++) tone(200 + Math.random() * 300, .05, 'sawtooth', .05, i * .03); },
   win:   () => [392, 523, 659, 784].forEach((f, i) => tone(f, .3, 'square', .07, i * .12)),
   lose:  () => [392, 330, 262].forEach((f, i) => tone(f, .35, 'triangle', .1, i * .15)),
-  hit:   () => tone(180, .15, 'square', .1),
+  hit:   () => tone(150, .18, 'square', .12),
+  heal:  () => [660, 880].forEach((f, i) => tone(f, .2, 'sine', .1, i * .08)),
   get:   () => [784, 988, 1319].forEach((f, i) => tone(f, .2, 'sine', .12, i * .07)),
+  energy:() => tone(880, .12, 'sine', .1),
 };
 
 // ---------- カード描画 ----------
 function cardHTML(id, o = {}) {
-  const c = CMAP[id], lv = o.lv ?? lvOf(id), locked = o.locked;
+  const c = CMAP[id], locked = o.locked;
   const cls = ['card', c.r, o.size || '', locked ? 'locked' : '', o.cls || ''].join(' ');
-  return `<div class="${cls}" data-id="${id}">
-    <img class="bg" src="img/cards/${id}.jpg" alt="" loading="lazy">
-    <img class="art" src="img/cards/${id}.jpg" alt="${locked ? '？？？' : c.name}" loading="lazy">
+  return `<div class="${cls}" data-id="${id}"${o.attr || ''}>
+    <img class="bg" src="img/cards/${id}.jpg" alt="" loading="lazy" draggable="false">
+    <img class="art" src="img/cards/${id}.jpg" alt="${locked ? '？？？' : c.name}" loading="lazy" draggable="false">
     <div class="top"><span class="rb ${c.r}">${c.r}</span><span class="el">${EL[c.el].i}</span></div>
-    ${o.isNew ? '<span class="newb">NEW</span>' : (!locked && lv > 1 ? `<span class="lv">Lv.${lv}</span>` : '')}
+    ${o.isNew ? '<span class="newb">NEW</span>' : ''}
     ${o.count ? `<span class="cnt">×${o.count}</span>` : ''}
     <div class="bot"><div class="nm">${locked ? '？？？' : c.name}</div>
-      <div class="atk"><span>${EL[c.el].n}属性${c.sk ? ' ★' : ''}</span><span>ATK <b>${locked ? '??' : atkOf(id, lv)}</b></span></div></div>
+      <div class="atk"><span>${EL[c.el].n}属性</span><span>HP <b>${locked ? '??' : c.hp}</b></span></div></div>
+    ${o.holo ? '<div class="holo"></div>' : ''}
   </div>`;
 }
 
 // ---------- 画面切り替え ----------
 let current = 'home';
 function go(name) {
-  if (battle && battle.active && name !== 'battle') { toast('バトル中です！'); return; }
+  if (B && B.active && name !== 'battle') { toast('バトル中です！'); return; }
   current = name;
   $$('.screen').forEach(s => s.classList.toggle('on', s.id === 's-' + name));
   $$('nav button').forEach(b => b.classList.toggle('on', b.dataset.go === name));
-  render(); window.scrollTo({ top: 0, behavior: 'smooth' });
+  render(); window.scrollTo({ top: 0 });
 }
 document.addEventListener('click', e => {
   const g = e.target.closest('[data-go]'); if (g) { SFX.click(); go(g.dataset.go); }
 });
-
 function render() {
   $('#cntNormal').textContent = S.normal; $('#cntPrem').textContent = S.prem;
+  $('#cntHour').textContent = S.hour; $('#cntStar').textContent = S.star;
   $('#btnSound').textContent = S.sound ? '🔊' : '🔇';
   $('#questDot').hidden = !QUESTS.some(q => qState(q) === 'ready');
   if (current === 'home') renderHome();
-  if (current === 'pack') renderPack();
   if (current === 'quest') renderQuests();
   if (current === 'book') renderBook();
-  if (current === 'battle' && !(battle && battle.active)) renderBattleSetup();
+  if (current === 'deck') renderDeck();
+  if (current === 'battle' && !(B && B.active)) renderBattleSetup();
 }
 
+// ---------- パック時間 ----------
+const packCharges = () => Math.min(PACK_MAX, Math.floor((Date.now() - S.packBase) / PACK_INTERVAL));
+const nextPackIn = () => PACK_INTERVAL - ((Date.now() - S.packBase) % PACK_INTERVAL);
+function useCharge() {
+  if (packCharges() >= PACK_MAX) S.packBase = Date.now() - PACK_INTERVAL * (PACK_MAX - 1);
+  else S.packBase += PACK_INTERVAL;
+}
+
+// ---------- ホーム ----------
+let packVariant = 0;
+$('#packRow').innerHTML = PACK_VARIANTS.map((v, i) =>
+  `<div class="packsel" data-v="${i}"><img src="img/pack.webp" style="filter:${v.f}" alt="パック ${v.n}" draggable="false"><small>${v.n}</small></div>`).join('');
 function renderHome() {
   $('#stDays').textContent = S.stats.loginDays; $('#stWins').textContent = S.stats.wins;
   $('#stCards').textContent = totalCards(); $('#stPacks').textContent = S.stats.packs;
-  const ready = QUESTS.filter(q => qState(q) === 'ready').length;
-  $('#homeQuest').textContent = ready ? `受け取れる報酬 ${ready}件！` : 'クリアしてパックをゲット';
-  $('#homeBook').textContent = `図鑑 ${kinds()}/${CARDS.length}`;
+  $$('#packRow .packsel').forEach(p => p.classList.toggle('on', +p.dataset.v === packVariant));
+  updateTimer();
+  const t = [];
+  if (S.normal) t.push(`<button class="btn purple small" id="openTicket">🎴 チケットで開ける（${S.normal}）</button>`);
+  if (S.prem) t.push(`<button class="btn red small" id="openPrem">👑 プレミアムパック（${S.prem}）</button>`);
+  $('#ticketRow').innerHTML = t.join('');
+  if (S.normal) $('#openTicket').onclick = () => openPack('normal', 'ticket');
+  if (S.prem) $('#openPrem').onclick = () => openPack('premium', 'ticket');
+  renderPick();
 }
-
-// ---------- パック ----------
-let packVariant = 0;
-function renderPack() {
-  $('#packRow').innerHTML = PACK_VARIANTS.map((v, i) =>
-    `<div class="packsel ${i === packVariant ? 'on' : ''}" data-v="${i}"><img src="img/pack.webp" style="filter:${v.f}" alt="通常パック ${v.n}"><small>${v.n}</small></div>`).join('');
-  $('#openNormal .n').textContent = S.normal; $('#openNormal').disabled = S.normal < 1;
-  $('#openPrem .n').textContent = S.prem; $('#openPrem').disabled = S.prem < 1;
+function updateTimer() {
+  const c = packCharges();
+  $('#charges').innerHTML = Array.from({ length: PACK_MAX }, (_, i) => `<i class="${i < c ? 'full' : ''}"></i>`).join('');
+  $('#timerText').textContent = c >= PACK_MAX ? 'パックが満タンです！' : `次のパックまで ${fmtTime(nextPackIn())}`;
+  $('#timerBar').style.width = c >= PACK_MAX ? '100%' : ((PACK_INTERVAL - nextPackIn()) / PACK_INTERVAL * 100) + '%';
+  $('#openFree').disabled = c < 1;
+  $('#openFree').textContent = c ? `パックを開ける（${c}）` : 'パック回復中…';
+  $('#useHour').disabled = c >= PACK_MAX || S.hour < 1;
+  if (S.pick) $('#pickTimer').textContent = `次のくじまで ${fmtTime(PICK_INTERVAL - (Date.now() - S.pick.at))}`;
 }
 $('#packRow').addEventListener('click', e => {
-  const p = e.target.closest('.packsel'); if (!p) return; SFX.click(); packVariant = +p.dataset.v; renderPack();
+  const p = e.target.closest('.packsel'); if (!p) return; SFX.click(); packVariant = +p.dataset.v; renderHome();
 });
-$('#openNormal').onclick = () => openPack('normal');
-$('#openPrem').onclick = () => openPack('premium');
+$('#openFree').onclick = () => openPack('normal', 'free');
+$('#useHour').onclick = () => {
+  if (S.hour < 1 || packCharges() >= PACK_MAX) return;
+  const use = Math.min(S.hour, Math.ceil(nextPackIn() / H));
+  S.hour -= use; S.packBase -= use * H; save(); SFX.get();
+  toast(`⏳ 砂時計を${use}個使って${use}時間短縮しました`); render();
+};
+$('#btnRates').onclick = () => {
+  const row = t => RATES[t].map(([r, p]) => `<tr><td><span class="rb ${r}">${r}</span></td><td>${CARDS.filter(c => c.r === r).length}種</td><td>${p.toFixed(1)}%</td></tr>`).join('');
+  modal(`<h3>提供割合</h3><div class="muted">1パック5枚。全${CARDS.length}種のカードから出ます（1枚ごとに下の確率でレアリティが決まり、その中から等しい確率で選ばれます）。</div>
+    <b style="display:block;margin-top:10px">通常パック</b><table class="ratetbl">${row('normal')}</table>
+    <b style="display:block;margin-top:10px">プレミアムパック（レア2倍）</b><table class="ratetbl">${row('premium')}</table>
+    <button class="btn" style="margin-top:14px" data-close>とじる</button>`);
+};
 
 function rollRarity(type) {
   let x = Math.random() * 100;
@@ -199,119 +303,213 @@ function drawPack(type) {
   for (let i = 0; i < 5; i++) { const r = rollRarity(type); out.push(rnd(CARDS.filter(c => c.r === r)).id); }
   return out.sort((a, b) => RORDER[CMAP[a].r] - RORDER[CMAP[b].r]);
 }
-
-function openPack(type) {
-  if (type === 'normal' ? S.normal < 1 : S.prem < 1) return;
-  if (type === 'normal') S.normal--; else S.prem--;
-  const ids = drawPack(type);
-  const isNew = ids.map(() => false);
-  const seenNow = {};
-  ids.forEach((id, i) => {
-    if (!owned(id) && !seenNow[id]) { isNew[i] = true; seenNow[id] = 1; }
+function addCards(ids) {
+  const seen = {};
+  return ids.map(id => {
+    const isNew = !owned(id) && !seen[id]; seen[id] = 1;
     S.cards[id] = owned(id) + 1;
     if (CMAP[id].r === 'SSR') S.stats.ssr++;
+    return isNew;
   });
+}
+
+// ---------- パック開封 ----------
+function openPack(type, src) {
+  if (src === 'free') { if (packCharges() < 1) return; useCharge(); }
+  else if (type === 'normal') { if (S.normal < 1) return; S.normal--; }
+  else { if (S.prem < 1) return; S.prem--; }
+  const ids = drawPack(type);
+  const isNew = addCards(ids);
   S.stats.packs++; S.daily.packs++;
-  if (S.deck.length < 5) autoDeck(true);
   save();
 
   const ov = $('#ovOpen');
-  const src = type === 'premium' ? 'img/pack2.webp' : 'img/pack.webp';
+  const img = type === 'premium' ? 'img/pack2.webp' : 'img/pack.webp';
   const filt = type === 'premium' ? 'none' : PACK_VARIANTS[packVariant].f;
   ov.innerHTML = `
     <div class="packwrap" id="pw">
-      <img src="${src}" style="filter:${filt}" id="pwBody" alt="パック">
-      <div class="tear"><img src="${src}" style="filter:${filt}" alt=""></div>
+      <img src="${img}" style="filter:${filt}" id="pwBody" alt="パック" draggable="false">
+      <div class="tear"><img src="${img}" style="filter:${filt}" alt="" draggable="false"></div>
+      <div class="cutline"></div><div class="cuttrail" id="trail"></div>
     </div>
-    <div class="hint">▼ タップして開封 ▼</div>`;
+    <div class="hint">◀ 指で横になぞって開封 ▶</div>`;
   ov.classList.add('on');
-  const pw = $('#pw');
-  pw.onclick = async () => {
-    pw.onclick = null; pw.classList.add('shake'); SFX.tear();
-    await sleep(650);
-    pw.classList.remove('shake'); pw.classList.add('torn');
-    $('#pwBody').style.clipPath = 'inset(9% 0 0 0)';
+  const pw = $('#pw'), trail = $('#trail');
+  let sx = null, done = false;
+  const cut = async () => {
+    if (done) return; done = true;
+    trail.style.width = '92%'; SFX.tear();
+    pw.classList.add('shake'); await sleep(350); pw.classList.remove('shake');
+    pw.classList.add('torn'); $('#pwBody').style.clipPath = 'inset(9% 0 0 0)';
     const best = Math.max(...ids.map(id => RORDER[CMAP[id].r]));
     await sleep(450); flash(best === 3); if (best >= 2) SFX.rare();
     await sleep(250);
-    showReveal(ids, isNew, type);
+    stackReveal(ids, isNew, type, src);
   };
+  pw.onpointerdown = e => { sx = e.clientX; try { pw.setPointerCapture(e.pointerId); } catch (x) { /* ignore */ } };
+  pw.onpointermove = e => {
+    if (sx === null || done) return;
+    const w = pw.getBoundingClientRect().width, d = Math.abs(e.clientX - sx);
+    trail.style.width = Math.min(92, d / w * 100) + '%';
+    if (d > w * .6) cut();
+  };
+  pw.onpointerup = e => { if (done || sx === null) return; if (Math.abs(e.clientX - sx) < 10) cut(); else trail.style.width = 0; sx = null; };
   render();
 }
 
-function showReveal(ids, isNew, type) {
+function stackReveal(ids, isNew, type, src) {
   const ov = $('#ovOpen');
-  ov.innerHTML = `
-    <div class="reveal">${ids.map((id, i) => `
-      <div class="flip" data-i="${i}" style="animation-delay:${i * .09}s">
-        <div class="in"><div class="back g${CMAP[id].r}"></div><div class="face">${cardHTML(id, { isNew: isNew[i] })}</div></div>
-      </div>`).join('')}</div>
-    <div class="row" style="justify-content:center;margin-top:22px" id="revBtns">
-      <button class="btn purple" id="flipAll">すべてめくる</button>
-    </div>`;
-  let opened = 0;
-  const flipOne = (el) => {
-    if (el.classList.contains('open')) return;
-    el.classList.add('open'); opened++;
-    const c = CMAP[ids[+el.dataset.i]];
+  ov.innerHTML = `<div class="stackwrap" id="stk">${ids.map((id, i) => cardHTML(id, { isNew: isNew[i], attr: ` style="z-index:${10 - i}"` })).join('')}</div>
+    <div class="revcount" id="revc"></div>
+    <div class="row" style="justify-content:center;margin-top:12px"><button class="btn ghost small" id="skip">スキップ</button></div>`;
+  let idx = 0;
+  const cards = [...ov.querySelectorAll('#stk .card')];
+  const show = () => {
+    cards.forEach((c, i) => c.classList.toggle('behind', i > idx));
+    $('#revc').textContent = `${idx + 1} / ${ids.length}　タップで次へ`;
+    const c = CMAP[ids[idx]];
     if (c.r === 'SSR') {
       flash(true); SFX.ssr();
       const t = document.createElement('div'); t.className = 'ssrtext'; t.textContent = 'SSR ' + c.name + '!!';
       document.body.appendChild(t); setTimeout(() => t.remove(), 1900);
-    } else if (c.r === 'SR') { SFX.rare(); } else SFX.flip();
-    if (opened === ids.length) done();
+    } else if (c.r === 'SR') SFX.rare(); else SFX.flip();
   };
-  const done = () => {
-    const more = type === 'normal' ? S.normal : S.prem;
-    $('#revBtns').innerHTML = `
-      ${more ? `<button class="btn ${type === 'normal' ? 'purple' : 'red'}" id="again">もう1パック開ける（残り${more}）</button>` : ''}
-      <button class="btn" id="closeRev">とじる</button>`;
+  show();
+  $('#stk').onclick = () => { cards[idx].classList.add('gone'); idx++; if (idx >= ids.length) summary(); else show(); };
+  $('#skip').onclick = summary;
+  function summary() {
+    const more = src === 'free' ? packCharges() : type === 'normal' ? S.normal : S.prem;
+    ov.innerHTML = `<h2 style="margin:0 0 12px">ゲットしたカード</h2>
+      <div class="summary">${ids.map((id, i) => cardHTML(id, { isNew: isNew[i] })).join('')}</div>
+      <div class="row" style="justify-content:center;margin-top:18px">
+        ${more ? `<button class="btn purple" id="again">もう1パック開ける（${more}）</button>` : ''}
+        <button class="btn" id="closeRev">とじる</button></div>`;
     $('#closeRev').onclick = () => { ov.classList.remove('on'); ov.innerHTML = ''; render(); };
-    if (more) $('#again').onclick = () => openPack(type);
+    if (more) $('#again').onclick = () => openPack(type, src);
+    ov.querySelectorAll('.summary .card').forEach(c => c.onclick = () => showDetail(c.dataset.id));
     checkQuestToast();
+  }
+}
+
+// ---------- 星詠みのくじ ----------
+function ensurePick() {
+  if (!S.pick || Date.now() - S.pick.at >= PICK_INTERVAL) { S.pick = { at: Date.now(), cards: shuffle(drawPack('normal')), done: false }; save(); }
+}
+function renderPick() {
+  ensurePick();
+  $('#pickRow').innerHTML = S.pick.cards.map(id => cardHTML(id, { size: 'sm' })).join('');
+  $('#btnPick').disabled = S.pick.done || S.star < 1;
+  $('#btnPick').textContent = S.pick.done ? '引きました（次のくじを待ってね）' : `くじを引く（✦1 / 所持${S.star}）`;
+}
+$('#pickRow').addEventListener('click', e => { const c = e.target.closest('.card'); if (c) showDetail(c.dataset.id, true); });
+$('#btnPick').onclick = async () => {
+  ensurePick(); if (S.pick.done || S.star < 1) return;
+  S.star--; S.pick.done = true; save();
+  const shown = S.pick.cards, order = shuffle(shown);
+  const ov = $('#ovOpen');
+  ov.innerHTML = `<h2 style="margin:0 0 6px">✦ 星詠みのくじ</h2><div class="muted" id="pkMsg">カードをよく見てね…</div>
+    <div class="pickarea" id="pa" style="margin-top:14px">${shown.map((id, i) => `
+      <div class="flip open" style="--sx:${(i - 2) * -30}px;--sr:${(i - 2) * 6}deg">
+        <div class="in"><div class="back"></div><div class="face">${cardHTML(id, {})}</div></div></div>`).join('')}</div>`;
+  ov.classList.add('on'); render();
+  await sleep(1800);
+  const flips = [...ov.querySelectorAll('.flip')];
+  flips.forEach(f => f.classList.remove('open')); SFX.flip();
+  await sleep(700);
+  flips.forEach((f, i) => { f.querySelector('.face').innerHTML = cardHTML(order[i], {}); });
+  $('#pa').classList.add('shuffling'); SFX.tear();
+  await sleep(950);
+  $('#pa').classList.remove('shuffling');
+  $('#pkMsg').textContent = '1枚えらんでタップ！';
+  flips.forEach((f, i) => f.onclick = async () => {
+    flips.forEach(x => x.onclick = null);
+    const id = order[i], isNew = addCards([id])[0];
+    S.stats.picks++; save();
+    f.classList.add('open');
+    if (CMAP[id].r === 'SSR') { flash(true); SFX.ssr(); } else if (CMAP[id].r === 'SR') SFX.rare(); else SFX.flip();
+    await sleep(900);
+    flips.forEach((x, j) => { if (j !== i) { x.classList.add('open'); x.style.opacity = .45; } });
+    $('#pkMsg').innerHTML = `<b>${CMAP[id].name}</b>（${CMAP[id].r}）をゲット！${isNew ? ' <span class="rb SSR">NEW</span>' : ''}`;
+    ov.insertAdjacentHTML('beforeend', '<div class="row" style="justify-content:center;margin-top:18px"><button class="btn" id="pkClose">とじる</button></div>');
+    $('#pkClose').onclick = () => { ov.classList.remove('on'); ov.innerHTML = ''; render(); checkQuestToast(); };
+  });
+};
+
+// ---------- モーダル・カード詳細 ----------
+function modal(html) {
+  const ov = $('#ovModal');
+  ov.innerHTML = `<div class="modal panel">${html}</div>`;
+  ov.classList.add('on');
+  const close = () => { ov.classList.remove('on'); ov.innerHTML = ''; render(); };
+  ov.onclick = e => { if (e.target === ov || e.target.closest('[data-close]')) close(); };
+  return close;
+}
+function atkHTML(c) {
+  return c.atks.map(a => `<div class="atkline">${costHTML(a.cost)}
+    <div class="an">${a.n}${a.fx ? `<small>${FX[a.fx](a.v)}</small>` : ''}</div><div class="ad">${a.d || ''}</div></div>`).join('');
+}
+function showDetail(id, preview) {
+  const c = CMAP[id];
+  modal(`
+    <div class="tilt" id="tilt">${cardHTML(id, { size: 'lg', holo: true })}</div>
+    <h3 style="margin:12px 0 4px">${c.name} <span class="rb ${c.r}">${c.r}</span></h3>
+    <div class="muted">${SERIES[c.s]} ・ ${EL[c.el].i}${EL[c.el].n}属性 ・ HP ${c.hp}${preview ? '' : ` ・ 所持 ${owned(id)}枚`}</div>
+    <div class="skill" style="padding:2px 8px">${atkHTML(c)}
+      <div class="muted" style="padding:6px 4px;text-align:left">弱点 ${EL[weakOf(c.el)].i}+20 ・ にげる ${c.rt ? costHTML(Array(c.rt).fill('any')) : 'なし'}${c.r === 'SSR' ? ' ・ 倒されると相手に2ポイント' : ''}</div></div>
+    <div class="muted" style="font-style:italic">「${c.fl}」</div>
+    <button class="btn" style="margin-top:14px" data-close>とじる</button>`);
+  const t = $('#tilt'), card = t.querySelector('.card');
+  const mv = e => {
+    const r = card.getBoundingClientRect();
+    const x = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
+    card.style.setProperty('--ry', ((x - .5) * 30) + 'deg'); card.style.setProperty('--rx', ((.5 - y) * 30) + 'deg');
+    card.style.setProperty('--mx', x * 100 + '%'); card.style.setProperty('--my', y * 100 + '%');
   };
-  ov.querySelectorAll('.flip').forEach(f => f.onclick = () => flipOne(f));
-  $('#flipAll').onclick = async () => {
-    for (const f of ov.querySelectorAll('.flip:not(.open)')) { flipOne(f); await sleep(CMAP[ids[+f.dataset.i]].r === 'SSR' ? 900 : 220); }
-  };
+  t.onpointermove = mv; t.onpointerdown = mv;
+  t.onpointerleave = () => ['--rx', '--ry'].forEach(p => card.style.setProperty(p, '0deg'));
 }
 
 // ---------- クエスト ----------
 const QUESTS = [
-  { id: 'd_login',  cat: 'daily',   i: '📅', t: '今日ログインする',             g: 1,  p: () => 1,                 r: { n: 1 } },
-  { id: 'd_battle', cat: 'daily',   i: '⚔️', t: 'バトルに1回挑戦する',          g: 1,  p: () => S.daily.battles,   r: { n: 1 } },
+  { id: 'd_login',  cat: 'daily',   i: '📅', t: '今日ログインする',             g: 1,  p: () => 1,                 r: { h: 3 } },
+  { id: 'd_pack',   cat: 'daily',   i: '🎴', t: 'パックを1回開ける',            g: 1,  p: () => S.daily.packs,     r: { st: 1 } },
+  { id: 'd_battle', cat: 'daily',   i: '⚔️', t: 'バトルに1回挑戦する',          g: 1,  p: () => S.daily.battles,   r: { h: 2 } },
+  { id: 'd_ko',     cat: 'daily',   i: '💥', t: '相手の幻獣を3体たおす',        g: 3,  p: () => S.daily.kos,       r: { st: 1 } },
   { id: 'd_win',    cat: 'daily',   i: '🏆', t: 'バトルで2回勝利する',          g: 2,  p: () => S.daily.wins,      r: { n: 1 } },
-  { id: 'd_pack',   cat: 'daily',   i: '🎴', t: 'パックを1回開ける',            g: 1,  p: () => S.daily.packs,     r: { n: 1 } },
-  { id: 'q_rep',    cat: 'normal',  i: '🔁', t: 'バトルで3回勝利する（くり返し）', g: 3, p: () => S.stats.wins - S.repBase, r: { n: 1 }, repeat: true },
+  { id: 'q_rep',    cat: 'normal',  i: '🔁', t: 'バトルで3回勝利する（くり返し）', g: 3, p: () => S.stats.wins - S.repBase, r: { n: 1, st: 1 }, repeat: true },
   { id: 'q_win5',   cat: 'normal',  i: '⚔️', t: 'バトルで5回勝利する',          g: 5,  p: () => S.stats.wins,      r: { n: 2 } },
   { id: 'q_card10', cat: 'normal',  i: '🃏', t: 'カードを10枚集める',           g: 10, p: totalCards,              r: { n: 2 } },
   { id: 'q_login3', cat: 'normal',  i: '📅', t: '3日間ログインする',            g: 3,  p: () => S.stats.loginDays, r: { n: 3 } },
-  { id: 'q_kind8',  cat: 'normal',  i: '📖', t: '図鑑を8種類うめる',            g: 8,  p: () => kinds(),           r: { n: 2 } },
+  { id: 'q_kind15', cat: 'normal',  i: '📖', t: '図鑑を15種類うめる',           g: 15, p: () => kinds(),           r: { n: 2, h: 6 } },
+  { id: 'q_pick3',  cat: 'normal',  i: '✦',  t: '星詠みのくじを3回引く',        g: 3,  p: () => S.stats.picks,     r: { n: 1, st: 2 } },
+  { id: 'q_deck',   cat: 'normal',  i: '🃏', t: 'マイデッキ（20枚）を完成させる', g: 1,  p: () => +deckValid(),        r: { n: 2 } },
   { id: 's_easy',   cat: 'special', i: '🐣', t: '初級CPUに勝利する',            g: 1,  p: () => S.stats.dw.easy,   r: { p: 1 } },
   { id: 's_mid',    cat: 'special', i: '🦉', t: '中級CPUに勝利する',            g: 1,  p: () => S.stats.dw.mid,    r: { p: 1 } },
   { id: 's_hard',   cat: 'special', i: '🐉', t: '上級CPUに勝利する',            g: 1,  p: () => S.stats.dw.hard,   r: { p: 2 } },
   { id: 's_win10',  cat: 'special', i: '🏆', t: 'バトルで10回勝利する',         g: 10, p: () => S.stats.wins,      r: { p: 1 } },
-  { id: 's_card30', cat: 'special', i: '🃏', t: 'カードを30枚集める',           g: 30, p: totalCards,              r: { p: 1 } },
+  { id: 's_card50', cat: 'special', i: '🃏', t: 'カードを50枚集める',           g: 50, p: totalCards,              r: { p: 1 } },
   { id: 's_login7', cat: 'special', i: '📅', t: '7日間ログインする',            g: 7,  p: () => S.stats.loginDays, r: { p: 2 } },
   { id: 's_s2',     cat: 'special', i: '🌸', t: '第2弾の全6種を集める',          g: 6,  p: () => kinds(c => c.s === 2), r: { p: 2 } },
   { id: 's_ssr',    cat: 'special', i: '💎', t: 'SSRカードを手に入れる',        g: 1,  p: () => S.stats.ssr,       r: { p: 1 } },
-  { id: 's_comp',   cat: 'special', i: '👑', t: '図鑑をコンプリートする',        g: CARDS.length, p: () => kinds(), r: { p: 3 } },
+  { id: 's_half',   cat: 'special', i: '📖', t: '図鑑を25種類うめる',           g: 25, p: () => kinds(),           r: { p: 2 } },
+  { id: 's_comp',   cat: 'special', i: '👑', t: '図鑑をコンプリートする',        g: CARDS.length, p: () => kinds(), r: { p: 5 } },
 ];
-function qClaimed(q) { return q.cat === 'daily' ? !!S.daily.claimed[q.id] : (!q.repeat && !!S.claimed[q.id]); }
-function qState(q) { if (qClaimed(q)) return 'claimed'; return q.p() >= q.g ? 'ready' : 'doing'; }
-const rewardText = r => [r.n ? `通常パック×${r.n}` : '', r.p ? `プレミアムパック×${r.p}` : ''].filter(Boolean).join('・');
+const qClaimed = q => q.cat === 'daily' ? !!S.daily.claimed[q.id] : (!q.repeat && !!S.claimed[q.id]);
+const qState = q => qClaimed(q) ? 'claimed' : q.p() >= q.g ? 'ready' : 'doing';
+const rewardText = r => [r.n ? `通常パック×${r.n}` : '', r.p ? `プレミアムパック×${r.p}` : '', r.h ? `砂時計×${r.h}` : '', r.st ? `星のかけら×${r.st}` : ''].filter(Boolean).join('・');
 
 let questTab = 'daily';
+const QLABEL = { daily: 'デイリー', normal: '通常', special: '特別 👑' };
 function renderQuests() {
   $$('#questTabs button').forEach(b => {
     const n = QUESTS.filter(q => q.cat === b.dataset.q && qState(q) === 'ready').length;
     b.classList.toggle('on', b.dataset.q === questTab);
-    b.innerHTML = b.innerHTML.replace(/ \(\d+\)$/, '') + (n ? ` (${n})` : '');
+    b.textContent = QLABEL[b.dataset.q] + (n ? ` (${n})` : '');
   });
-  const list = QUESTS.filter(q => q.cat === questTab)
-    .sort((a, b) => ({ ready: 0, doing: 1, claimed: 2 }[qState(a)] - { ready: 0, doing: 1, claimed: 2 }[qState(b)]));
+  const ord = { ready: 0, doing: 1, claimed: 2 };
+  const list = QUESTS.filter(q => q.cat === questTab).sort((a, b) => ord[qState(a)] - ord[qState(b)]);
   $('#questList').innerHTML = list.map(q => {
-    const st = qState(q), p = Math.min(q.p(), q.g);
+    const st = qState(q), p = Math.max(0, Math.min(q.p(), q.g));
     return `<div class="quest ${st === 'claimed' ? 'done' : ''}">
       <div class="qi">${q.i}</div>
       <div class="qb"><b>${q.t}</b>
@@ -331,7 +529,7 @@ $('#questList').addEventListener('click', e => {
   if (q.cat === 'daily') S.daily.claimed[q.id] = 1;
   else if (q.repeat) S.repBase += q.g;
   else S.claimed[q.id] = 1;
-  S.normal += q.r.n || 0; S.prem += q.r.p || 0;
+  S.normal += q.r.n || 0; S.prem += q.r.p || 0; S.hour += q.r.h || 0; S.star += q.r.st || 0;
   save(); SFX.get(); toast(`🎁 ${rewardText(q.r)} をゲット！`); render();
 });
 let lastReady = 0;
@@ -341,21 +539,18 @@ function checkQuestToast() {
   lastReady = n; render();
 }
 
-// ---------- 図鑑・デッキ ----------
+// ---------- 図鑑 ----------
 let bookFilter = 'all';
+$('#bookFilter').innerHTML = '<button data-f="all" class="on">すべて</button>' + ['SSR', 'SR', 'R', 'N'].map(r => `<button data-f="${r}">${r}</button>`).join('') +
+  [3, 2, 1].map(s => `<button data-f="s${s}">${SERIES[s]}</button>`).join('');
 function renderBook() {
   const f = bookFilter;
-  const list = CARDS.filter(c => f === 'all' || c.r === f || (f === 's1' && c.s === 1) || (f === 's2' && c.s === 2));
-  $('#bookGrid').innerHTML = list.map(c => cardHTML(c.id, {
-    locked: !owned(c.id), count: owned(c.id) > 1 ? owned(c.id) : 0, size: 'sm', cls: S.deck.includes(c.id) ? 'sel' : '',
-  })).join('');
+  const list = CARDS.filter(c => f === 'all' || c.r === f || f === 's' + c.s).sort((a, b) => a.s - b.s || RORDER[b.r] - RORDER[a.r]);
+  $('#bookGrid').innerHTML = list.map(c => cardHTML(c.id, { locked: !owned(c.id), count: owned(c.id) > 1 ? owned(c.id) : 0, size: 'sm' })).join('');
   const k = kinds();
   $('#compRate').textContent = `${k}/${CARDS.length}`; $('#compBar').style.width = k / CARDS.length * 100 + '%';
-  $('#bookSeries').textContent = `第2弾 ${kinds(c => c.s === 2)}/6 ・ 第1弾 ${kinds(c => c.s === 1)}/10`;
+  $('#bookSeries').textContent = [1, 2, 3].map(s => `${SERIES[s]} ${kinds(c => c.s === s)}/${CARDS.filter(c => c.s === s).length}`).join(' ・ ');
   $$('#bookFilter button').forEach(b => b.classList.toggle('on', b.dataset.f === f));
-  $('#deckBar').innerHTML = S.deck.map(id => cardHTML(id, { size: 'sm' })).join('') +
-    Array(Math.max(0, 5 - S.deck.length)).fill('<div class="slot" style="width:104px">空き</div>').join('');
-  $('#deckPow').textContent = S.deck.reduce((a, id) => a + atkOf(id), 0);
 }
 $('#bookFilter').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; SFX.click(); bookFilter = b.dataset.f; renderBook();
@@ -365,174 +560,371 @@ $('#bookGrid').addEventListener('click', e => {
   if (!owned(c.dataset.id)) { toast('まだ持っていないカードです'); return; }
   showDetail(c.dataset.id);
 });
-$('#deckBar').addEventListener('click', e => {
-  const c = e.target.closest('.card'); if (c) showDetail(c.dataset.id);
-});
-$('#autoDeck').onclick = () => { autoDeck(); SFX.get(); toast('最強デッキを編成しました'); };
-function autoDeck(silent) {
-  S.deck = CARDS.filter(c => owned(c.id)).sort((a, b) => atkOf(b.id) - atkOf(a.id)).slice(0, 5).map(c => c.id);
-  save(); if (!silent) render();
-}
-function skillText(c) {
-  if (!c.sk) return 'スキルなし';
-  const [k, v] = c.sk;
-  const d = { noweak: '相手の属性有利（1.5倍）を無効にする', adv2: '自分が属性有利のとき、倍率が1.5倍→2倍になる',
-    debuff: `相手のパワーを${v}下げる`, comeback: `ラウンド数で負けているとき、パワー+${v}`, first: `1ラウンド目に出すとパワー+${v}` }[k];
-  return `<b>★ ${c.skn}</b>：${d}`;
-}
-function showDetail(id) {
-  const c = CMAP[id], lv = lvOf(id), inDeck = S.deck.includes(id);
-  const ov = $('#ovModal');
-  const adv = ADV[c.el].map(e => EL[e].i + EL[e].n).join('');
-  ov.innerHTML = `<div class="modal panel">
-    <div style="display:flex;justify-content:center">${cardHTML(id, { size: 'lg' })}</div>
-    <h3 style="margin:12px 0 4px">${c.name} <span class="rb ${c.r}">${c.r}</span></h3>
-    <div class="muted">第${c.s}弾 ・ ${EL[c.el].i}${EL[c.el].n}属性（${adv}に強い） ・ 所持 ${owned(id)}枚</div>
-    <div class="muted">Lv.${lv}${lv < LV_MAX ? `（あと${LV_MAX - lv}枚でLv.MAX）` : '（MAX）'} ・ ATK ${atkOf(id)}（基本${c.atk}＋${(lv - 1) * LV_BONUS}）</div>
-    <div class="skill">${skillText(c)}</div>
-    <div class="muted" style="font-style:italic">「${c.fl}」</div>
-    <div class="row" style="justify-content:center;margin-top:14px">
-      <button class="btn ${inDeck ? 'ghost' : 'purple'}" id="deckTog">${inDeck ? 'デッキから外す' : 'デッキに入れる'}</button>
-      <button class="btn" id="closeM">とじる</button>
-    </div></div>`;
-  ov.classList.add('on');
-  const close = () => { ov.classList.remove('on'); render(); };
-  $('#closeM').onclick = close;
-  ov.onclick = e => { if (e.target === ov) close(); };
-  $('#deckTog').onclick = () => {
-    if (inDeck) S.deck = S.deck.filter(x => x !== id);
-    else if (S.deck.length >= 5) { toast('デッキは5枚まで。先にどれかを外してね'); return; }
-    else S.deck.push(id);
-    save(); SFX.click(); close();
-  };
-}
 
-// ---------- バトル ----------
-let battle = null, diff = 'easy';
+// ---------- デッキ ----------
+const deckCount = d => Object.values(d.cards).reduce((a, b) => a + b, 0);
+function deckValid() {
+  return deckCount(S.myDeck) === 20 && S.myDeck.types.length > 0 && Object.entries(S.myDeck.cards).every(([id, n]) => n <= Math.min(2, owned(id)));
+}
+function suggestTypes(cards) {
+  const sc = {};
+  for (const [id, n] of Object.entries(cards)) for (const a of CMAP[id].atks) for (const e of a.cost) if (e !== 'any') sc[e] = (sc[e] || 0) + n;
+  return Object.entries(sc).sort((a, b) => b[1] - a[1]).slice(0, 2).map(x => x[0]);
+}
+function renderDeck() {
+  const d = S.myDeck, n = deckCount(d);
+  $('#deckCount').textContent = n;
+  $('#deckCount').style.color = n === 20 ? '#7dffa0' : 'var(--gold)';
+  $('#typeSel').innerHTML = Object.keys(EL).map(e => `<button data-t="${e}" class="${d.types.includes(e) ? 'on' : ''}">${EL[e].i}${EL[e].n}</button>`).join('') +
+    '<button data-t="auto">おすすめ</button>';
+  $('#deckMsg').textContent = deckValid() ? '✅ デッキ完成！バトルで「マイデッキ」が使えます。'
+    : totalCards() < 20 ? 'カードがまだ足りません（20枚必要）。それまではバトルでレンタルデッキが使えます。'
+    : !d.types.length && n === 20 ? 'エネルギータイプを選んでね。' : `あと${20 - n}枚えらんでね。`;
+  const list = CARDS.filter(c => owned(c.id)).sort((a, b) => a.el.localeCompare(b.el) || RORDER[b.r] - RORDER[a.r]);
+  $('#deckList').innerHTML = list.length ? list.map(c => {
+    const k = d.cards[c.id] || 0, max = Math.min(2, owned(c.id));
+    return `<div class="drow">${cardHTML(c.id, { size: 'sm' })}
+      <div class="stepper"><button data-m="${c.id}" ${k ? '' : 'disabled'} aria-label="減らす">−</button><b>${k}</b><button data-p="${c.id}" ${k < max && n < 20 ? '' : 'disabled'} aria-label="増やす">＋</button></div></div>`;
+  }).join('') : '<span class="muted">カードを持っていません。パックを開けよう！</span>';
+}
+$('#deckList').addEventListener('click', e => {
+  const p = e.target.closest('[data-p]'), m = e.target.closest('[data-m]'), c = e.target.closest('.card');
+  const d = S.myDeck;
+  if (p) { d.cards[p.dataset.p] = (d.cards[p.dataset.p] || 0) + 1; SFX.click(); }
+  else if (m) { d.cards[m.dataset.m]--; if (!d.cards[m.dataset.m]) delete d.cards[m.dataset.m]; SFX.click(); }
+  else { if (c) showDetail(c.dataset.id); return; }
+  if (!d.types.length && deckCount(d) === 20) d.types = suggestTypes(d.cards);
+  save(); renderDeck(); checkQuestToast();
+});
+$('#typeSel').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const d = S.myDeck;
+  if (b.dataset.t === 'auto') d.types = suggestTypes(d.cards);
+  else if (d.types.includes(b.dataset.t)) d.types = d.types.filter(x => x !== b.dataset.t);
+  else { d.types.push(b.dataset.t); if (d.types.length > 2) d.types.shift(); }
+  SFX.click(); save(); renderDeck(); checkQuestToast();
+});
+$('#deckClear').onclick = () => { S.myDeck = { cards: {}, types: [] }; save(); renderDeck(); };
+$('#deckAuto').onclick = () => {
+  const sc = {};
+  CARDS.forEach(c => { if (owned(c.id)) sc[c.el] = (sc[c.el] || 0) + Math.min(2, owned(c.id)) * (1 + RORDER[c.r]); });
+  const types = Object.entries(sc).sort((a, b) => b[1] - a[1]).slice(0, 2).map(x => x[0]);
+  const pool = CARDS.filter(c => owned(c.id)).sort((a, b) => (types.includes(b.el) - types.includes(a.el)) || RORDER[b.r] - RORDER[a.r]);
+  const cards = {}; let n = 0;
+  for (const c of pool) { const k = Math.min(2, owned(c.id), 20 - n); if (k > 0) { cards[c.id] = k; n += k; } }
+  S.myDeck = { cards, types };
+  save(); SFX.get(); renderDeck(); checkQuestToast();
+  toast(n === 20 ? 'おまかせでデッキを組みました' : `カードが足りず${n}枚になりました`);
+};
+
+// =========================================================
+//   バトル
+// =========================================================
+let B = null, diff = 'easy', deckSel = 'blaze';
 function renderBattleSetup() {
   $('#battleSetup').style.display = ''; $('#battleArena').style.display = 'none';
+  if (deckSel === 'my' && !deckValid()) deckSel = 'blaze';
+  const opts = [['my', '🃏', 'マイデッキ', deckValid() ? `${S.myDeck.types.map(t => EL[t].i).join('')} 20枚` : '未完成（デッキ画面で作ろう）'],
+    ...Object.entries(RENTAL).map(([k, r]) => [k, r.i, r.n, `レンタル ${r.types.map(t => EL[t].i).join('')}`])];
+  $('#deckChoice').innerHTML = opts.map(([k, i, n, sub]) => `
+    <div class="panel diff ${k === deckSel ? 'on' : ''}" data-k="${k}" style="margin:0;${k === 'my' && !deckValid() ? 'opacity:.5' : ''}">
+      <div class="big">${i}</div><b>${n}</b><div class="muted">${sub}</div></div>`).join('');
   $('#diffList').innerHTML = Object.entries(DIFFS).map(([k, d]) => `
     <div class="panel diff ${k === diff ? 'on' : ''}" data-d="${k}" style="margin:0">
       <div class="big">${d.i}</div><b>${d.n}</b><div class="muted">${d.cpu}</div>
       <div class="muted">勝利数 ${S.stats.dw[k]}</div></div>`).join('');
-  $('#battleDeck').innerHTML = S.deck.length ? S.deck.map(id => cardHTML(id, { size: 'sm' })).join('') : '<span class="muted">デッキが空です</span>';
-  $('#startBattle').disabled = S.deck.length < 5;
-  $('#elChart').innerHTML = Object.entries(ADV).map(([a, bs]) => `<span>${EL[a].i}${EL[a].n} → ${bs.map(b => EL[b].i + EL[b].n).join('')} に強い</span>`).join('');
+  $('#elChart').innerHTML = Object.entries(ADV).map(([a, b]) => `<span>${EL[a].i}${EL[a].n} → ${EL[b].i}${EL[b].n} に強い</span>`).join('');
 }
+$('#deckChoice').addEventListener('click', e => {
+  const d = e.target.closest('.diff'); if (!d) return;
+  if (d.dataset.k === 'my' && !deckValid()) { toast('マイデッキが未完成です'); return; }
+  SFX.click(); deckSel = d.dataset.k; renderBattleSetup();
+});
 $('#diffList').addEventListener('click', e => {
   const d = e.target.closest('.diff'); if (!d) return; SFX.click(); diff = d.dataset.d; renderBattleSetup();
 });
 $('#startBattle').onclick = startBattle;
 
-function cpuDeck(d) {
-  const ids = [];
-  for (const [r, n] of Object.entries(DIFFS[d].pick)) ids.push(...shuffle(CARDS.filter(c => c.r === r).map(c => c.id)).slice(0, n));
-  return shuffle(ids);
+let UID = 0;
+const expand = cards => Object.entries(cards).flatMap(([id, n]) => Array(n).fill(id));
+function mkSide(name, cards, types) {
+  const deck = shuffle(expand(cards)), hand = deck.splice(0, 5);
+  return { name, deck, hand, active: null, bench: [], points: 0, types, energy: null, retreated: false };
 }
+const mkMon = id => ({ uid: ++UID, id, hp: CMAP[id].hp, en: [] });
+const other = w => w === 'me' ? 'cpu' : 'me';
+
 function startBattle() {
-  if (S.deck.length < 5) return;
-  battle = { active: true, d: diff, round: 0, me: 0, cpu: 0, hand: [...S.deck], used: [], cpuHand: cpuDeck(diff), cpuUsed: [], busy: false };
+  const mine = deckSel === 'my' ? S.myDeck : RENTAL[deckSel];
+  const dd = DIFFS[diff];
+  B = {
+    active: true, d: diff, turn: 0, cur: null, phase: 'setup', mode: null, busy: false, log: '', pendingNext: null,
+    me: mkSide('あなた', mine.cards, mine.types),
+    cpu: mkSide(dd.cpu, dd.deck, suggestTypes(dd.deck)),
+  };
   S.stats.battles++; S.daily.battles++; save();
   $('#battleSetup').style.display = 'none'; $('#battleArena').style.display = '';
-  $('#cpuName').textContent = `${DIFFS[diff].i} ${DIFFS[diff].cpu}（${DIFFS[diff].n}）`;
-  $('#blog').innerHTML = '相手の手札を見て、出すカードを選ぼう！（相手もこの中から1枚出してきます）';
-  drawArena(); render(); window.scrollTo({ top: 0 });
+  const c = B.cpu, best = [...c.hand].sort((a, b) => CMAP[b].hp - CMAP[a].hp)[0];
+  c.active = mkMon(best); c.hand.splice(c.hand.indexOf(best), 1);
+  while (c.bench.length < 2 && c.hand.length) c.bench.push(mkMon(c.hand.shift()));
+  B.log = '手札からバトル場に出す幻獣を選んでね';
+  drawBattle(); window.scrollTo({ top: 0 });
 }
-function drawArena() {
-  const b = battle;
-  const dots = n => Array.from({ length: 3 }, (_, i) => `<i class="${i < n ? 'w' : ''}"></i>`).join('');
-  $('#meScore').innerHTML = dots(b.me); $('#cpuScore').innerHTML = dots(b.cpu);
-  $('#hand').innerHTML = b.hand.map(id => cardHTML(id, { size: 'sm', cls: b.used.includes(id) ? 'used' : '' })).join('');
-  // 相手の残り手札（属性とATKが見える）
-  const cpuLv = DIFFS[b.d].lv;
-  let rem = document.getElementById('cpuRem');
-  if (!rem) { rem = document.createElement('div'); rem.id = 'cpuRem'; rem.className = 'hand'; rem.style.minHeight = '0';
-    $('#battleArena').insertBefore(rem, $('#battleArena').children[1]); }
-  rem.innerHTML = b.cpuHand.map(id => cardHTML(id, { size: 'sm', lv: cpuLv, cls: b.cpuUsed.includes(id) ? 'used' : '' })).join('');
-  rem.querySelectorAll('.card').forEach(c => { c.style.width = '64px'; c.style.pointerEvents = 'none';
-    c.querySelector('.bot').style.display = 'none'; });
+
+// ---- 描画 ----
+function monHTML(m, side, where) {
+  const c = CMAP[m.id], ratio = m.hp / c.hp;
+  const pick = B.mode && pickable(side, where);
+  return `<div class="mon ${pick ? 'pickable' : ''}" data-uid="${m.uid}" data-side="${side}" data-where="${where}">
+    ${cardHTML(m.id, { size: 'sm fc' })}
+    <div class="hp ${ratio <= .3 ? 'low' : ''}">${m.hp}</div>
+    <div class="hpbar"><i class="${ratio <= .3 ? 'low' : ratio <= .6 ? 'mid' : ''}" style="width:${ratio * 100}%"></i></div>
+    <div class="ens">${m.en.map(e => `<i class="en ${e}">${ICON(e)}</i>`).join('')}</div></div>`;
 }
-$('#hand').addEventListener('click', e => {
-  const c = e.target.closest('.card'); if (!c || !battle || battle.busy) return;
-  if (battle.used.includes(c.dataset.id)) return;
-  playRound(c.dataset.id);
+function zoneHTML(side, where) {
+  const s = B[side];
+  if (where === 'act') return s.active ? monHTML(s.active, side, 'act') : '<div class="emptyslot"></div>';
+  return [0, 1, 2].map(i => s.bench[i] ? monHTML(s.bench[i], side, 'bench') : '<div class="emptyslot"></div>').join('');
+}
+const ptsHTML = n => Array.from({ length: 3 }, (_, i) => `<i class="${i < n ? 'w' : ''}"></i>`).join('');
+const myTurn = () => B.phase === 'play' && B.cur === 'me' && !B.busy;
+function canPlay() { return (B.phase === 'setup' || (myTurn() && !B.mode)) && (!B.me.active || B.me.bench.length < 3); }
+function pickable(side, where) {
+  if (side !== 'me') return false;
+  if (B.mode === 'energy') return true;
+  return (B.mode === 'retreat' || B.mode === 'replace') && where === 'bench';
+}
+function drawBattle() {
+  const me = B.me, cpu = B.cpu, act = me.active;
+  let actions = '';
+  if (B.phase === 'setup') {
+    actions = `<button class="btn big" id="ready" ${me.active ? '' : 'disabled'}>準備完了！</button>`;
+  } else if (B.mode) {
+    actions = B.mode === 'replace' ? '' : '<div class="row" style="justify-content:center"><button class="btn ghost" id="cancelMode">キャンセル</button></div>';
+  } else {
+    const can = myTurn() && act;
+    actions = act ? CMAP[act.id].atks.map((a, i) => `<button class="abtn" data-atk="${i}" ${can && canPay(act.en, a.cost) ? '' : 'disabled'}>${costHTML(a.cost)}
+      <span class="an">${a.n}${a.fx ? `<small>${FX[a.fx](a.v)}</small>` : ''}</span><span class="ad">${a.d || ''}</span></button>`).join('') : '';
+    const rt = act ? CMAP[act.id].rt : 0;
+    actions += `<div class="arow">
+      <button class="btn ghost" id="retreat" ${can && !me.retreated && me.bench.length && act.en.length >= rt ? '' : 'disabled'}>にげる ${rt ? costHTML(Array(rt).fill('any')) : ''}</button>
+      <button class="btn purple" id="endTurn" ${myTurn() ? '' : 'disabled'}>ターン終了</button></div>`;
+  }
+  const tokOn = myTurn() && me.energy;
+  document.body.classList.toggle('inbattle', !!B.active);
+  $('#battleArena').innerHTML = `<div class="bt">
+    <div class="binfo"><button class="surrender" id="surrender">${B.surr ? 'もう一度押すと降参' : '降参'}</button><b>${DIFFS[B.d].i} ${cpu.name}</b><span class="muted">山札${cpu.deck.length} 手札${cpu.hand.length}</span><div class="pts">${ptsHTML(cpu.points)}</div></div>
+    <div class="zone bench">${zoneHTML('cpu', 'bench')}</div>
+    <div class="zone act">${zoneHTML('cpu', 'act')}</div>
+    <div class="midbar">
+      <span class="tn">${B.phase === 'setup' ? '準備' : `ターン${B.turn}<br>${B.cur === 'me' ? 'あなた' : '相手'}`}</span>
+      <span class="lg" id="blog">${B.log}</span>
+      <span class="etoken en ${me.energy || 'any'} ${tokOn ? '' : 'off'} ${B.mode === 'energy' ? 'sel' : ''}" id="etoken" title="エネルギー">${me.energy ? ICON(me.energy) : '・'}</span>
+    </div>
+    <div class="zone act">${zoneHTML('me', 'act')}</div>
+    <div class="zone bench">${zoneHTML('me', 'bench')}</div>
+    <div class="binfo"><b>あなた</b><span class="muted">山札${me.deck.length} ・ エネルギー${me.types.map(t => EL[t].i).join('')}</span><div class="pts">${ptsHTML(me.points)}</div></div>
+    <div class="handrow" id="hand">${me.hand.map((id, i) => cardHTML(id, { size: 'sm', cls: canPlay() ? 'can' : '', attr: ` data-h="${i}"` })).join('')}</div>
+    <div class="actions">${actions}</div>
+  </div>`;
+}
+
+// ---- 入力 ----
+$('#battleArena').addEventListener('click', e => {
+  if (!B || !B.active) return;
+  const t = e.target;
+  if (t.closest('#ready')) return beginPlay();
+  if (t.closest('#surrender')) { if (B.surr) return finish('lose'); B.surr = true; setTimeout(() => { if (B) B.surr = false; }, 3000); return drawBattle(); }
+  if (t.closest('#endTurn')) { SFX.click(); return endTurn(); }
+  if (t.closest('#cancelMode')) { B.mode = null; B.log = ''; return drawBattle(); }
+  if (t.closest('#retreat')) { B.mode = 'retreat'; B.log = '交代するベンチの幻獣を選んでね'; SFX.click(); return drawBattle(); }
+  const ab = t.closest('[data-atk]'); if (ab) { if (!ab.disabled) playerAttack(+ab.dataset.atk); return; }
+  if (t.closest('#etoken')) {
+    if (myTurn() && B.me.energy && B.mode !== 'replace') { B.mode = B.mode === 'energy' ? null : 'energy'; B.log = B.mode ? 'エネルギーをつける幻獣を選んでね' : ''; SFX.click(); drawBattle(); }
+    return;
+  }
+  const h = t.closest('[data-h]');
+  if (h) {
+    if (!canPlay()) { if (myTurn() && !B.mode && B.me.bench.length >= 3) toast('ベンチがいっぱいです'); else if (!B.mode) showDetail(h.dataset.id, true); return; }
+    const id = B.me.hand.splice(+h.dataset.h, 1)[0];
+    if (!B.me.active) B.me.active = mkMon(id); else B.me.bench.push(mkMon(id));
+    SFX.flip();
+    B.log = B.phase === 'setup' ? 'ベンチにも3体まで出せます。準備ができたら「準備完了！」' : `${CMAP[id].name}をベンチに出した`;
+    return drawBattle();
+  }
+  const m = t.closest('.mon'); if (!m) return;
+  const side = m.dataset.side, uid = +m.dataset.uid, s = B[side];
+  const mon = s.active && s.active.uid === uid ? s.active : s.bench.find(x => x.uid === uid);
+  if (!mon) return;
+  if (B.mode && side === 'me') {
+    if (B.mode === 'energy') {
+      mon.en.push(B.me.energy); B.me.energy = null; B.mode = null;
+      B.log = `${CMAP[mon.id].name}にエネルギーをつけた`; SFX.energy(); return drawBattle();
+    }
+    if ((B.mode === 'retreat' || B.mode === 'replace') && m.dataset.where === 'bench') {
+      const old = s.active, idx = s.bench.indexOf(mon), was = B.mode;
+      if (was === 'retreat') { old.en.splice(0, CMAP[old.id].rt); s.retreated = true; s.bench[idx] = old; }
+      else s.bench.splice(idx, 1);
+      s.active = mon; B.mode = null;
+      B.log = `${CMAP[mon.id].name}がバトル場に出た！`; SFX.flip(); drawBattle();
+      if (was === 'replace') { B.busy = false; const n = B.pendingNext; B.pendingNext = null; setTimeout(() => startTurn(n), 500); }
+    }
+    return;
+  }
+  if (!B.mode) showDetail(mon.id, true);
 });
 
-function calcPower(my, myLv, opp, oppLv, ctx) {
-  const c = CMAP[my], o = CMAP[opp], notes = [];
-  let p = c.atk + (myLv - 1) * LV_BONUS;
-  if (advOf(c.el, o.el)) {
-    if (o.sk && o.sk[0] === 'noweak') notes.push(`<span class="sk">${o.name}の${o.skn}！属性有利が無効</span>`);
-    else { const m = c.sk && c.sk[0] === 'adv2' ? 2 : 1.5; p *= m; notes.push(`<span class="adv">${EL[c.el].i}属性有利 ×${m}</span>`);
-      if (m === 2) notes.push(`<span class="sk">${c.skn}！</span>`); }
+// ---- 進行 ----
+function beginPlay() {
+  if (!B.me.active) return;
+  B.phase = 'play'; B.busy = true;
+  const first = Math.random() < .5 ? 'me' : 'cpu';
+  drawBattle();
+  modal(`<div class="coin">🪙</div><h2>${first === 'me' ? 'あなたが先攻！' : '相手が先攻！'}</h2><div class="muted">先攻の最初のターンはエネルギーをつけられません</div>`);
+  SFX.flip();
+  setTimeout(() => { $('#ovModal').classList.remove('on'); $('#ovModal').innerHTML = ''; B.busy = false; startTurn(first); }, 1600);
+}
+function startTurn(who) {
+  if (!B || !B.active) return;
+  B.turn++; B.cur = who; const s = B[who];
+  s.retreated = false;
+  if (B.turn > 40) return finish('draw');
+  if (s.deck.length) s.hand.push(s.deck.shift());
+  s.energy = B.turn === 1 ? null : rnd(s.types.length ? s.types : Object.keys(EL));
+  B.log = who === 'me' ? 'あなたのターン！' + (s.energy ? '<br>右のエネルギーをタップしてつけよう' : '') : '相手のターン…';
+  drawBattle();
+  if (who === 'cpu') cpuTurn();
+}
+function endTurn() {
+  if (!myTurn()) return;
+  B.me.energy = null; B.mode = null;
+  startTurn('cpu');
+}
+function canPay(en, cost) {
+  const pool = [...en];
+  for (const c of cost) if (c !== 'any') { const i = pool.indexOf(c); if (i < 0) return false; pool.splice(i, 1); }
+  return pool.length >= cost.filter(c => c === 'any').length;
+}
+const monEl = m => document.querySelector(`.mon[data-uid="${m.uid}"]`);
+function pop(m, text, heal) {
+  const el = monEl(m); if (!el) return;
+  el.insertAdjacentHTML('beforeend', `<div class="dmgpop ${heal ? 'heal' : ''}">${text}</div>`);
+  if (!heal) { el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); }
+}
+async function doAttack(who, i) {
+  const s = B[who], o = B[other(who)], atk = s.active, def = o.active, a = CMAP[atk.id].atks[i];
+  B.busy = true; B.mode = null;
+  B.log = `${who === 'me' ? '' : '相手の'}${CMAP[atk.id].name}の<b>${a.n}</b>！`; drawBattle();
+  const ael = monEl(atk); if (ael) ael.classList.add(who === 'me' ? 'atk-me' : 'atk-cpu');
+  await sleep(450);
+  let dmg = a.d; const notes = [];
+  if (a.fx === 'coin') { const head = Math.random() < .5; notes.push(head ? '🪙オモテ！' : '🪙ウラ'); if (head) dmg += a.v; }
+  if (dmg > 0 && weakOf(CMAP[def.id].el) === CMAP[atk.id].el) { dmg += 20; notes.push('弱点！+20'); }
+  if (dmg > 0) { def.hp = Math.max(0, def.hp - dmg); SFX.hit(); }
+  const hurt = [];
+  if (a.fx === 'snipe') o.bench.forEach(m => { m.hp = Math.max(0, m.hp - a.v); hurt.push(m); });
+  if (a.fx === 'heal') atk.hp = Math.min(CMAP[atk.id].hp, atk.hp + a.v);
+  if (a.fx === 'healAll') [s.active, ...s.bench].forEach(m => m.hp = Math.min(CMAP[m.id].hp, m.hp + a.v));
+  if (a.fx === 'draw') for (let k = 0; k < a.v && s.deck.length; k++) s.hand.push(s.deck.shift());
+  if (a.fx === 'discard') atk.en.splice(0, a.v);
+  B.log = `${who === 'me' ? '' : '相手の'}${CMAP[atk.id].name}の<b>${a.n}</b>！ ${dmg ? dmg + 'ダメージ ' : ''}${notes.join(' ')}`;
+  drawBattle();
+  if (dmg > 0) pop(def, '-' + dmg);
+  hurt.forEach(m => pop(m, '-' + a.v));
+  if (a.fx === 'heal') { pop(atk, '+' + a.v, true); SFX.heal(); }
+  if (a.fx === 'healAll') { [s.active, ...s.bench].forEach(m => pop(m, '+' + a.v, true)); SFX.heal(); }
+  if (a.fx === 'draw') toast(`${who === 'me' ? '' : '相手が'}${a.v}枚ドロー`);
+  await sleep(1000);
+  // きぜつ判定
+  const kos = [def, ...o.bench].filter(m => m && m.hp <= 0);
+  kos.forEach(m => { const el = monEl(m); if (el) el.classList.add('ko'); });
+  if (kos.length) await sleep(650);
+  let gained = 0;
+  for (const m of kos) {
+    gained += ptsOf(m.id);
+    if (who === 'me') { S.stats.kos++; S.daily.kos++; }
+    if (o.active === m) o.active = null; else o.bench = o.bench.filter(x => x !== m);
   }
-  if (c.sk) {
-    const [k, v] = c.sk;
-    if (k === 'first' && ctx.round === 1) { p += v; notes.push(`<span class="sk">${c.skn} +${v}</span>`); }
-    if (k === 'comeback' && ctx.myScore < ctx.oppScore) { p += v; notes.push(`<span class="sk">${c.skn} +${v}</span>`); }
+  s.points += gained;
+  if (kos.length) { B.log = `${kos.map(m => CMAP[m.id].name).join('・')}をたおした！ ${who === 'me' ? 'あなた' : '相手'}に+${gained}ポイント`; save(); }
+  if (s.points >= 3 || (!o.active && !o.bench.length)) { drawBattle(); await sleep(600); return finish(who === 'me' ? 'win' : 'lose'); }
+  if (!o.active) {
+    if (who === 'me') { cpuReplace(); drawBattle(); await sleep(800); }
+    else {
+      B.mode = 'replace'; B.pendingNext = 'me'; B.busy = false; B.cur = 'me';
+      B.log += '<br>ベンチからバトル場に出す幻獣を選んでね';
+      return drawBattle(); // 選択後に自分のターンへ
+    }
   }
-  p *= 0.92 + Math.random() * 0.16;
-  if (o.sk && o.sk[0] === 'debuff') { p -= o.sk[1]; notes.push(`<span class="sk">${o.skn} −${o.sk[1]}</span>`); }
-  return { p: Math.max(1, Math.round(p)), notes };
+  B.busy = false;
+  drawBattle();
+  await sleep(400);
+  if (who === 'me') { B.me.energy = null; startTurn('cpu'); } else startTurn('me');
 }
-function cpuChoose() {
-  const b = battle, left = b.cpuHand.filter(id => !b.cpuUsed.includes(id));
-  if (b.d === 'easy') return rnd(left);
-  // 中級・上級：強いカードを少し優先（プレイヤーのカードは見ない）
-  const w = left.map(id => atkOf(id, DIFFS[b.d].lv) ** (b.d === 'hard' ? 2 : 1));
-  let x = Math.random() * w.reduce((a, c) => a + c, 0);
-  for (let i = 0; i < left.length; i++) { if ((x -= w[i]) < 0) return left[i]; }
-  return left[0];
+function playerAttack(i) {
+  if (!myTurn() || !B.me.active) return;
+  if (!canPay(B.me.active.en, CMAP[B.me.active.id].atks[i].cost)) return;
+  doAttack('me', i);
 }
-async function playRound(myId) {
-  const b = battle; b.busy = true; b.round++;
-  const cpuId = cpuChoose(), cpuLv = DIFFS[b.d].lv, myLv = lvOf(myId);
-  b.used.push(myId); b.cpuUsed.push(cpuId);
-  const sm = $('#slotMe'), sc = $('#slotCpu');
-  sm.className = sc.className = 'slot';
-  sm.innerHTML = cardHTML(myId, {}); sc.innerHTML = '<div class="flip" style="width:100%"><div class="in"><div class="back"></div><div class="face">' + cardHTML(cpuId, { lv: cpuLv }) + '</div></div></div>';
-  drawArena(); SFX.flip();
-  $('#blog').innerHTML = `第${b.round}ラウンド！`;
-  await sleep(600);
-  sc.querySelector('.flip').classList.add('open'); SFX.flip();
-  await sleep(700);
-  const ctxMe = { round: b.round, myScore: b.me, oppScore: b.cpu }, ctxCpu = { round: b.round, myScore: b.cpu, oppScore: b.me };
-  const m = calcPower(myId, myLv, cpuId, cpuLv, ctxMe), c = calcPower(cpuId, cpuLv, myId, myLv, ctxCpu);
-  sm.insertAdjacentHTML('beforeend', `<div class="pw">${m.p}</div>`);
-  sc.insertAdjacentHTML('beforeend', `<div class="pw">${c.p}</div>`);
-  SFX.hit();
-  let msg;
-  if (m.p > c.p) { b.me++; sm.classList.add('win'); sc.classList.add('lose'); msg = `<b>ラウンド勝利！</b>`; SFX.rare(); }
-  else if (m.p < c.p) { b.cpu++; sc.classList.add('win'); sm.classList.add('lose'); msg = `<b>ラウンド敗北…</b>`; }
-  else { msg = '<b>引き分け！</b>'; }
-  const n = [...m.notes.map(x => 'あなた：' + x), ...c.notes.map(x => '相手：' + x)];
-  $('#blog').innerHTML = `${msg}<br>${n.join('　') || '<span class="muted">特殊効果なし</span>'}`;
-  drawArena();
-  await sleep(1300);
-  if (b.me >= 3 || b.cpu >= 3 || b.round >= 5) return endBattle();
-  b.busy = false;
-  $('#blog').innerHTML += '<br><span class="muted">次のカードを選ぼう！</span>';
+
+// ---- CPU ----
+function cpuReplace() {
+  const c = B.cpu; if (!c.bench.length) return;
+  const best = [...c.bench].sort((a, b) => (b.en.length * 30 + b.hp) - (a.en.length * 30 + a.hp))[0];
+  c.bench.splice(c.bench.indexOf(best), 1); c.active = best;
+  B.log += `<br>相手は${CMAP[best.id].name}をバトル場に出した`;
 }
-function endBattle() {
-  const b = battle; b.active = false;
-  const res = b.me > b.cpu ? 'win' : b.me < b.cpu ? 'lose' : 'draw';
-  if (res === 'win') { S.stats.wins++; S.daily.wins++; S.stats.dw[b.d]++; SFX.win(); } else SFX.lose();
+async function cpuTurn() {
+  const c = B.cpu, me = B.me;
+  B.busy = true; await sleep(900);
+  if (!B.active) return;
+  c.hand.sort((a, b) => RORDER[CMAP[b].r] - RORDER[CMAP[a].r]);
+  while (c.bench.length < 3 && c.hand.length) {
+    c.bench.push(mkMon(c.hand.shift())); B.log = '相手はベンチに幻獣を出した'; drawBattle(); SFX.flip(); await sleep(450);
+  }
+  // にげる：HPが少なく、ベンチにもっと元気なのがいるとき（初級はしない）
+  let act = c.active; const rt = CMAP[act.id].rt;
+  if (B.d !== 'easy' && act.hp <= 30 && c.bench.length && act.en.length >= rt) {
+    const best = [...c.bench].sort((a, b) => b.hp - a.hp)[0];
+    if (best.hp > act.hp * 2) {
+      act.en.splice(0, rt); c.bench[c.bench.indexOf(best)] = act; c.active = best; act = best;
+      B.log = `相手は${CMAP[best.id].name}に交代した`; drawBattle(); SFX.flip(); await sleep(700);
+    }
+  }
+  // エネルギー：バトル場の大技がまだ打てないならバトル場、打てるならベンチ
+  if (c.energy) {
+    const big = CMAP[act.id].atks[CMAP[act.id].atks.length - 1];
+    let target = act;
+    if (canPay(act.en, big.cost) && c.bench.length) target = [...c.bench].sort((x, y) => y.en.length - x.en.length || CMAP[y.id].hp - CMAP[x.id].hp)[0];
+    target.en.push(c.energy); c.energy = null;
+    B.log = `相手は${CMAP[target.id].name}にエネルギーをつけた`; drawBattle(); SFX.energy(); await sleep(700);
+  }
+  const atks = CMAP[act.id].atks.map((x, i) => ({ x, i })).filter(o => canPay(act.en, o.x.cost));
+  if (atks.length) {
+    const lowHp = act.hp <= CMAP[act.id].hp * .4;
+    const score = o => o.x.d + (o.x.fx === 'coin' ? o.x.v / 2 : 0) + ((o.x.fx === 'heal' || o.x.fx === 'healAll') && lowHp ? o.x.v : 0) + (o.x.fx === 'snipe' ? o.x.v * me.bench.length : 0);
+    atks.sort((p, q) => score(q) - score(p));
+    const pick = (B.d === 'easy' && Math.random() < .35) ? atks[atks.length - 1] : atks[0];
+    return doAttack('cpu', pick.i);
+  }
+  B.log = '相手はターンを終えた'; B.busy = false; drawBattle(); await sleep(500);
+  startTurn('me');
+}
+
+function finish(res) {
+  if (!B.active) return;
+  B.active = false; B.busy = true;
+  document.body.classList.remove('inbattle');
+  if (res === 'win') { S.stats.wins++; S.daily.wins++; S.stats.dw[B.d]++; S.star += 1; SFX.win(); } else if (res === 'lose') SFX.lose();
   save();
-  const ov = $('#ovModal');
-  ov.innerHTML = `<div class="modal panel">
-    <div class="result ${res === 'win' ? '' : 'lose'}">${{ win: 'VICTORY!', lose: 'DEFEAT…', draw: 'DRAW' }[res]}</div>
-    <div style="font-size:20px;font-weight:900">${b.me} − ${b.cpu}</div>
-    <div class="muted" style="margin:8px 0">${res === 'win' ? 'おめでとう！クエストの進み具合をチェックしよう。' : res === 'draw' ? 'いい勝負でした！' : '属性相性を考えて、デッキを見直してみよう！'}</div>
+  modal(`<div class="result ${res === 'win' ? '' : 'lose'}">${{ win: 'VICTORY!', lose: 'DEFEAT…', draw: 'DRAW' }[res]}</div>
+    <div style="font-size:20px;font-weight:900">${B.me.points} − ${B.cpu.points}</div>
+    <div class="muted" style="margin:8px 0">${res === 'win' ? '勝利ボーナス：星のかけら×1 ✦' : res === 'draw' ? 'ターン数の上限に達しました。' : 'エネルギーのつけ方や弱点を考えてみよう！'}</div>
     <div class="row" style="justify-content:center;margin-top:10px">
-      <button class="btn purple" id="again">もう一度</button>
-      <button class="btn" id="toQuest">クエストへ</button>
-      <button class="btn ghost" id="back">もどる</button>
-    </div></div>`;
-  ov.classList.add('on');
-  const close = () => { ov.classList.remove('on'); battle = null; $('#slotMe').innerHTML = $('#slotCpu').innerHTML = '?'; $('#slotMe').className = $('#slotCpu').className = 'slot'; };
-  $('#again').onclick = () => { close(); startBattle(); };
-  $('#toQuest').onclick = () => { close(); go('quest'); };
-  $('#back').onclick = () => { close(); render(); };
+      <button class="btn purple" id="again" data-close>もう一度</button>
+      <button class="btn" id="toQuest" data-close>クエストへ</button>
+      <button class="btn ghost" id="back" data-close>もどる</button></div>`);
+  $('#again').addEventListener('click', () => setTimeout(startBattle, 0));
+  $('#toQuest').addEventListener('click', () => setTimeout(() => go('quest'), 0));
   checkQuestToast();
 }
 
@@ -541,36 +933,40 @@ $('#btnSound').onclick = () => { S.sound = !S.sound; save(); render(); SFX.click
 let resetArm = 0;
 $('#btnReset').onclick = () => {
   if (Date.now() - resetArm > 4000) { resetArm = Date.now(); $('#btnReset').textContent = 'もう一度押すとリセット'; toast('本当に消す場合はもう一度押してください'); return; }
-  try { localStorage.removeItem(KEY); } catch (e) {} location.reload();
+  try { localStorage.removeItem(KEY); localStorage.removeItem(OLDKEY); } catch (e) { /* ignore */ }
+  location.reload();
 };
-
 function dailyCheck() {
   const t = today();
   if (S.stats.lastLogin !== t) {
     S.stats.lastLogin = t; S.stats.loginDays++;
-    S.daily = { date: t, battles: 0, wins: 0, packs: 0, claimed: {} };
+    S.daily = { date: t, battles: 0, wins: 0, packs: 0, kos: 0, claimed: {} };
   }
 }
 function welcome() {
-  S.started = true;
-  ['fire_fox', 'water_otter', 'leaf_sprite', 'panda', 'sakura_rabbit'].forEach(id => S.cards[id] = 1);
-  S.normal = 2; S.prem = 1; autoDeck(true); save();
-  const ov = $('#ovModal');
-  ov.innerHTML = `<div class="modal panel">
-    <h2 style="margin:4px 0">ようこそ、幻獣テイマー！</h2>
-    <div class="muted">はじめてのプレゼントを受け取ってね</div>
-    <div class="cardgrid" style="margin:14px 0">${['fire_fox', 'water_otter', 'leaf_sprite', 'panda', 'sakura_rabbit'].map(id => cardHTML(id, { size: 'sm' })).join('')}</div>
-    <div>🎴 通常パック×2　👑 プレミアムパック×1</div>
-    <div class="muted" style="margin-top:6px">さらに「クエスト」でパックがもらえます！</div>
-    <button class="btn" style="margin-top:14px" id="closeW">はじめる！</button></div>`;
-  ov.classList.add('on');
-  $('#closeW').onclick = () => { ov.classList.remove('on'); SFX.get(); go('pack'); };
+  const first = !S.started;
+  S.started = true; S.v2 = true;
+  if (first) { S.normal += 3; S.prem += 1; }
+  S.hour += 6; S.star += 3;
+  S.packBase = Date.now() - PACK_INTERVAL * PACK_MAX;
+  save();
+  modal(`<h2 style="margin:4px 0">${first ? 'ようこそ、幻獣テイマー！' : '幻獣覚醒がパワーアップ！'}</h2>
+    <div class="muted">${first ? 'はじめてのプレゼントを受け取ってね' : `新しい幻獣が加わって全${CARDS.length}種に！ 本格バトルや星詠みのくじも登場。`}</div>
+    <div class="summary" style="margin:14px auto">${['phoenix', 'kitsune', 'thunder_dragon'].map(id => cardHTML(id, { size: 'sm' })).join('')}</div>
+    <div>${first ? '🎴 通常パックチケット×3　👑 プレミアム×1<br>' : ''}⏳ 砂時計×6　✦ 星のかけら×3<br>パック2つ分がすぐ開けられます！</div>
+    <button class="btn" style="margin-top:14px" data-close>はじめる！</button>`);
 }
 
 dailyCheck();
-if (!S.started) welcome();
+if (!S.v2) welcome();
 save();
 lastReady = QUESTS.filter(q => qState(q) === 'ready').length;
 render();
-// 日付が変わったときのため、定期チェック
-setInterval(() => { const before = S.stats.lastLogin; dailyCheck(); if (before !== S.stats.lastLogin) { save(); render(); toast('新しい日になりました！デイリークエスト更新'); } }, 60000);
+setInterval(() => {
+  if (current === 'home') {
+    if (S.pick && Date.now() - S.pick.at >= PICK_INTERVAL) renderPick();
+    updateTimer();
+  }
+  const before = S.stats.lastLogin; dailyCheck();
+  if (before !== S.stats.lastLogin) { save(); render(); toast('新しい日になりました！デイリークエスト更新'); }
+}, 1000);

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>幻獣覚醒 ‐ げんじゅうかくせい ‐ オリジナルカードゲーム</title>
-<meta name="description" content="クエストをクリアしてパックをゲット！幻獣たちのカードを集めて対戦するオリジナルカードゲーム「幻獣覚醒」">
+<meta name="description" content="パックを開けて幻獣カードを集め、デッキを組んでバトル！オリジナルカードゲーム「幻獣覚醒」">
 <meta property="og:title" content="幻獣覚醒 ‐ オリジナルカードゲーム">
 <meta property="og:image" content="img/banner.jpg">
 <meta name="theme-color" content="#120b2e">
@@ -15,22 +15,44 @@
   <header>
     <div class="logo">幻獣覚醒<small>GENJUU KAKUSEI</small></div>
     <div class="res">
-      <div class="chip" title="通常パック">🎴 <span id="cntNormal">0</span></div>
-      <div class="chip prem" title="プレミアムパック">👑 <span id="cntPrem">0</span></div>
+      <div class="chip" title="通常パックチケット">🎴<span id="cntNormal">0</span></div>
+      <div class="chip prem" title="プレミアムパックチケット">👑<span id="cntPrem">0</span></div>
+      <div class="chip" title="砂時計（1つでパック時間を1時間短縮）">⏳<span id="cntHour">0</span></div>
+      <div class="chip" title="星のかけら（星詠みのくじに使う）">✦<span id="cntStar">0</span></div>
       <button class="iconbtn" id="btnSound" title="サウンド">🔊</button>
     </div>
   </header>
 
   <!-- HOME -->
   <section class="screen on" id="s-home">
-    <img class="banner" src="img/banner.jpg" alt="第2弾カードパック 幻獣覚醒 クエストをクリアしてパックをゲット！">
-    <div class="homegrid">
-      <div class="panel homecard" data-go="pack"><div class="big">🎴</div><b>パックを開ける</b><span class="muted">通常・プレミアム</span></div>
-      <div class="panel homecard" data-go="quest"><div class="big">📜</div><b>クエスト</b><span class="muted" id="homeQuest"></span></div>
-      <div class="panel homecard" data-go="battle"><div class="big">⚔️</div><b>バトル</b><span class="muted">CPUと対戦</span></div>
-      <div class="panel homecard" data-go="book"><div class="big">📖</div><b>図鑑・デッキ</b><span class="muted" id="homeBook"></span></div>
+    <div class="panel packhome">
+      <div class="row" style="justify-content:space-between">
+        <b style="font-size:17px">第2弾パック「幻獣覚醒」</b>
+        <button class="btn ghost small" id="btnRates">提供割合</button>
+      </div>
+      <div class="packrow" id="packRow"></div>
+      <div class="timerbox">
+        <div class="charges" id="charges"></div>
+        <div id="timerText" class="muted"></div>
+        <div class="progress"><i id="timerBar"></i></div>
+      </div>
+      <div class="row" style="justify-content:center;margin-top:12px">
+        <button class="btn big" id="openFree">パックを開ける</button>
+        <button class="btn ghost small" id="useHour">⏳ 砂時計を使う</button>
+      </div>
+      <div class="row" style="justify-content:center;margin-top:10px" id="ticketRow"></div>
     </div>
-    <div class="panel" style="margin-top:14px">
+
+    <div class="panel">
+      <div class="row" style="justify-content:space-between">
+        <b style="font-size:17px">✦ 星詠みのくじ</b><span class="muted" id="pickTimer"></span>
+      </div>
+      <div class="muted">星が詠んだ5枚。伏せて混ぜたカードから1枚を選んでもらえます。</div>
+      <div class="pickrow" id="pickRow"></div>
+      <div class="row" style="justify-content:center"><button class="btn purple" id="btnPick">くじを引く（✦1）</button></div>
+    </div>
+
+    <div class="panel">
       <div class="stats">
         <div><b id="stDays">0</b><span class="muted">ログイン日数</span></div>
         <div><b id="stWins">0</b><span class="muted">バトル勝利</span></div>
@@ -38,13 +60,14 @@
         <div><b id="stPacks">0</b><span class="muted">開封パック</span></div>
       </div>
     </div>
-    <div class="panel">
+    <img class="banner" src="img/banner.jpg" alt="第2弾カードパック 幻獣覚醒">
+    <div class="panel" style="margin-top:14px">
       <b>あそびかた</b>
       <ol class="muted" style="line-height:1.8;margin:6px 0 0;padding-left:20px">
-        <li>クエストに挑戦して達成すると、パックがもらえます。</li>
-        <li>パックを開けてカードを集めましょう（1パック5枚）。同じカードが重なるとレベルアップしてATKが上がります。</li>
-        <li>図鑑でデッキ（5枚）を組んで、CPUとバトル！ 先に3ラウンド取った方の勝ちです。</li>
-        <li>特別クエストの報酬「プレミアムパック」はレア出現率が2倍！ SSR クリスタルウルフを狙おう！</li>
+        <li>パックは12時間ごとに1つ開けられます（最大2つまでたまる）。砂時計で時間を短縮できます。</li>
+        <li>クエストを達成すると、パックチケット・砂時計・星のかけらがもらえます。</li>
+        <li>デッキは20枚（同じカードは2枚まで）。カードが足りないうちはレンタルデッキで遊べます。</li>
+        <li>バトルでは幻獣にエネルギーをつけて技を出し、相手を倒すとポイント。先に3ポイント取った方の勝ち！（SSRを倒すと2ポイント）</li>
       </ol>
     </div>
     <div class="row" style="justify-content:center">
@@ -52,40 +75,66 @@
     </div>
   </section>
 
-  <!-- PACK -->
-  <section class="screen" id="s-pack">
-    <h2 class="title">パックを開ける</h2>
-    <div class="packs2">
-      <div class="panel">
-        <div class="row" style="justify-content:space-between"><b style="font-size:17px">① 通常パック</b><span class="rb">全6種</span></div>
-        <div class="muted">クエスト報酬で入手できる基本のパック。好きなデザインを選んでね。</div>
-        <div class="packrow" id="packRow"></div>
-        <table class="ratetbl">
-          <tr><td><span class="rb">N</span></td><td>60.0%</td></tr>
-          <tr><td><span class="rb R">R</span></td><td>27.0%</td></tr>
-          <tr><td><span class="rb SR">SR</span></td><td>10.0%</td></tr>
-          <tr><td><span class="rb SSR">SSR</span></td><td>3.0%</td></tr>
-        </table>
-        <div class="row" style="justify-content:center;margin-top:12px">
-          <button class="btn purple" id="openNormal">通常パックを開ける（<span class="n">0</span>）</button>
-        </div>
+  <!-- BOOK -->
+  <section class="screen" id="s-book">
+    <h2 class="title">図鑑</h2>
+    <div class="panel">
+      <div class="row" style="justify-content:space-between"><span>コンプリート率 <b id="compRate">0/16</b></span><span class="muted" id="bookSeries"></span></div>
+      <div class="progress" style="margin:8px 0 12px"><i id="compBar" style="width:0"></i></div>
+      <div class="filters" id="bookFilter">
+        <button data-f="all" class="on">すべて</button><button data-f="SSR">SSR</button><button data-f="SR">SR</button><button data-f="R">R</button><button data-f="N">N</button>
+        <button data-f="s2">第2弾</button><button data-f="s1">第1弾</button>
       </div>
-      <div class="panel premium">
-        <div class="row" style="justify-content:space-between"><b style="font-size:17px">② プレミアムパック 👑</b><span class="rb SSR">レア2倍</span></div>
-        <div class="muted">特別クエストで入手できる、レア出現率2倍のパック！</div>
-        <img class="packbig" src="img/pack2.webp" alt="プレミアムパック">
-        <table class="ratetbl">
-          <tr><td><span class="rb">N</span></td><td>49.0%</td></tr>
-          <tr><td><span class="rb R">R</span></td><td>25.0%</td></tr>
-          <tr><td><span class="rb SR">SR</span></td><td class="up">20.0% ▲</td></tr>
-          <tr><td><span class="rb SSR">SSR</span></td><td class="up">6.0% ▲</td></tr>
-        </table>
-        <div class="row" style="justify-content:center;margin-top:12px">
-          <button class="btn red" id="openPrem">プレミアムパックを開ける（<span class="n">0</span>）</button>
-        </div>
+      <div class="cardgrid" id="bookGrid"></div>
+      <div class="muted" style="text-align:center;margin-top:10px">カードをタップすると大きく見られます。指でなぞると傾いて光ります。</div>
+    </div>
+  </section>
+
+  <!-- DECK -->
+  <section class="screen" id="s-deck">
+    <h2 class="title">マイデッキ</h2>
+    <div class="panel">
+      <div class="row" style="justify-content:space-between">
+        <span>枚数 <b id="deckCount" style="font-size:20px">0</b> / 20</span>
+        <div class="row"><button class="btn ghost small" id="deckAuto">おまかせ</button><button class="btn ghost small" id="deckClear">クリア</button></div>
+      </div>
+      <div class="muted" style="margin:6px 0">エネルギータイプ（最大2つ）：バトル中に毎ターンこの中からエネルギーが生まれます。</div>
+      <div class="filters" id="typeSel"></div>
+      <div id="deckMsg" class="muted"></div>
+    </div>
+    <div class="panel">
+      <b>カードを選ぶ</b><span class="muted">（同じカードは2枚まで・持っている枚数まで）</span>
+      <div id="deckList" class="decklist"></div>
+    </div>
+  </section>
+
+  <!-- BATTLE -->
+  <section class="screen" id="s-battle">
+    <div id="battleSetup">
+      <h2 class="title">バトル</h2>
+      <div class="panel">
+        <b>使うデッキ</b>
+        <div class="difflist" style="margin-top:10px" id="deckChoice"></div>
+      </div>
+      <div class="panel">
+        <b>相手をえらぶ</b>
+        <div class="difflist" style="margin-top:10px" id="diffList"></div>
+        <div class="row" style="justify-content:center;margin-top:14px"><button class="btn big" id="startBattle">⚔️ バトル開始</button></div>
+      </div>
+      <div class="panel">
+        <b>ルール</b>
+        <ul class="muted" style="margin:6px 0 0;padding-left:20px;line-height:1.75">
+          <li>手札の幻獣を「バトル場」に1体、「ベンチ」に3体まで出せます。</li>
+          <li>毎ターン1回、生まれたエネルギーを自分の幻獣につけられます（先攻の最初のターンはなし）。</li>
+          <li>技に必要なエネルギーがそろえば攻撃！ 攻撃するとターン終了です。⚪は何色のエネルギーでもOK。</li>
+          <li>弱点の属性から攻撃されるとダメージ+20。</li>
+          <li>エネルギーを捨てると、ベンチの幻獣と「にげる」で入れ替われます（1ターン1回）。</li>
+          <li>相手を倒すと1ポイント（SSRなら2ポイント）。先に3ポイント取るか、相手の場の幻獣がいなくなったら勝ち！</li>
+        </ul>
+        <div class="elchart" style="margin-top:8px" id="elChart"></div>
       </div>
     </div>
-    <div class="panel muted">パックがなくなったら「クエスト」でもらおう！ バトルで勝つとくり返しもらえるクエストもあります。</div>
+    <div id="battleArena" style="display:none"></div>
   </section>
 
   <!-- QUEST -->
@@ -99,80 +148,16 @@
       </div>
       <div id="questList"></div>
     </div>
-    <div class="panel">
-      <b>パック獲得の流れ</b>
-      <div class="muted" style="margin-top:6px">① クエストに挑戦！ → ② クエストをクリア！ → ③ 「受け取る」でパックをゲット！<br>デイリークエストは毎日0時にリセットされます。</div>
-    </div>
-  </section>
-
-  <!-- BOOK / DECK -->
-  <section class="screen" id="s-book">
-    <h2 class="title">デッキ</h2>
-    <div class="panel">
-      <div class="row" style="justify-content:space-between;margin-bottom:8px">
-        <span class="muted">バトルで使う5枚。図鑑のカードをタップして入れ替えよう。</span>
-        <button class="btn small ghost" id="autoDeck">おまかせ編成</button>
-      </div>
-      <div class="deckbar" id="deckBar"></div>
-      <div class="muted" style="text-align:center;margin-top:8px">デッキ合計パワー：<b id="deckPow" style="color:var(--gold)">0</b></div>
-    </div>
-    <h2 class="title">図鑑</h2>
-    <div class="panel">
-      <div class="row" style="justify-content:space-between"><span>コンプリート率 <b id="compRate">0/16</b></span><span class="muted" id="bookSeries"></span></div>
-      <div class="progress" style="margin:8px 0 12px"><i id="compBar" style="width:0"></i></div>
-      <div class="filters" id="bookFilter">
-        <button data-f="all" class="on">すべて</button><button data-f="SSR">SSR</button><button data-f="SR">SR</button><button data-f="R">R</button><button data-f="N">N</button>
-        <button data-f="s2">第2弾</button><button data-f="s1">第1弾</button>
-      </div>
-      <div class="cardgrid" id="bookGrid"></div>
-    </div>
-  </section>
-
-  <!-- BATTLE -->
-  <section class="screen" id="s-battle">
-    <div id="battleSetup">
-      <h2 class="title">バトル</h2>
-      <div class="panel">
-        <b>相手をえらぶ</b>
-        <div class="difflist" style="margin-top:10px" id="diffList"></div>
-      </div>
-      <div class="panel">
-        <b>あなたのデッキ</b>
-        <div class="cardgrid" id="battleDeck" style="margin-top:10px"></div>
-        <div class="row" style="justify-content:center;margin-top:14px">
-          <button class="btn" id="startBattle">⚔️ バトル開始</button>
-          <button class="btn ghost small" data-go="book">デッキ編成へ</button>
-        </div>
-      </div>
-      <div class="panel">
-        <b>ルール</b>
-        <div class="muted" style="margin-top:6px;line-height:1.7">
-          5ラウンド制。毎ラウンド手札から1枚を出し、パワーが高い方がラウンド勝利。先に3勝した方の勝ち！<br>
-          パワー＝ATK（＋レベルボーナス）× 属性相性 ＋ スキル（少しだけ運のゆらぎあり）。属性が有利だとパワー1.5倍！
-        </div>
-        <div class="elchart" style="margin-top:8px" id="elChart"></div>
-      </div>
-    </div>
-    <div id="battleArena" style="display:none" class="arena">
-      <div class="side"><b id="cpuName">CPU</b><div class="score" id="cpuScore"></div></div>
-      <div class="field">
-        <div class="slot" id="slotCpu">?</div>
-        <div class="vs">VS</div>
-        <div class="slot" id="slotMe">?</div>
-      </div>
-      <div class="blog" id="blog" style="margin-top:20px"></div>
-      <div class="side"><b>あなた</b><div class="score" id="meScore"></div></div>
-      <div class="hand" id="hand"></div>
-    </div>
+    <div class="panel muted">デイリークエストは毎日0時に更新されます。特別クエストの報酬はレア出現率2倍の「プレミアムパック」！</div>
   </section>
 </div>
 
 <nav><div class="inner">
   <button data-go="home" class="on"><span>🏠</span>ホーム</button>
-  <button data-go="pack"><span>🎴</span>パック</button>
-  <button data-go="quest"><span>📜</span>クエスト<i class="dot" id="questDot" hidden></i></button>
   <button data-go="book"><span>📖</span>図鑑</button>
+  <button data-go="deck"><span>🃏</span>デッキ</button>
   <button data-go="battle"><span>⚔️</span>バトル</button>
+  <button data-go="quest"><span>📜</span>クエスト<i class="dot" id="questDot" hidden></i></button>
 </div></nav>
 
 <div class="overlay opening" id="ovOpen"></div>
