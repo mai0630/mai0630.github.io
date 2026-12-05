@@ -120,8 +120,9 @@ h2.title::before{content:"";width:6px;height:22px;border-radius:3px;background:l
 .packsel.on{transform:translateY(-8px) scale(1.06)}
 .packsel.on img{filter:drop-shadow(0 0 14px #fff8) drop-shadow(0 6px 12px #000a)}
 .packsel small{display:block;font-weight:800;font-size:12px;margin-top:4px}
-.packs2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-@media (max-width:640px){.packs2{grid-template-columns:1fr}}
+.packs2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.packs2>*,.homegrid>*,.difflist>*{min-width:0}
+@media (max-width:640px){.packs2{grid-template-columns:minmax(0,1fr)}}
 .ratetbl{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}
 .ratetbl td{padding:4px 6px;border-bottom:1px dashed #ffffff22}
 .ratetbl td:last-child{text-align:right;font-weight:800}
