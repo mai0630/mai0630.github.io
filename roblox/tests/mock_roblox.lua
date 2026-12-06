@@ -1,0 +1,138 @@
+-- Roblox の API を最低限まねして、UI とサーバーのスクリプトを Lua 5.1 で動かすためのもの（テスト専用）
+local M = { errors = {}, delayed = {}, created = 0 }
+
+-- 値の型
+local UDim2mt = {}
+UDim2mt.__index = UDim2mt
+UDim2mt.__add = function(a, b) return setmetatable({ xs = a.xs + b.xs, xo = a.xo + b.xo, ys = a.ys + b.ys, yo = a.yo + b.yo }, UDim2mt) end
+UDim2 = {
+	new = function(xs, xo, ys, yo) return setmetatable({ xs = xs or 0, xo = xo or 0, ys = ys or 0, yo = yo or 0 }, UDim2mt) end,
+	fromScale = function(x, y) assert(type(x) == "number" and type(y) == "number", "fromScale needs numbers"); return setmetatable({ xs = x, xo = 0, ys = y, yo = 0 }, UDim2mt) end,
+	fromOffset = function(x, y) return setmetatable({ xs = 0, xo = x, ys = 0, yo = y }, UDim2mt) end,
+}
+UDim = { new = function(s, o) return { s = s, o = o } end }
+Vector2 = { new = function(x, y) return { X = x, Y = y } end }
+local C3mt = {}
+C3mt.__index = { Lerp = function(a, b, t) return setmetatable({ r = a.r + (b.r - a.r) * t, g = a.g, b = a.b }, C3mt) end }
+Color3 = { fromRGB = function(r, g, b) assert(r and g and b, "fromRGB"); return setmetatable({ r = r, g = g, b = b }, C3mt) end }
+ColorSequence = { new = function(a, b) return { a, b } end }
+TweenInfo = { new = function() return {} end }
+local function enumTable(path)
+	return setmetatable({}, { __index = function(t, k) local v = enumTable(path .. "." .. k); rawset(t, k, v); return v end, __tostring = function() return path end })
+end
+Enum = enumTable("Enum")
+
+-- 信号
+local function Signal()
+	local s = { fns = {} }
+	function s:Connect(f) table.insert(self.fns, f); return { Disconnect = function() end } end
+	function s:Fire(...) for _, f in ipairs(self.fns) do f(...) end end
+	return s
+end
+
+-- Instance
+local Inst = {}
+local methods = {}
+function methods:Destroy() self.Parent = nil; self._destroyed = true end
+function methods:GetChildren() local o = {} for _, c in ipairs(self._children) do table.insert(o, c) end return o end
+function methods:IsA(cls)
+	if cls == "UIBase" then return self.ClassName:sub(1, 2) == "UI" end
+	return self.ClassName == cls
+end
+function methods:FindFirstChildOfClass(cls) for _, c in ipairs(self._children) do if c.ClassName == cls then return c end end end
+function methods:FindFirstChild(n) for _, c in ipairs(self._children) do if c.Name == n then return c end end end
+function methods:WaitForChild(n) local c = self:FindFirstChild(n); assert(c, "WaitForChild: missing " .. n); return c end
+function methods:SetAttribute(k, v) self._attr[k] = v end
+function methods:GetAttribute(k) return self._attr[k] end
+function methods:GetPropertyChangedSignal() return Signal() end
+function methods:InvokeServer(...) return self.OnServerInvoke(M.player, ...) end
+local function newInst(cls)
+	M.created = M.created + 1
+	local o = { _p = { ClassName = cls, Name = cls }, _children = {}, _attr = {}, Activated = Signal() }
+	o._p.AbsoluteSize = Vector2.new(800, 450)
+	return setmetatable(o, Inst)
+end
+Inst.__index = function(o, k)
+	if methods[k] then return methods[k] end
+	local v = o._p[k]
+	if v == nil and k == "Position" then return UDim2.new() end
+	return v
+end
+Inst.__newindex = function(o, k, v)
+	if k == "Parent" then
+		local old = o._p.Parent
+		if old then for i, c in ipairs(old._children) do if c == o then table.remove(old._children, i); break end end end
+		if v then table.insert(v._children, o) end
+	end
+	o._p[k] = v
+end
+Instance = { new = function(cls) return newInst(cls) end }
+
+-- サービス
+local services = {}
+local function svc(name) local s = services[name]; if not s then s = newInst(name); s.Name = name; services[name] = s end return s end
+game = { GetService = function(_, n) return svc(n) end, BindToClose = function() end }
+local Players = svc("Players")
+Players.PlayerAdded = Signal()
+Players.PlayerRemoving = Signal()
+M.player = newInst("Player"); M.player.Name = "Tester"; M.player.UserId = 1
+local pg = newInst("PlayerGui"); pg.Name = "PlayerGui"; pg.Parent = M.player
+Players.LocalPlayer = M.player
+function Players:GetPlayers() return {} end
+svc("TweenService").Create = function() return { Play = function() end } end
+svc("StarterGui").SetCoreGuiEnabled = function() end
+local store = { data = {} }
+function store:GetAsync(k) return self.data[k] end
+function store:SetAsync(k, v) self.data[k] = v end
+svc("DataStoreService").GetDataStore = function() return store end
+M.store = store
+
+-- モジュール
+local RS = svc("ReplicatedStorage")
+local shared = newInst("Folder"); shared.Name = "Shared"; shared.Parent = RS
+local root = "roblox/src/"
+for _, n in ipairs({ "CardData", "Config", "Battle", "Images" }) do
+	local ms = newInst("ModuleScript"); ms.Name = n; ms._file = root .. "shared/" .. n .. ".lua"; ms.Parent = shared
+end
+local cache = {}
+function require(ms)
+	if not cache[ms] then cache[ms] = dofile(ms._file) end
+	return cache[ms]
+end
+
+-- 関数
+math.clamp = function(x, a, b) return math.max(a, math.min(b, x)) end
+table.find = function(t, v) for i, x in ipairs(t) do if x == v then return i end end end
+local rmt = {}
+rmt.__index = { NextInteger = function(_, a, b) return math.random(a, b) end, NextNumber = function() return math.random() end }
+Random = { new = function() return setmetatable({}, rmt) end }
+warn = function(...) local t = {} for _, x in ipairs({ ... }) do table.insert(t, tostring(x)) end table.insert(M.errors, table.concat(t, " ")) end
+local clock = 0
+os.clock = function() clock = clock + 1; return clock end
+M.advance = function(sec) clock = clock + sec end
+task = {
+	wait = function(s) if coroutine.running() then coroutine.yield() end clock = clock + (s or 0) end,
+	spawn = function(f, ...) local co = coroutine.create(f); local ok, e = coroutine.resume(co, ...); if not ok then table.insert(M.errors, e) end end,
+	delay = function(_, f, ...) table.insert(M.delayed, { f, { ... } }) end,
+}
+function M.runDelayed()
+	local list = M.delayed; M.delayed = {}
+	for _, d in ipairs(list) do local ok, e = pcall(d[1], unpack(d[2])); if not ok then table.insert(M.errors, e) end end
+end
+
+-- 画面の木から探す
+function M.find(node, pred, out)
+	out = out or {}
+	for _, c in ipairs(node._children) do
+		if pred(c) then table.insert(out, c) end
+		M.find(c, pred, out)
+	end
+	return out
+end
+function M.texts(node) local t = {} for _, l in ipairs(M.find(node, function(c) return c.Text and c.Text ~= "" end)) do table.insert(t, l.Text) end return t end
+function M.click(b) assert(b and not b._destroyed, "click on missing button"); b.Activated:Fire() end
+function M.button(node, pattern)
+	local list = M.find(node, function(c) return c.ClassName == "TextButton" and c.Text and c.Text:find(pattern, 1, true) and not c:GetAttribute("off") end)
+	return list[1]
+end
+return M

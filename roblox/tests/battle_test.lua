@@ -1,0 +1,109 @@
+-- lua5.1 roblox/tests/battle_test.lua  （roblox フォルダの親で実行）
+local root = "roblox/src/shared/"
+local D = dofile(root .. "CardData.lua")
+local C = dofile(root .. "Config.lua")
+local Bt = dofile(root .. "Battle.lua")
+Bt.init(D, C)
+
+local function check(cond, msg) if not cond then error(msg, 2) end end
+
+-- 盤面がおかしくないか
+local function sane(B)
+	for _, w in ipairs({ "me", "cpu" }) do
+		local s = B[w]
+		check(#s.bench <= 3, "bench>3")
+		local all = { s.active }
+		for _, m in ipairs(s.bench) do table.insert(all, m) end
+		for _, m in ipairs(all) do
+			check(m.hp >= 0 and m.hp <= D.cards[m.id].hp, "hp out of range " .. m.id)
+			check(not D.cards[m.id].item, "item on field")
+		end
+		check(#s.hand + #s.deck <= 20, "too many cards")
+	end
+end
+
+math.randomseed(12345)
+local results, totals = {}, { turns = 0, awakens = 0, items = 0, swaps = 0 }
+local GAMES = tonumber(arg and arg[1]) or 300
+for g = 1, GAMES do
+	local diffs = { "easy", "mid", "hard" }
+	local rentals = { "blaze", "storm", "night" }
+	local rk = rentals[(g % 3) + 1]
+	local B = Bt.new({ myCards = D.rental[rk].cards, myTypes = D.rental[rk].types, diff = diffs[(g % 3) + 1], step = sane })
+	-- 準備：基本の幻獣を出せるだけ出す
+	local i = 1
+	while i <= #B.me.hand do
+		if C.isBasic(D, B.me.hand[i]) and #B.me.bench < 3 then Bt.playBasic(B, i) else i = i + 1 end
+	end
+	check(Bt.beginPlay(B), "begin")
+	local guard = 0
+	while B.phase ~= "over" do
+		guard = guard + 1
+		check(guard < 5000, "stuck turn=" .. B.turn .. " mode=" .. tostring(B.mode) .. " cur=" .. tostring(B.cur) .. " busy=" .. tostring(B.busy))
+		if B.mode == "replace" then
+			check(Bt.replaceWith(B, math.random(#B.me.bench)), "replace")
+		else
+			check(Bt.myTurn(B), "not my turn: cur=" .. tostring(B.cur) .. " busy=" .. tostring(B.busy) .. " mode=" .. tostring(B.mode))
+			local me = B.me
+			local did = false
+			-- 覚醒
+			for k, id in ipairs(me.hand) do
+				if D.cards[id].from then
+					local t = Bt.awakenTargets(B, "me", id)[1]
+					if t then Bt.awaken(B, "me", t, k); totals.awakens = totals.awakens + 1; did = true; break end
+				end
+			end
+			-- どうぐ
+			if not did then
+				for k, id in ipairs(me.hand) do
+					if D.cards[id].item and not Bt.itemBlock(B, "me", id) and math.random() < 0.7 then
+						local ok = Bt.useItem(B, k)
+						if ok and B.mode == "swapOpp" then check(Bt.swapOpp(B, 1), "swap"); totals.swaps = totals.swaps + 1 end
+						if ok then totals.items = totals.items + 1; did = true; break end
+					end
+				end
+			end
+			-- ベンチに出す
+			if not did then
+				for k, id in ipairs(me.hand) do
+					if C.isBasic(D, id) and #me.bench < 3 then Bt.playBasic(B, k); did = true; break end
+				end
+			end
+			if not did and me.energy then
+				local tgt = me.active
+				if math.random() < 0.2 and #me.bench > 0 then tgt = me.bench[1] end
+				check(Bt.attachEnergy(B, tgt), "energy"); did = true
+			end
+			if not did and not me.retreated and #me.bench > 0 and me.active.hp <= 30 and #me.active.en >= Bt.rtCost(B, "me") then
+				check(Bt.retreatTo(B, 1), "retreat"); did = true
+			end
+			if not did then
+				local atks = D.cards[me.active.id].atks
+				for k = #atks, 1, -1 do
+					if Bt.canPay(me.active.en, atks[k].cost) then Bt.attack(B, k); did = true; break end
+				end
+			end
+			if not did then Bt.endTurn(B) end
+		end
+	end
+	results[B.result] = (results[B.result] or 0) + 1
+	totals.turns = totals.turns + B.turn
+end
+print(string.format("games=%d win=%d lose=%d draw=%d avgTurns=%.1f awakens=%d items=%d swaps=%d", GAMES,
+	results.win or 0, results.lose or 0, results.draw or 0, totals.turns / GAMES, totals.awakens, totals.items, totals.swaps))
+
+-- パックとおまかせデッキ
+local rng = function(n) if n then return math.random(n) end return math.random() end
+local cnt = { N = 0, R = 0, SR = 0, SSR = 0 }
+for _ = 1, 2000 do for _, id in ipairs(C.drawPack(D, rng, "normal")) do local r = D.cards[id].r; cnt[r] = cnt[r] + 1 end end
+print("pack rarity N/R/SR/SSR", cnt.N, cnt.R, cnt.SR, cnt.SSR)
+local owned = {}
+check(C.autoDeck(D, owned) == nil, "empty deck should be nil")
+for _ = 1, 8 do for _, id in ipairs(C.drawPack(D, rng, "normal")) do owned[id] = (owned[id] or 0) + 1 end end
+local dk = C.autoDeck(D, owned)
+if dk then
+	local n = 0
+	for id, k in pairs(dk.cards) do n = n + k; check(k <= 2 and k <= owned[id], "deck copies") end
+	print("autoDeck size", n, "types", table.concat(dk.types, ","))
+else print("autoDeck nil after 8 packs") end
+print("OK")

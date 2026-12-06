@@ -1,0 +1,521 @@
+-- 幻獣覚醒：バトルのルール（Web版 game.js と同じルール）
+-- 画面を持たない純粋なロジック。B.step(kind, sec) が呼ばれたら画面を更新して待つ。
+-- （Lua 5.1 でも動く書き方。テストは tests/battle_test.lua）
+local M = {}
+local D, C -- CardData, Config
+
+function M.init(cardData, config) D = cardData; C = config end
+
+local function card(id) return D.cards[id] end
+local function other(w) if w == "me" then return "cpu" end return "me" end
+local function copy(t) local o = {} for i, v in ipairs(t) do o[i] = v end return o end
+local function indexOf(t, x) for i, v in ipairs(t) do if v == x then return i end end return nil end
+local function maxHp(m) return card(m.id).hp end
+
+local function log(B, text) B.log = text end
+local function step(B, sec) if B.step then B.step(B, sec or 0) end end
+local function pop(B, m, text, heal) table.insert(B.pops, { uid = m.uid, text = text, heal = heal }) end
+
+local function shuffle(B, a)
+	a = copy(a)
+	for i = #a, 2, -1 do
+		local j = B.rng(i)
+		a[i], a[j] = a[j], a[i]
+	end
+	return a
+end
+
+local function expand(cards)
+	local out = {}
+	local ids = {}
+	for id in pairs(cards) do table.insert(ids, id) end
+	table.sort(ids)
+	for _, id in ipairs(ids) do for _ = 1, cards[id] do table.insert(out, id) end end
+	return out
+end
+
+local function anyBasic(hand) for _, id in ipairs(hand) do if C.isBasic(D, id) then return true end end return false end
+
+local function mkSide(B, name, cards, types)
+	local deck, hand
+	repeat
+		deck = shuffle(B, expand(cards))
+		hand = {}
+		for i = 1, 5 do hand[i] = deck[i] end
+	until anyBasic(hand)
+	for _ = 1, 5 do table.remove(deck, 1) end
+	return { name = name, deck = deck, hand = hand, active = nil, bench = {}, points = 0, types = types,
+		energy = nil, retreated = false, boost = 0, guard = 0, freeRt = false }
+end
+
+local function mkMon(B, id)
+	B.uid = B.uid + 1
+	return { uid = B.uid, id = id, hp = card(id).hp, en = {}, placed = B.turn }
+end
+
+local function randEnergy(B, s)
+	local t = (#s.types > 0) and s.types or C.ELEMENTS
+	return t[B.rng(#t)]
+end
+
+local function draw(s, n)
+	for _ = 1, n do
+		if #s.deck == 0 then return end
+		table.insert(s.hand, table.remove(s.deck, 1))
+	end
+end
+
+-- 新しいバトル。opts = { myCards, myTypes, diff, rng, step }
+function M.new(opts)
+	local rng = opts.rng or function(n) if n then return math.random(n) end return math.random() end
+	local dd = D.diffs[opts.diff]
+	local B = { d = opts.diff, turn = 0, cur = nil, phase = "setup", mode = nil, busy = false, log = "",
+		pendingNext = nil, pendingIdx = nil, uid = 0, pops = {}, kos = 0, rng = rng, step = opts.step, result = nil }
+	B.me = mkSide(B, "あなた", opts.myCards, opts.myTypes or C.suggestTypes(D, opts.myCards))
+	B.cpu = mkSide(B, dd.cpu, dd.deck, C.suggestTypes(D, dd.deck))
+	-- CPU の準備：HPが一番高い幻獣をバトル場、2体をベンチ
+	local c = B.cpu
+	local best, bi
+	for i, id in ipairs(c.hand) do
+		if C.isBasic(D, id) and (not best or card(id).hp > card(best).hp) then best, bi = id, i end
+	end
+	c.active = mkMon(B, table.remove(c.hand, bi))
+	local k = 1
+	while #c.bench < 2 and k <= #c.hand do
+		if C.isBasic(D, c.hand[k]) then table.insert(c.bench, mkMon(B, table.remove(c.hand, k))) else k = k + 1 end
+	end
+	log(B, "手札からバトル場に出す幻獣を選んでね")
+	return B
+end
+
+function M.myTurn(B) return B.phase == "play" and B.cur == "me" and not B.busy end
+function M.rtCost(B, w) local s = B[w]; if s.freeRt or not s.active then return 0 end return card(s.active.id).rt end
+
+function M.canPay(en, cost)
+	local pool = copy(en)
+	local anyN = 0
+	for _, c in ipairs(cost) do
+		if c == "any" then anyN = anyN + 1
+		else
+			local i = indexOf(pool, c)
+			if not i then return false end
+			table.remove(pool, i)
+		end
+	end
+	return #pool >= anyN
+end
+
+function M.canAwakenOn(B, m, id)
+	return m ~= nil and id ~= nil and card(id).from == m.id and m.placed < B.turn and B.turn > 2
+end
+function M.awakenTargets(B, who, id)
+	local s, out = B[who], {}
+	local all = { s.active }
+	for _, m in ipairs(s.bench) do table.insert(all, m) end
+	for _, m in ipairs(all) do if M.canAwakenOn(B, m, id) then table.insert(out, m) end end
+	return out
+end
+
+-- 画面でタップできるか
+function M.pickable(B, side, where, m)
+	if B.mode == "awaken" then return side == "me" and M.canAwakenOn(B, m, B.me.hand[B.pendingIdx]) end
+	if B.mode == "swapOpp" then return side == "cpu" and where == "bench" end
+	if side ~= "me" then return false end
+	if B.mode == "energy" then return true end
+	return (B.mode == "retreat" or B.mode == "replace") and where == "bench"
+end
+
+local function finish(B, res)
+	if B.phase == "over" then return end
+	B.phase = "over"; B.result = res; B.busy = false; B.mode = nil
+	step(B, 0)
+end
+
+-- ---------- 手札から出す ----------
+function M.canPlay(B)
+	return (B.phase == "setup" or (M.myTurn(B) and not B.mode)) and (not B.me.active or #B.me.bench < 3)
+end
+function M.playBasic(B, idx)
+	local s = B.me
+	local id = s.hand[idx]
+	if not id or not C.isBasic(D, id) then return false, "" end
+	if not M.canPlay(B) then
+		if M.myTurn(B) and #s.bench >= 3 then return false, "ベンチがいっぱいです" end
+		return false, ""
+	end
+	table.remove(s.hand, idx)
+	if not s.active then s.active = mkMon(B, id) else table.insert(s.bench, mkMon(B, id)) end
+	if B.phase == "setup" then log(B, "ベンチにも3体まで出せます。準備ができたら「準備完了！」")
+	else log(B, card(id).name .. "をベンチに出した") end
+	return true
+end
+
+-- ---------- 進行 ----------
+local cpuTurn, doAttack
+
+local function startTurn(B, who)
+	if B.phase == "over" then return end
+	B.turn = B.turn + 1; B.cur = who
+	local s = B[who]
+	s.retreated = false; s.boost = 0; s.guard = 0; s.freeRt = false; B[other(who)].boost = 0
+	if B.turn > 40 then return finish(B, "draw") end
+	draw(s, 1)
+	if B.turn == 1 then s.energy = nil else s.energy = randEnergy(B, s) end
+	if who == "me" then
+		log(B, "あなたのターン！" .. (s.energy and "\nエネルギーをタップしてつけよう" or ""))
+		step(B, 0)
+	else
+		log(B, "相手のターン…")
+		step(B, 0.6)
+		cpuTurn(B)
+	end
+end
+M.startTurn = startTurn
+
+function M.beginPlay(B)
+	if not B.me.active or B.phase ~= "setup" then return false end
+	B.phase = "play"
+	B.first = (B.rng() < 0.5) and "me" or "cpu"
+	log(B, (B.first == "me") and "コイントス：あなたが先攻！" or "コイントス：相手が先攻！")
+	step(B, 1.4)
+	startTurn(B, B.first)
+	return true
+end
+
+function M.endTurn(B)
+	if not M.myTurn(B) then return end
+	B.me.energy = nil; B.mode = nil
+	startTurn(B, "cpu")
+end
+
+function M.attachEnergy(B, m)
+	if not M.myTurn(B) or not B.me.energy then return false end
+	table.insert(m.en, B.me.energy); B.me.energy = nil; B.mode = nil
+	log(B, card(m.id).name .. "にエネルギーをつけた")
+	return true
+end
+
+function M.retreatTo(B, idx)
+	local s = B.me
+	local mon, old = s.bench[idx], s.active
+	if not mon or not old or s.retreated then return false end
+	local rt = M.rtCost(B, "me")
+	if #old.en < rt then return false end
+	for _ = 1, rt do table.remove(old.en, 1) end
+	s.retreated = true; s.bench[idx] = old; s.active = mon; B.mode = nil
+	log(B, card(mon.id).name .. "がバトル場に出た！")
+	return true
+end
+
+-- 自分のバトル場がたおされた後、ベンチから出す
+function M.replaceWith(B, idx)
+	local s = B.me
+	if B.mode ~= "replace" or not s.bench[idx] then return false end
+	s.active = table.remove(s.bench, idx); B.mode = nil
+	log(B, card(s.active.id).name .. "がバトル場に出た！")
+	B.busy = false
+	local n = B.pendingNext; B.pendingNext = nil
+	step(B, 0.5)
+	startTurn(B, n)
+	return true
+end
+
+-- ---------- 覚醒 ----------
+function M.awaken(B, who, m, idx)
+	local s = B[who]
+	local nid = table.remove(s.hand, idx)
+	local dmg = maxHp(m) - m.hp
+	local old = card(m.id).name
+	m.id = nid; m.hp = math.max(1, card(nid).hp - dmg); m.placed = B.turn
+	if who == "me" then B.awakens = (B.awakens or 0) + 1 end
+	log(B, "✨ " .. (who == "me" and "" or "相手の") .. old .. "が" .. card(nid).name .. "に覚醒した！")
+	pop(B, m, "覚醒！", true)
+	B.flash = card(nid).r
+	step(B, 1.0)
+end
+
+-- ---------- どうぐ ----------
+function M.itemBlock(B, who, id)
+	local s, o, c, a = B[who], B[other(who)], card(id), B[who].active
+	local fx = c.fx
+	if fx == "healAct" then if not a or a.hp >= maxHp(a) then return "HPが減っていません" end
+	elseif fx == "healAll" then
+		local hurt = a and a.hp < maxHp(a)
+		for _, m in ipairs(s.bench) do if m.hp < maxHp(m) then hurt = true end end
+		if not hurt then return "HPが減っている幻獣がいません" end
+	elseif fx == "freeRt" then
+		if s.freeRt then return "もう使っています" end
+		if #s.bench == 0 then return "ベンチに幻獣がいません" end
+	elseif fx == "draw" then if #s.deck == 0 then return "山札がありません" end
+	elseif fx == "energy" then if not a then return "バトル場に幻獣がいません" end
+	elseif fx == "guard" then if s.guard > 0 then return "もう使っています" end
+	elseif fx == "swap" then if #o.bench == 0 then return "相手のベンチに幻獣がいません" end
+	elseif fx == "boost" then if s.boost > 0 then return "もう使っています" end
+	end
+	return nil
+end
+
+local function applyItem(B, who, idx)
+	local s = B[who]
+	local id = table.remove(s.hand, idx)
+	local c, a = card(id), s.active
+	if who == "me" then B.items = (B.items or 0) + 1 end
+	if c.fx == "healAct" then a.hp = math.min(maxHp(a), a.hp + c.v); pop(B, a, "+" .. c.v, true)
+	elseif c.fx == "healAll" then
+		local all = { a }
+		for _, m in ipairs(s.bench) do table.insert(all, m) end
+		for _, m in ipairs(all) do m.hp = math.min(maxHp(m), m.hp + c.v); pop(B, m, "+" .. c.v, true) end
+	elseif c.fx == "freeRt" then s.freeRt = true
+	elseif c.fx == "draw" then draw(s, c.v)
+	elseif c.fx == "energy" then for _ = 1, c.v do table.insert(a.en, randEnergy(B, s)) end
+	elseif c.fx == "guard" then s.guard = c.v
+	elseif c.fx == "boost" then s.boost = c.v
+	end
+	log(B, (who == "me" and "" or "相手は") .. c.name .. "を使った！\n" .. (c.itemText or ""))
+	step(B, 0.9)
+end
+
+-- 自分がどうぐを使う。swap は相手ベンチを選ぶモードになる
+function M.useItem(B, idx)
+	local id = B.me.hand[idx]
+	if not id or not card(id).item or not M.myTurn(B) or B.mode then return false, "" end
+	local why = M.itemBlock(B, "me", id)
+	if why then return false, card(id).name .. "：" .. why end
+	if card(id).fx == "swap" then
+		B.mode = "swapOpp"; B.pendingIdx = idx
+		log(B, "交代の巻物：相手のベンチから、バトル場に出す幻獣を選んでね")
+		return true
+	end
+	applyItem(B, "me", idx)
+	return true
+end
+
+function M.swapOpp(B, benchIdx)
+	local o = B.cpu
+	local mon = o.bench[benchIdx]
+	if B.mode ~= "swapOpp" or not mon then return false end
+	o.bench[benchIdx] = o.active; o.active = mon; B.mode = nil
+	table.remove(B.me.hand, B.pendingIdx); B.pendingIdx = nil
+	B.items = (B.items or 0) + 1
+	log(B, "交代の巻物！相手の" .. card(mon.id).name .. "がバトル場に出てきた")
+	return true
+end
+
+-- ---------- 攻撃 ----------
+local function cpuReplace(B)
+	local c = B.cpu
+	if #c.bench == 0 then return end
+	local bi, bs = 1, -1
+	for i, m in ipairs(c.bench) do
+		local sc = #m.en * 30 + m.hp
+		if sc > bs then bi, bs = i, sc end
+	end
+	c.active = table.remove(c.bench, bi)
+	log(B, B.log .. "\n相手は" .. card(c.active.id).name .. "をバトル場に出した")
+end
+
+doAttack = function(B, who, i)
+	local s, o = B[who], B[other(who)]
+	local atk, def = s.active, o.active
+	local a = card(atk.id).atks[i]
+	B.busy = true; B.mode = nil
+	local who_s = (who == "me") and "" or "相手の"
+	log(B, who_s .. card(atk.id).name .. "の「" .. a.n .. "」！")
+	B.attacker = atk.uid
+	step(B, 0.45)
+	B.attacker = nil
+	local dmg = a.d
+	local notes = {}
+	if a.fx == "coin" then
+		local head = B.rng() < 0.5
+		table.insert(notes, head and "コイン：オモテ！" or "コイン：ウラ")
+		if head then dmg = dmg + a.v end
+	end
+	if dmg > 0 and C.weakOf(card(def.id).el) == card(atk.id).el then dmg = dmg + 20; table.insert(notes, "弱点！+20") end
+	if dmg > 0 and s.boost > 0 then dmg = dmg + s.boost; table.insert(notes, "覚醒+" .. s.boost) end
+	if dmg > 0 and o.guard > 0 then dmg = math.max(0, dmg - o.guard); table.insert(notes, "守り-" .. o.guard) end
+	if dmg > 0 then def.hp = math.max(0, def.hp - dmg); pop(B, def, "-" .. dmg) end
+	local sv = math.max(0, (a.v or 0) - o.guard)
+	if a.fx == "snipe" and sv > 0 then
+		for _, m in ipairs(o.bench) do m.hp = math.max(0, m.hp - sv); pop(B, m, "-" .. sv) end
+	end
+	if a.fx == "heal" then atk.hp = math.min(maxHp(atk), atk.hp + a.v); pop(B, atk, "+" .. a.v, true) end
+	if a.fx == "healAll" then
+		local all = { s.active }
+		for _, m in ipairs(s.bench) do table.insert(all, m) end
+		for _, m in ipairs(all) do m.hp = math.min(maxHp(m), m.hp + a.v); pop(B, m, "+" .. a.v, true) end
+	end
+	if a.fx == "draw" then draw(s, a.v) end
+	if a.fx == "discard" then for _ = 1, math.min(a.v, #atk.en) do table.remove(atk.en, 1) end end
+	log(B, who_s .. card(atk.id).name .. "の「" .. a.n .. "」！ " .. (dmg > 0 and (dmg .. "ダメージ ") or "") .. table.concat(notes, " "))
+	step(B, 1.0)
+	-- きぜつ判定
+	local kos = {}
+	if def.hp <= 0 then table.insert(kos, def) end
+	for _, m in ipairs(o.bench) do if m.hp <= 0 then table.insert(kos, m) end end
+	if #kos > 0 then
+		B.koUids = {}
+		for _, m in ipairs(kos) do B.koUids[m.uid] = true end
+		step(B, 0.65)
+		B.koUids = nil
+	end
+	local gained, names = 0, {}
+	for _, m in ipairs(kos) do
+		gained = gained + ((card(m.id).r == "SSR") and 2 or 1)
+		table.insert(names, card(m.id).name)
+		if who == "me" then B.kos = B.kos + 1 end
+		if o.active == m then o.active = nil else table.remove(o.bench, indexOf(o.bench, m)) end
+	end
+	s.points = s.points + gained
+	if #kos > 0 then log(B, table.concat(names, "・") .. "をたおした！ " .. (who == "me" and "あなた" or "相手") .. "に+" .. gained .. "ポイント") end
+	if s.points >= 3 or (not o.active and #o.bench == 0) then
+		step(B, 0.6)
+		return finish(B, (who == "me") and "win" or "lose")
+	end
+	if not o.active then
+		if who == "me" then cpuReplace(B); step(B, 0.8)
+		else
+			B.mode = "replace"; B.pendingNext = "me"; B.busy = false; B.cur = "me"
+			log(B, B.log .. "\nベンチからバトル場に出す幻獣を選んでね")
+			step(B, 0)
+			return
+		end
+	end
+	B.busy = false
+	step(B, 0.4)
+	if who == "me" then B.me.energy = nil; startTurn(B, "cpu") else startTurn(B, "me") end
+end
+
+function M.attack(B, i)
+	local a = B.me.active
+	if not M.myTurn(B) or not a or B.mode then return false end
+	local atk = card(a.id).atks[i]
+	if not atk or not M.canPay(a.en, atk.cost) then return false end
+	doAttack(B, "me", i)
+	return true
+end
+
+function M.surrender(B) finish(B, "lose"); B.surrendered = true end
+
+-- ---------- CPU ----------
+local function cpuItems(B, phase)
+	local c, me = B.cpu, B.me
+	for _ = 1, 6 do
+		local idx
+		for k, id in ipairs(c.hand) do
+			local x = card(id)
+			if x.item and not M.itemBlock(B, "cpu", id) then
+				local a = c.active
+				local ok = false
+				if phase == "pre" then
+					if x.fx == "healAct" then ok = a.hp <= maxHp(a) - x.v
+					elseif x.fx == "healAll" then
+						local t = maxHp(a) - a.hp
+						for _, m in ipairs(c.bench) do t = t + maxHp(m) - m.hp end
+						ok = t >= 40
+					elseif x.fx == "draw" then ok = #c.hand <= 4
+					elseif x.fx == "energy" then local atks = card(a.id).atks; ok = not M.canPay(a.en, atks[#atks].cost)
+					elseif x.fx == "guard" then ok = B.d ~= "easy"
+					elseif x.fx == "freeRt" then ok = a.hp <= 30 and #c.bench > 0 and B.d ~= "easy"
+					end
+				else
+					if x.fx == "boost" then ok = true
+					elseif x.fx == "swap" then
+						for _, m in ipairs(me.bench) do if m.hp <= 60 and me.active.hp > 60 then ok = true end end
+					end
+				end
+				if ok then idx = k; break end
+			end
+		end
+		if not idx then return end
+		if card(c.hand[idx]).fx == "swap" then
+			table.remove(c.hand, idx)
+			local ti = 1
+			for i, m in ipairs(me.bench) do if m.hp < me.bench[ti].hp then ti = i end end
+			local tgt = me.bench[ti]
+			me.bench[ti] = me.active; me.active = tgt
+			log(B, "相手は交代の巻物を使った！ あなたの" .. card(tgt.id).name .. "がバトル場に引きずり出された")
+			step(B, 0.9)
+		else
+			applyItem(B, "cpu", idx)
+		end
+	end
+end
+
+cpuTurn = function(B)
+	local c, me = B.cpu, B.me
+	B.busy = true
+	-- レアなカードから使う
+	table.sort(c.hand, function(a, b)
+		local ra, rb = C.RORDER[card(a).r], C.RORDER[card(b).r]
+		if ra ~= rb then return ra > rb end
+		return a < b
+	end)
+	local k = 1
+	while #c.bench < 3 and k <= #c.hand do
+		if C.isBasic(D, c.hand[k]) then
+			table.insert(c.bench, mkMon(B, table.remove(c.hand, k)))
+			log(B, "相手はベンチに幻獣を出した"); step(B, 0.45)
+		else k = k + 1 end
+	end
+	k = 1
+	while k <= #c.hand do
+		local id = c.hand[k]
+		local t = card(id).from and M.awakenTargets(B, "cpu", id)[1]
+		if t then M.awaken(B, "cpu", t, k); k = 1 else k = k + 1 end
+	end
+	cpuItems(B, "pre")
+	-- にげる：HPが少なく、ベンチにもっと元気なのがいるとき（初級はしない）
+	local act = c.active
+	local rt = M.rtCost(B, "cpu")
+	if B.d ~= "easy" and act.hp <= 30 and #c.bench > 0 and #act.en >= rt then
+		local bi = 1
+		for i, m in ipairs(c.bench) do if m.hp > c.bench[bi].hp then bi = i end end
+		local best = c.bench[bi]
+		if best.hp > act.hp * 2 then
+			for _ = 1, rt do table.remove(act.en, 1) end
+			c.bench[bi] = act; c.active = best; act = best
+			log(B, "相手は" .. card(best.id).name .. "に交代した"); step(B, 0.7)
+		end
+	end
+	-- エネルギー：大技がまだ打てないならバトル場、打てるならベンチ
+	if c.energy then
+		local atks = card(act.id).atks
+		local target = act
+		if M.canPay(act.en, atks[#atks].cost) and #c.bench > 0 then
+			local list = copy(c.bench)
+			table.sort(list, function(x, y)
+				if #x.en ~= #y.en then return #x.en > #y.en end
+				return card(x.id).hp > card(y.id).hp
+			end)
+			target = list[1]
+		end
+		table.insert(target.en, c.energy); c.energy = nil
+		log(B, "相手は" .. card(target.id).name .. "にエネルギーをつけた"); step(B, 0.7)
+	end
+	if B.phase == "over" then return end
+	act = c.active
+	local usable = {}
+	for i, x in ipairs(card(act.id).atks) do if M.canPay(act.en, x.cost) then table.insert(usable, { x = x, i = i }) end end
+	if #usable > 0 then
+		cpuItems(B, "atk")
+		local lowHp = act.hp <= maxHp(act) * 0.4
+		local function score(o)
+			local x = o.x
+			local s = x.d
+			if x.fx == "coin" then s = s + x.v / 2 end
+			if (x.fx == "heal" or x.fx == "healAll") and lowHp then s = s + x.v end
+			if x.fx == "snipe" then s = s + x.v * #me.bench end
+			return s
+		end
+		table.sort(usable, function(p, q) return score(p) > score(q) end)
+		local pick = usable[1]
+		if B.d == "easy" and B.rng() < 0.35 then pick = usable[#usable] end
+		return doAttack(B, "cpu", pick.i)
+	end
+	B.busy = false
+	log(B, "相手はターンを終えた"); step(B, 0.6)
+	startTurn(B, "me")
+end
+
+return M

@@ -1,0 +1,132 @@
+-- lua5.1 roblox/tests/ui_test.lua  （roblox フォルダの親で実行）
+-- まねした Roblox の上でサーバーと画面を動かし、ボタンを押して遊んでみる
+local M = dofile("roblox/tests/mock_roblox.lua")
+math.randomseed(tonumber(arg and arg[1]) or 7)
+
+local function fail(msg) print("FAIL: " .. msg); for _, e in ipairs(M.errors) do print("  err: " .. e) end os.exit(1) end
+local function noErr(where) if #M.errors > 0 then fail("errors at " .. where) end end
+
+dofile("roblox/src/server/Main.server.lua")
+game:GetService("Players").PlayerAdded:Fire(M.player)
+dofile("roblox/src/client/UI.client.lua")
+noErr("start")
+local pg = M.player:FindFirstChild("PlayerGui")
+local gui = pg:FindFirstChild("Genju")
+local function has(text) for _, t in ipairs(M.texts(gui)) do if t:find(text, 1, true) then return true end end return false end
+local function btn(p) return M.button(gui, p) end
+
+-- ようこそ
+assert(has("ようこそ"), "welcome")
+M.click(btn("はじめる")); noErr("welcome")
+assert(has("🪙 300"), "coins 300")
+
+-- パックを開ける
+local function openFlow(startText)
+	M.click(btn(startText)); noErr("open " .. startText)
+	local stage = gui:FindFirstChild("Frame") -- bg
+	for _ = 1, 8 do
+		if has("ゲットしたカード") then break end
+		local tap = M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text == "" and c.ZIndex == 60 end)[1]
+		if not tap then break end
+		M.click(tap)
+	end
+	noErr("reveal")
+	assert(has("ゲットしたカード"), "summary shown")
+	M.click(btn("とじる"))
+end
+openFlow("無料パックを開ける")
+openFlow("無料パックを開ける")
+assert(has("パック回復中"), "no more free packs")
+openFlow("通常パック")
+assert(has("🪙 200"), "coins after buy")
+-- 図鑑
+M.click(M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text == "📖 図鑑" end)[1]); noErr("book")
+assert(has("図鑑　"), "book title")
+M.click(btn("SSR")); M.click(btn("すべて")); noErr("filters")
+local owned = M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text == "" and #c.Activated.fns > 0 and c.ZIndex ~= 60 end)
+M.click(owned[1]); noErr("detail")
+assert(has("とじる"), "detail open")
+M.click(btn("とじる"))
+
+-- バトル
+local COLORS = {}
+local function playBattle(diffText, deckText)
+	M.click(M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text == "⚔️ バトル" end)[1]); noErr("battle page")
+	if deckText then M.click(btn(deckText)) end
+	M.click(btn(diffText))
+	M.click(btn("バトル開始")); noErr("start battle")
+	local arena
+	for _, f in ipairs(M.find(gui, function(c) return c.ZIndex == 20 and c.ClassName == "Frame" end)) do arena = f end
+	assert(arena and arena.Visible, "arena visible")
+	local function handCards()
+		local sf = M.find(arena, function(c) return c.ClassName == "ScrollingFrame" end)[1]
+		local out = {}
+		for _, c in ipairs(sf and sf._children or {}) do if c.ClassName == "TextButton" then table.insert(out, c) end end
+		return out
+	end
+	local function strokeOf(b) return b:FindFirstChildOfClass("UIStroke") end
+	local function pickables() return M.find(arena, function(c) local s = c.ClassName == "TextButton" and strokeOf(c); return s and s.Thickness == 4 end) end
+	-- 準備：光っている手札を出す
+	for _ = 1, 4 do
+		for _, h in ipairs(handCards()) do local s = strokeOf(h); if s and s.Thickness == 3 then M.click(h); break end end
+	end
+	noErr("setup")
+	M.click(btn("準備完了")); noErr("ready")
+	local steps = 0
+	while true do
+		M.runDelayed(); noErr("loop " .. steps)
+		if has("VICTORY") or has("DEFEAT") or has("DRAW") then break end
+		steps = steps + 1
+		if steps > 3000 then fail("battle did not finish") end
+		local did = false
+		if os.getenv("DBG") then
+			local names = {}
+			for _, b in ipairs(M.find(arena, function(c) return c.ClassName == "TextButton" and not c:GetAttribute("off") and c.Text ~= "" end)) do table.insert(names, (b.Text:gsub("\n.*", ""))) end
+			print("step", steps, "pick", #pickables(), "hand", #handCards(), "btns:", table.concat(names, " | "))
+		end
+		local pk = pickables()
+		if #pk > 0 then M.click(pk[1]); did = true end
+		if not did then
+			for _, h in ipairs(handCards()) do
+				local s = strokeOf(h)
+				if s and s.Thickness == 3 and math.random() < 0.8 then M.click(h); did = true; break end
+			end
+		end
+		if not did then
+			local en = M.find(arena, function(c) return c.ClassName == "TextButton" and #c.Activated.fns > 0 and c.Text and c.Text:len() <= 4 and c.Text ~= "" end)[1]
+			if en then M.click(en); did = #pickables() > 0 end
+		end
+		if not did then
+			local atks = M.find(arena, function(c) return c.ClassName == "TextButton" and c:GetAttribute("color") and c:GetAttribute("color").r == 112 and not c:GetAttribute("off") end)
+			if #atks > 0 then M.click(atks[#atks]); did = true end
+		end
+		if not did then
+			local e = btn("ターン終了")
+			if e then M.click(e); did = true end
+		end
+		if not did then
+			local cancel = btn("キャンセル")
+			if cancel then M.click(cancel) end
+		end
+	end
+	noErr("battle end")
+	local result = has("VICTORY") and "win" or (has("DEFEAT") and "lose" or "draw")
+	M.click(btn("もどる")); noErr("back")
+	return result, steps
+end
+local r1, s1 = playBattle("初級", "紅蓮")
+print("battle1", r1, s1, has("🪙 "))
+local r2, s2 = playBattle("上級", "星と月夜")
+print("battle2", r2, s2)
+
+-- コインとセーブ
+local coinText
+for _, t in ipairs(M.texts(gui)) do if t:find("^🪙 %d") then coinText = t end end
+print("coins", coinText)
+game:GetService("Players").PlayerRemoving:Fire(M.player)
+local saved = M.store.data.u_1
+for k, v in pairs(M.store.data) do print("key", k, v.coins, v.stats and v.stats.battles) end
+assert(saved and saved.stats.battles == 2, "saved data")
+print("saved coins", saved.coins, "packs", saved.stats.packs, "wins", saved.stats.wins)
+noErr("end")
+print("UI OK")

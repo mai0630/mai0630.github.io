@@ -1,0 +1,119 @@
+-- 幻獣覚醒：ゲームの設定と、サーバー・クライアント共通の計算
+-- （Lua 5.1 でも動く書き方にしてあります。テスト用）
+local C = {}
+
+C.PACK_INTERVAL = 12 * 3600 -- 無料パックの回復時間（秒）
+C.PACK_MAX = 2              -- 無料パックは最大2つまでたまる
+C.START_COINS = 300         -- はじめてのプレゼント
+C.PRICE = { normal = 100, premium = 300 }
+C.COIN_WIN = { easy = 30, mid = 50, hard = 80 }
+C.COIN_FIRST_WIN = 50       -- その日はじめての勝利ボーナス
+C.COIN_LOSE = 10
+C.DECK_SIZE = 20
+
+C.RATES = {
+	normal = { { "N", 60 }, { "R", 27 }, { "SR", 10 }, { "SSR", 3 } },
+	premium = { { "N", 49 }, { "R", 25 }, { "SR", 20 }, { "SSR", 6 } },
+}
+C.RORDER = { N = 0, R = 1, SR = 2, SSR = 3 }
+C.ELEMENTS = { "fire", "water", "grass", "thunder", "light", "dark" }
+C.EL = {
+	fire = { n = "火", color = { 255, 112, 67 } },
+	water = { n = "水", color = { 66, 165, 245 } },
+	grass = { n = "草", color = { 102, 187, 106 } },
+	thunder = { n = "雷", color = { 255, 213, 79 } },
+	light = { n = "光", color = { 255, 241, 200 } },
+	dark = { n = "闇", color = { 149, 117, 205 } },
+	any = { n = "無", color = { 220, 220, 220 } },
+}
+-- a が b に強い（b の弱点が a）
+C.ADV = { fire = "grass", grass = "thunder", thunder = "water", water = "fire", light = "dark", dark = "light" }
+function C.weakOf(el)
+	for k, v in pairs(C.ADV) do
+		if v == el then return k end
+	end
+end
+
+C.FX = {
+	heal = "自分のHPを%d回復",
+	healAll = "自分の幻獣全員のHPを%d回復",
+	draw = "山札からカードを%d枚引く",
+	coin = "コインを投げてオモテならダメージ+%d",
+	snipe = "相手のベンチ全員にも%dダメージ",
+	discard = "自分のエネルギーを%d個トラッシュ",
+}
+
+-- rng(n) は 1..n の整数、rng() は 0..1 の小数を返す関数
+local function pick(rng, list) return list[rng(#list)] end
+
+function C.rollRarity(rng, kind)
+	local x = rng() * 100
+	for _, rp in ipairs(C.RATES[kind]) do
+		x = x - rp[2]
+		if x < 0 then return rp[1] end
+	end
+	return "N"
+end
+
+function C.drawPack(D, rng, kind)
+	local byR = {}
+	for _, c in ipairs(D.list) do
+		byR[c.r] = byR[c.r] or {}
+		table.insert(byR[c.r], c.id)
+	end
+	local out = {}
+	for i = 1, 5 do
+		local r = C.rollRarity(rng, kind)
+		if i == 5 and kind == "normal" and r == "N" then r = "R" end -- 5枚目はR以上
+		out[i] = pick(rng, byR[r])
+	end
+	return out
+end
+
+function C.isBasic(D, id) local c = D.cards[id]; return c and not c.item and not c.from end
+function C.isMon(D, id) local c = D.cards[id]; return c and not c.item end
+
+-- デッキに多い属性を2つまで
+function C.suggestTypes(D, cards)
+	local cnt = {}
+	for id, n in pairs(cards) do
+		local c = D.cards[id]
+		if c and c.el then cnt[c.el] = (cnt[c.el] or 0) + n end
+	end
+	local arr = {}
+	for el, n in pairs(cnt) do table.insert(arr, { el, n }) end
+	table.sort(arr, function(a, b) if a[2] ~= b[2] then return a[2] > b[2] end return a[1] < b[1] end)
+	local t = {}
+	for i = 1, math.min(2, #arr) do t[i] = arr[i][1] end
+	return t
+end
+
+-- 持っているカードから20枚のおまかせデッキを作る。作れなければ nil
+function C.autoDeck(D, owned)
+	local pool = {}
+	for _, c in ipairs(D.list) do
+		if (owned[c.id] or 0) > 0 then table.insert(pool, c) end
+	end
+	local function score(c) return C.RORDER[c.r] * 1000 + (c.hp or 0) end
+	table.sort(pool, function(a, b) return score(a) > score(b) end)
+	local cards, n = {}, 0
+	local function add(c, limit)
+		local have = cards[c.id] or 0
+		local k = math.min(2, owned[c.id]) - have
+		k = math.min(k, limit - n)
+		if k > 0 then cards[c.id] = have + k; n = n + k end
+	end
+	for _, c in ipairs(pool) do if C.isBasic(D, c.id) then add(c, 14) end end
+	if n == 0 then return nil end
+	for _, c in ipairs(pool) do if c.from and cards[c.from] then add(c, 18) end end
+	for _, c in ipairs(pool) do if c.item then add(c, 20) end end
+	for _, c in ipairs(pool) do if C.isBasic(D, c.id) then add(c, 20) end end
+	if n < C.DECK_SIZE then return nil end
+	return { cards = cards, types = C.suggestTypes(D, cards) }
+end
+
+function C.today(t)
+	return os.date("!%Y-%m-%d", (t or os.time()) + 9 * 3600) -- 日本時間の日付
+end
+
+return C

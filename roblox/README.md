@@ -1,0 +1,40 @@
+# 幻獣覚醒 Roblox版
+
+Web版（`genju/`）のカード・ルールをそのまま使った Roblox 版です。
+
+## 入っているもの
+- ホーム：無料パック（12時間ごとに1つ、最大2つ）、コインでパック購入（通常100・プレミアム300）
+- 図鑑：全74種。持っていないカードはシルエット
+- バトル：CPU（初級・中級・上級）と対戦。覚醒カード・どうぐカードも使える。勝つとコイン
+- セーブ：Roblox の DataStore（サーバー側）に保存
+
+## フォルダ
+| 場所 | 中身 |
+|---|---|
+| `src/shared/` | カードデータ・設定・バトルのルール（サーバーと画面で共通） |
+| `src/server/Main.server.lua` | セーブ・パック・コイン |
+| `src/client/UI.client.lua` | 画面 |
+| `tools/build_place.py` | `src` から `build/genju.rbxlx` を作る |
+| `tools/roblox_cloud.py` | Open Cloud で画像アップロード・公開 |
+| `tests/` | Lua 5.1 で動かすテスト（Roblox の API をまねして画面も動かす） |
+
+## テスト
+```
+lua5.1 roblox/tests/battle_test.lua 600
+lua5.1 roblox/tests/ui_test.lua
+```
+
+## 公開の準備（アカウントの持ち主が1回だけ）
+1. Roblox Studio で空のゲームを1つ作って公開する
+2. Creator Hub でそのゲームの「ユニバースID」と「プレイスID」を確認する
+3. Creator Hub → Open Cloud → API キーを作る。権限は次の2つ
+   - **Assets API**：読み取り・書き込み（画像のアップロード）
+   - **Universe Places / Place Publishing**：書き込み（公開）。対象のゲームを選ぶ
+4. ゲームの設定で「Studio からの API サービスへのアクセス」をオンにする（DataStore のテスト用）
+5. 誰でも遊べるようにするには、公開設定と年齢区分のアンケートに答える
+
+## 公開
+```
+python3 roblox/tools/roblox_cloud.py upload  --user <ユーザーID>
+python3 roblox/tools/roblox_cloud.py publish --universe <ユニバースID> --place <プレイスID>
+```

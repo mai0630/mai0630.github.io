@@ -1,0 +1,132 @@
+#!/usr/bin/env python3
+"""Roblox Open Cloud で画像をアップロードし、プレイスを公開する。
+
+APIキーは環境の「ネットワークシークレット」から x-api-key ヘッダーとして自動で付きます
+（このスクリプトにはキーを書きません）。
+
+  python3 roblox/tools/roblox_cloud.py upload  --user USER_ID   # 画像をアップロード → Images.lua を更新
+  python3 roblox/tools/roblox_cloud.py publish --universe U --place P
+"""
+import argparse
+import io
+import json
+import os
+import sys
+import time
+
+import requests
+from PIL import Image
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+REPO = os.path.dirname(ROOT)
+MAP = os.path.join(ROOT, 'images.json')
+API = 'https://apis.roblox.com'
+HEAD = {'x-api-key': 'set-by-proxy'}  # 本物のキーはプロキシが入れる
+
+
+def load_map():
+    if os.path.exists(MAP):
+        with open(MAP, encoding='utf-8') as f:
+            return json.load(f)
+    return {}
+
+
+def save_map(m):
+    with open(MAP, 'w', encoding='utf-8') as f:
+        json.dump(m, f, ensure_ascii=False, indent=1, sort_keys=True)
+    write_images_lua(m)
+
+
+def write_images_lua(m):
+    cards = {k: v for k, v in m.items() if not k.startswith('pack')}
+    lines = ['-- 画像のアセットID（tools/roblox_cloud.py upload が自動で書きこみます）', 'return {', '\tcards = {']
+    for k in sorted(cards):
+        lines.append(f'\t\t{k} = "rbxassetid://{cards[k]}",')
+    lines.append('\t},')
+    for k in ('pack', 'pack2'):
+        lines.append(f'\t{k} = ' + (f'"rbxassetid://{m[k]}",' if k in m else 'nil,'))
+    lines.append('}')
+    with open(os.path.join(ROOT, 'src', 'shared', 'Images.lua'), 'w', encoding='utf-8') as f:
+        f.write('\n'.join(lines) + '\n')
+
+
+def sources():
+    out = []
+    cdir = os.path.join(REPO, 'genju', 'img', 'cards')
+    for fn in sorted(os.listdir(cdir)):
+        if fn.endswith('.jpg'):
+            out.append((fn[:-4], os.path.join(cdir, fn)))
+    out.append(('pack', os.path.join(REPO, 'genju', 'img', 'pack.webp')))
+    out.append(('pack2', os.path.join(REPO, 'genju', 'img', 'pack2.webp')))
+    return out
+
+
+def image_bytes(path):
+    im = Image.open(path).convert('RGB')
+    if max(im.size) > 1024:
+        s = 1024 / max(im.size)
+        im = im.resize((round(im.width * s), round(im.height * s)), Image.LANCZOS)
+    b = io.BytesIO()
+    im.save(b, 'PNG' if path.endswith('.webp') else 'JPEG', quality=90)
+    return b.getvalue(), ('image/png' if path.endswith('.webp') else 'image/jpeg')
+
+
+def wait_op(path):
+    for i in range(60):
+        r = requests.get(f'{API}/assets/v1/{path}', headers=HEAD, timeout=30)
+        r.raise_for_status()
+        j = r.json()
+        if j.get('done'):
+            if 'error' in j:
+                raise RuntimeError(j['error'])
+            return j['response']['assetId']
+        time.sleep(min(1 + i, 5))
+    raise TimeoutError(path)
+
+
+def upload(args):
+    m = load_map()
+    asset_type = args.type
+    for key, path in sources():
+        if key in m:
+            continue
+        data, mime = image_bytes(path)
+        req = {'assetType': asset_type, 'displayName': f'genju_{key}', 'description': 'Genju Kakusei card art',
+               'creationContext': {'creator': {'userId': str(args.user)} if args.user else {'groupId': str(args.group)}}}
+        for attempt in range(5):
+            r = requests.post(f'{API}/assets/v1/assets', headers=HEAD, timeout=60,
+                              files={'request': (None, json.dumps(req), 'application/json'),
+                                     'fileContent': (os.path.basename(path).replace('.webp', '.png'), data, mime)})
+            if r.status_code == 429:
+                time.sleep(10 * (attempt + 1)); continue
+            break
+        if r.status_code >= 400:
+            print('upload failed', key, r.status_code, r.text[:500]); sys.exit(1)
+        op = r.json()
+        aid = op['response']['assetId'] if op.get('done') else wait_op(op['path'])
+        m[key] = str(aid)
+        save_map(m)
+        print('uploaded', key, aid, flush=True)
+    save_map(m)
+    print('done', len(m), 'images')
+
+
+def publish(args):
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import build_place
+    out = build_place.build()
+    with open(out, 'rb') as f:
+        body = f.read()
+    url = f'{API}/universes/v1/{args.universe}/places/{args.place}/versions?versionType=Published'
+    r = requests.post(url, headers={**HEAD, 'Content-Type': 'application/xml'}, data=body, timeout=120)
+    print(r.status_code, r.text[:500])
+    r.raise_for_status()
+
+
+if __name__ == '__main__':
+    ap = argparse.ArgumentParser()
+    sub = ap.add_subparsers(dest='cmd', required=True)
+    u = sub.add_parser('upload'); u.add_argument('--user'); u.add_argument('--group'); u.add_argument('--type', default='Image')
+    p = sub.add_parser('publish'); p.add_argument('--universe', required=True); p.add_argument('--place', required=True)
+    a = ap.parse_args()
+    {'upload': upload, 'publish': publish}[a.cmd](a)
