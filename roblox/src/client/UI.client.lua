@@ -14,6 +14,7 @@ local Images = require(Shared:WaitForChild("Images"))
 local api = ReplicatedStorage:WaitForChild("Api")
 local battleAct = ReplicatedStorage:WaitForChild("BattleAct")
 local battleState = ReplicatedStorage:WaitForChild("BattleState")
+local tradeEvt = ReplicatedStorage:WaitForChild("TradeEvt")
 Battle.init(D, C)
 
 pcall(function() StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false) end)
@@ -116,7 +117,7 @@ corner(nav, 0.3); stroke(nav)
 local pages, navButtons = {}, {}
 local function newPage(name) local f = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false }, content); pages[name] = f; return f end
 local homePage, bookPage, battlePage, shopPage = newPage("home"), newPage("book"), newPage("battle"), newPage("shop")
-local questPage, deckPage = newPage("quest"), newPage("deck")
+local questPage, deckPage, tradePage = newPage("quest"), newPage("deck"), newPage("trade")
 local overlay = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(8, 4, 22), BackgroundTransparency = 0.15, Visible = false, ZIndex = 50, Active = true }, stage)
 local arena = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false, ZIndex = 20 }, stage)
 local flashF = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE, BackgroundTransparency = 1, ZIndex = 90, Active = false }, gui)
@@ -211,7 +212,7 @@ end
 -- ---------- データ ----------
 local P = { cards = {}, coins = 0, charges = 0, nextIn = 0, stats = {}, daily = { claimed = {} }, claimed = {}, tickets = { prem = 0 } }
 local gotAt = os.clock()
-local renderHome, renderBook, renderBattleSetup, renderShop, renderQuests, renderDeck
+local renderHome, renderBook, renderBattleSetup, renderShop, renderQuests, renderDeck, renderTrade
 local current = "home"
 
 local function call(action, a1, a2)
@@ -242,11 +243,11 @@ local function go(name)
 	current = name
 	for n, f in pairs(pages) do f.Visible = n == name end
 	for n, b in pairs(navButtons) do b.BackgroundColor3 = (n == name) and PURPLE or PANEL end
-	if name == "home" then renderHome() elseif name == "book" then renderBook() elseif name == "shop" then renderShop() elseif name == "quest" then renderQuests() elseif name == "deck" then renderDeck() else renderBattleSetup() end
+	if name == "home" then renderHome() elseif name == "book" then renderBook() elseif name == "shop" then renderShop() elseif name == "quest" then renderQuests() elseif name == "deck" then renderDeck() elseif name == "trade" then renderTrade() else renderBattleSetup() end
 end
-local NAV = { { "home", "🏠 ホーム" }, { "shop", "💰 ショップ" }, { "book", "📖 図鑑" }, { "battle", "⚔️ バトル" }, { "quest", "📜 クエスト" } }
+local NAV = { { "home", "🏠 ホーム" }, { "shop", "💰 ショップ" }, { "book", "📖 図鑑" }, { "battle", "⚔️ バトル" }, { "quest", "📜 クエスト" }, { "trade", "🤝 トレード" } }
 for i, nb in ipairs(NAV) do
-	local b = place(button(nav, nb[2], PANEL, function() go(nb[1]) end, 22), 0.012 + (i - 1) * 0.197, 0.12, 0.185, 0.76)
+	local b = place(button(nav, nb[2], PANEL, function() go(nb[1]) end, 20), 0.01 + (i - 1) * 0.1645, 0.12, 0.155, 0.76)
 	navButtons[nb[1]] = b
 end
 
@@ -639,6 +640,204 @@ renderDeck = function()
 		if res and res.ok then toast("デッキを保存しました！"); edit = nil; deckSel = "my"; go("battle") end
 	end, 22), 0.05, 0.89, 0.9, 0.09)
 	setEnabled(sv, why == nil)
+end
+
+-- ---------- トレード ----------
+local tradeWin = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(18, 11, 46), BorderSizePixel = 0, Visible = false, ZIndex = 45, Active = true }, stage)
+local reqBar = place(make("Frame", { BackgroundColor3 = PANEL, Visible = false, ZIndex = 96 }, stage), 0.22, 0.12, 0.56, 0.16)
+corner(reqBar, 0.15); stroke(reqBar, GOLD, 2)
+local TV -- いま開いているトレード（サーバーから届いたもの）
+local tradeInfo = { players = {}, left = C.TRADE_PER_DAY, log = {} }
+local MODES = { { "all", "だれでも" }, { "friends", "フレンドだけ" }, { "off", "受け付けない" } }
+local RRANK = { SSR = 4, SR = 3, R = 2, N = 1 }
+local function sortedIds(offer)
+	local ids = {}
+	for id in pairs(offer or {}) do table.insert(ids, id) end
+	table.sort(ids, function(a, b) return D.cards[a].order < D.cards[b].order end)
+	return ids
+end
+local function offerText(offer)
+	local t = {}
+	for _, id in ipairs(sortedIds(offer)) do table.insert(t, D.cards[id].name .. ((offer[id] > 1) and ("×" .. offer[id]) or "")) end
+	return (#t > 0) and table.concat(t, "、") or "なし"
+end
+local function copyOffer(o) local n = {} for k, v in pairs(o or {}) do n[k] = v end return n end
+local function cardRow(parent, x, y, w, h)
+	local row = place(make("ScrollingFrame", { BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 4, ScrollingDirection = Enum.ScrollingDirection.X,
+		AutomaticCanvasSize = Enum.AutomaticSize.X, CanvasSize = UDim2.new(0, 0, 0, 0) }, parent), x, y, w, h)
+	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, row)
+	return row
+end
+local function rowCard(row, id, order)
+	local cf = cardFrame(row, id, { button = true })
+	cf.Size = UDim2.new(0, 0, 1, -6)
+	make("UIAspectRatioConstraint", { AspectRatio = 0.72, DominantAxis = Enum.DominantAxis.Height }, cf)
+	cf.LayoutOrder = order
+	return cf
+end
+
+local function renderTradeWin()
+	clear(tradeWin)
+	if not TV then tradeWin.Visible = false; return end
+	tradeWin.Visible = true
+	place(label(tradeWin, "🤝 " .. TV.with .. " とトレード", { TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left }, 30), 0.02, 0.01, 0.7, 0.08)
+	local function offerBox(x, title, offer, ok, mine)
+		local pnl = panel(tradeWin, x, 0.1, 0.47, 0.36)
+		place(label(pnl, title .. "（" .. C.tradeCount(offer) .. "/" .. C.TRADE_MAX_CARDS .. "）", { TextXAlignment = Enum.TextXAlignment.Left }, 22), 0.04, 0.03, 0.6, 0.15)
+		if ok then
+			local okL = place(label(pnl, "✅ OK", { BackgroundColor3 = Color3.fromRGB(40, 150, 80), TextColor3 = WHITE }, 20), 0.72, 0.03, 0.24, 0.15)
+			corner(okL, 0.4)
+		end
+		local row = cardRow(pnl, 0.03, 0.22, 0.94, 0.74)
+		local k = 0
+		for _, id in ipairs(sortedIds(offer)) do
+			for _ = 1, offer[id] do
+				k = k + 1
+				local cf = rowCard(row, id, k)
+				cf.Activated:Connect(function()
+					if not mine then showDetail(id); return end
+					if not TV then return end
+					local o = copyOffer(TV.mine)
+					o[id] = o[id] - 1
+					if o[id] <= 0 then o[id] = nil end
+					call("tradeSet", o)
+				end)
+			end
+		end
+		if k == 0 then place(label(pnl, mine and "下のカードをタップして追加" or "まだえらんでいません", { TextColor3 = MUTED }, 20), 0.05, 0.45, 0.9, 0.2) end
+	end
+	offerBox(0.02, "あなたが出す", TV.mine, TV.okMine, true)
+	offerBox(0.51, "相手が出す", TV.theirs, TV.okTheirs, false)
+	local give, get = C.tradeValue(D, TV.mine), C.tradeValue(D, TV.theirs)
+	if C.tradeUnfair(D, TV.mine, TV.theirs) then
+		local w = place(label(tradeWin, "⚠️ あなたが損をしているかも！ 本当にこの交換でいいか、よく見てね", { BackgroundColor3 = RED, TextColor3 = WHITE }, 22), 0.02, 0.475, 0.62, 0.065)
+		corner(w, 0.3)
+	end
+	place(label(tradeWin, "価値のめやす　出す " .. give .. " ・ もらう " .. get .. "（N=1 R=3 SR=10 SSR=30）", { TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Right }, 16), 0.64, 0.475, 0.34, 0.065)
+	-- 出せるカード（ダブり）
+	place(label(tradeWin, "出せるカード（ダブっているカード）　タップで追加", { TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left }, 18), 0.02, 0.55, 0.7, 0.05)
+	local ids = {}
+	for id, n in pairs(P.cards) do if n >= 2 and D.cards[id] then table.insert(ids, id) end end
+	table.sort(ids, function(a, b)
+		local ra, rb = RRANK[D.cards[a].r], RRANK[D.cards[b].r]
+		if ra ~= rb then return ra > rb end
+		return D.cards[a].order < D.cards[b].order
+	end)
+	local row = cardRow(tradeWin, 0.02, 0.6, 0.96, 0.25)
+	for i, id in ipairs(ids) do
+		local rest = owned(id) - 1 - ((TV.mine or {})[id] or 0)
+		local cf = rowCard(row, id, i)
+		local tag = place(label(cf, "出せる" .. rest, { BackgroundColor3 = (rest > 0) and Color3.fromRGB(0, 0, 0) or GRAY, BackgroundTransparency = 0.2 }, 14), 0.4, 0.68, 0.56, 0.1)
+		corner(tag, 0.4)
+		if rest <= 0 then make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(0, 0, 0), BackgroundTransparency = 0.5 }, cf) end
+		cf.Activated:Connect(function()
+			if not TV then return end
+			if rest <= 0 then toast("もう出せません（最後の1枚は出せません）"); return end
+			if C.tradeCount(TV.mine) >= C.TRADE_MAX_CARDS then toast("1回に出せるのは" .. C.TRADE_MAX_CARDS .. "枚までです"); return end
+			local o = copyOffer(TV.mine)
+			o[id] = (o[id] or 0) + 1
+			call("tradeSet", o)
+		end)
+	end
+	if #ids == 0 then place(label(tradeWin, "ダブっているカードがありません（もらうだけでもトレードできます）", { TextColor3 = MUTED }, 20), 0.1, 0.68, 0.8, 0.08) end
+	-- ボタン
+	if TV.state == "confirm" then
+		local cl = place(label(tradeWin, "2人ともOK！ " .. TV.confirm .. "秒後に成立します（カードを変えるとやり直し）", { BackgroundColor3 = GOLD, TextColor3 = Color3.fromRGB(58, 35, 0) }, 22), 0.02, 0.87, 0.62, 0.11)
+		corner(cl, 0.3)
+	else
+		local ok = place(button(tradeWin, TV.okMine and "相手のOKを待っています…" or "OK！", PURPLE, function() call("tradeOk") end, 24), 0.02, 0.87, 0.4, 0.11)
+		setEnabled(ok, not TV.okMine and C.tradeCount(TV.mine) + C.tradeCount(TV.theirs) > 0)
+	end
+	place(button(tradeWin, "トレードをやめる", GRAY, function() call("tradeCancel") end, 22), 0.72, 0.87, 0.26, 0.11)
+end
+
+local reqToken
+local function showRequest(data)
+	reqToken = {}
+	local mine = reqToken
+	clear(reqBar); reqBar.Visible = true
+	sfx("get")
+	place(label(reqBar, "🤝 " .. data.name .. " からトレードの申し込み", { TextColor3 = GOLD }, 24), 0.03, 0.06, 0.94, 0.4)
+	place(button(reqBar, "受ける", PURPLE, function() reqBar.Visible = false; call("tradeAnswer", data.uid, true) end, 22), 0.15, 0.52, 0.32, 0.4)
+	place(button(reqBar, "ことわる", GRAY, function() reqBar.Visible = false; call("tradeAnswer", data.uid, false) end, 22), 0.53, 0.52, 0.32, 0.4)
+	task.delay(30, function() if reqToken == mine then reqBar.Visible = false end end)
+end
+
+local function tradeDone(data)
+	TV = nil; renderTradeWin()
+	if data.profile then P = data.profile; gotAt = os.clock() end
+	refreshTop()
+	local ov = openOverlay()
+	place(label(ov, "トレード成立！", { TextColor3 = GOLD, ZIndex = 51 }, 60), 0.2, 0.08, 0.6, 0.14)
+	place(label(ov, data.with .. " から もらったカード", { ZIndex = 51 }, 24), 0.2, 0.24, 0.6, 0.07)
+	local row = cardRow(ov, 0.1, 0.33, 0.8, 0.36); row.ZIndex = 51
+	local ssr, k = false, 0
+	for _, id in ipairs(sortedIds(data.get)) do
+		for _ = 1, data.get[id] do k = k + 1; rowCard(row, id, k) end
+		if D.cards[id].r == "SSR" then ssr = true end
+	end
+	if k == 0 then place(label(ov, "（なし）", { TextColor3 = MUTED, ZIndex = 51 }, 24), 0.3, 0.45, 0.4, 0.08) end
+	place(label(ov, "出したカード：" .. offerText(data.give), { TextColor3 = MUTED, ZIndex = 51 }, 20), 0.15, 0.72, 0.7, 0.07)
+	flash(ssr); sfx(ssr and "ssr" or "get")
+	local b = place(button(ov, "とじる", GOLD, function() closeOverlay(); if current == "trade" then renderTrade() end end, 26), 0.4, 0.84, 0.2, 0.11); b.ZIndex = 51
+end
+
+tradeEvt.OnClientEvent:Connect(function(kind, data)
+	if kind == "request" then showRequest(data)
+	elseif kind == "declined" then toast(tostring(data) .. " にことわられました")
+	elseif kind == "trade" then TV = data; renderTradeWin()
+	elseif kind == "closed" then
+		TV = nil; renderTradeWin(); toast(data or "トレードは終わりました")
+		if current == "trade" and content.Visible then renderTrade() end
+	elseif kind == "done" then tradeDone(data) end
+end)
+
+renderTrade = function()
+	clear(tradePage)
+	refreshTop()
+	local res = call("tradeList")
+	if res and res.players then tradeInfo = res end
+	local info = tradeInfo
+	local l = panel(tradePage, 0, 0, 0.49, 1)
+	place(label(l, "同じサーバーの人", { TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left }, 28), 0.05, 0.03, 0.6, 0.1)
+	place(button(l, "🔄 更新", PANEL, function() renderTrade() end, 18), 0.7, 0.03, 0.25, 0.09)
+	if #info.players == 0 then
+		place(label(l, "ほかの人がいません。\nフレンドやほかの人と同じサーバーに入るとトレードできます", { TextColor3 = MUTED }, 20), 0.05, 0.3, 0.9, 0.2)
+	end
+	for i, pl in ipairs(info.players) do
+		if i > 6 then break end
+		local y = 0.15 + (i - 1) * 0.14
+		place(label(l, pl.name, { TextXAlignment = Enum.TextXAlignment.Left }, 20), 0.05, y, 0.55, 0.12)
+		if pl.open and not pl.busy then
+			place(button(l, "申し込む", PURPLE, function()
+				local r = call("tradeRequest", pl.uid)
+				if r and r.ok then toast(pl.name .. " に申し込みました。返事を待っています…") end
+			end, 18), 0.62, y + 0.01, 0.33, 0.1)
+		else
+			place(label(l, pl.busy and "いそがしい" or "受け付けていません", { TextColor3 = MUTED }, 16), 0.62, y, 0.33, 0.12)
+		end
+	end
+	local r = panel(tradePage, 0.51, 0, 0.49, 1)
+	place(label(r, "トレード", { TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left }, 28), 0.05, 0.03, 0.4, 0.1)
+	place(label(r, "今日のこり " .. math.max(0, info.left) .. "回", { TextXAlignment = Enum.TextXAlignment.Right }, 22), 0.5, 0.03, 0.45, 0.1)
+	place(label(r, "・同じサーバーの人とカードを交換できます\n・出せるのはダブっているカードだけ（最後の1枚は出せません）\n・1回" .. C.TRADE_MAX_CARDS .. "枚まで、1日" .. C.TRADE_PER_DAY .. "回まで\n・2人ともOKすると" .. C.TRADE_CONFIRM .. "秒後に成立。とちゅうでカードを変えるとやり直し",
+		{ TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top }, 17), 0.05, 0.14, 0.9, 0.24)
+	place(label(r, "申し込みの受け付け", { TextXAlignment = Enum.TextXAlignment.Left }, 20), 0.05, 0.4, 0.9, 0.07)
+	local mode = P.tradeMode or "all"
+	for i, m in ipairs(MODES) do
+		local b = place(button(r, m[2], (mode == m[1]) and PURPLE or PANEL, function()
+			if call("tradeMode", m[1]) then P.tradeMode = m[1] end
+			renderTrade()
+		end, 18), 0.05 + (i - 1) * 0.31, 0.48, 0.28, 0.09)
+		stroke(b, (mode == m[1]) and GOLD or LINE, 2)
+	end
+	place(label(r, "最近のトレード", { TextXAlignment = Enum.TextXAlignment.Left }, 20), 0.05, 0.6, 0.9, 0.07)
+	local lines = {}
+	for i, e in ipairs(info.log or {}) do
+		if i > 4 then break end
+		table.insert(lines, os.date("%m/%d", e.t) .. " " .. e.with .. "\n　出した：" .. offerText(e.give) .. "　もらった：" .. offerText(e.get))
+	end
+	place(label(r, (#lines > 0) and table.concat(lines, "\n") or "まだありません", { TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top }, 15), 0.05, 0.67, 0.9, 0.31)
 end
 
 -- ---------- バトル準備 ----------

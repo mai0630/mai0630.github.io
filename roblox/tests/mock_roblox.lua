@@ -47,7 +47,9 @@ function methods:GetAttribute(k) return self._attr[k] end
 function methods:GetPropertyChangedSignal() return Signal() end
 function methods:InvokeServer(...) return self.OnServerInvoke(M.player, ...) end
 function methods:FireServer(...) self.OnServerEvent:Fire(M.player, ...) end
-function methods:FireClient(_, ...) self.OnClientEvent:Fire(...) end
+function methods:FireClient(pl, ...) if pl == M.player then self.OnClientEvent:Fire(...) end end -- 画面はテスト用プレイヤー1人分だけ
+M.friends = {}
+function methods:IsFriendsWith(uid) return M.friends[uid] == true end
 local function newInst(cls)
 	M.created = M.created + 1
 	local o = { _p = { ClassName = cls, Name = cls }, _children = {}, _attr = {}, Activated = Signal() }
@@ -81,7 +83,9 @@ Players.PlayerRemoving = Signal()
 M.player = newInst("Player"); M.player.Name = "Tester"; M.player.UserId = 1
 local pg = newInst("PlayerGui"); pg.Name = "PlayerGui"; pg.Parent = M.player
 Players.LocalPlayer = M.player
-function Players:GetPlayers() return {} end
+M.players = {}
+function Players:GetPlayers() local o = {} for _, p in ipairs(M.players) do table.insert(o, p) end return o end
+function M.newPlayer(name, uid) local p = newInst("Player"); p.Name = name; p.DisplayName = name; p.UserId = uid; return p end
 svc("TweenService").Create = function() return { Play = function() end } end
 svc("StarterGui").SetCoreGuiEnabled = function() end
 M.played = {}

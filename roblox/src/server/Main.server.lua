@@ -19,6 +19,10 @@ battleAct.Parent = ReplicatedStorage
 local battleState = Instance.new("RemoteEvent")
 battleState.Name = "BattleState"
 battleState.Parent = ReplicatedStorage
+-- トレード：サーバーから画面へのお知らせ
+local tradeEvt = Instance.new("RemoteEvent")
+tradeEvt.Name = "TradeEvt"
+tradeEvt.Parent = ReplicatedStorage
 
 local store
 local okStore = pcall(function() store = DataStoreService:GetDataStore("GenjuSave_v1") end)
@@ -27,6 +31,8 @@ if not okStore then store = nil end
 local profiles = {}  -- [player] = データ
 local dirty = {}
 local battles = {}   -- [player] = { B, diff, t, running, rewarded }
+local tradeOf = {}   -- [player] = いま開いているトレード
+local requests = {}  -- [申し込まれた人] = { from, t }
 local rand = Random.new()
 local function rng(n) if n then return rand:NextInteger(1, n) end return rand:NextNumber() end
 
@@ -35,7 +41,7 @@ local function fresh()
 		cards = {}, coins = C.START_COINS,
 		packBase = os.time() - C.PACK_INTERVAL * C.PACK_MAX,
 		stats = { wins = 0, battles = 0, packs = 0, kos = 0, loginDays = 0, awakens = 0, items = 0, dw = { easy = 0, mid = 0, hard = 0 } },
-		daily = { date = "", wins = 0, battles = 0, packs = 0, kos = 0, claimed = {} },
+		daily = { date = "", wins = 0, battles = 0, packs = 0, kos = 0, trades = 0, claimed = {} },
 		pity = { sr = 0, ssr = 0 },
 		tickets = { prem = 0 },
 		claimed = {},
@@ -65,6 +71,8 @@ local function load(player)
 	for k, v in pairs(f.daily) do if p.daily[k] == nil then p.daily[k] = v end end
 	p.tickets = p.tickets or { prem = 0 }
 	p.claimed = p.claimed or {}
+	p.tradeMode = p.tradeMode or "all"
+	p.tradeLog = p.tradeLog or {}
 	return p
 end
 
@@ -85,14 +93,14 @@ local function view(p)
 	local nextIn = 0
 	if c < C.PACK_MAX then nextIn = C.PACK_INTERVAL - ((os.time() - p.packBase) % C.PACK_INTERVAL) end
 	return { cards = p.cards, coins = p.coins, charges = c, nextIn = nextIn, stats = p.stats, now = os.time(), pity = p.pity,
-		daily = p.daily, claimed = p.claimed, tickets = p.tickets, deck = p.deck }
+		daily = p.daily, claimed = p.claimed, tickets = p.tickets, deck = p.deck, tradeMode = p.tradeMode }
 end
 
 -- 日がかわったらデイリーをリセットし、ログイン日数を数える
 local function dailyCheck(p)
 	local t = C.today()
 	if p.daily.date ~= t then
-		p.daily = { date = t, wins = 0, battles = 0, packs = 0, kos = 0, claimed = {} }
+		p.daily = { date = t, wins = 0, battles = 0, packs = 0, kos = 0, trades = 0, claimed = {} }
 		p.stats.loginDays = (p.stats.loginDays or 0) + 1
 	end
 end
@@ -245,6 +253,7 @@ end
 -- deckKey = "my"（マイデッキ）か レンタルデッキの名前
 function actions.battleStart(player, p, diff, deckKey)
 	if not D.diffs[diff] then return { err = "?" } end
+	if tradeOf[player] then return { err = "トレード中はバトルできません" } end
 	local deck
 	if deckKey == "my" then
 		if p.deck and C.deckProblem(D, p.deck, p.cards) == nil then deck = p.deck else deck = C.autoDeck(D, p.cards) end
@@ -336,6 +345,141 @@ battleAct.OnServerEvent:Connect(function(player, action, a1, a2)
 	afterAct(player, b)
 end)
 
+-- ---------- トレード（同じサーバーの人と） ----------
+local tradeSeq = 0
+local function pname(pl) if pl.DisplayName and pl.DisplayName ~= pl.Name then return pl.DisplayName .. "(@" .. pl.Name .. ")" end return pl.Name end
+local function tradesLeft(p) dailyCheck(p); return C.TRADE_PER_DAY - (p.daily.trades or 0) end
+local function findPlayer(uid)
+	for _, pl in ipairs(Players:GetPlayers()) do if pl.UserId == uid then return pl end end
+	return nil
+end
+-- target が from からの申し込みを受け付けるか
+local function accepts(target, from)
+	local tp = profiles[target]
+	if not tp then return false end
+	local mode = tp.tradeMode or "all"
+	if mode == "off" then return false end
+	if mode == "friends" then
+		local ok, yes = pcall(function() return target:IsFriendsWith(from.UserId) end)
+		return ok and yes == true
+	end
+	return true
+end
+local function tradeView(t, pl)
+	local other = (t.a == pl) and t.b or t.a
+	return { id = t.id, with = pname(other), mine = t.offer[pl], theirs = t.offer[other], okMine = t.ok[pl] == true, okTheirs = t.ok[other] == true,
+		state = t.state, confirm = C.TRADE_CONFIRM }
+end
+local function pushTrade(t)
+	for _, pl in ipairs({ t.a, t.b }) do tradeEvt:FireClient(pl, "trade", tradeView(t, pl)) end
+end
+local function closeTrade(t, why)
+	if t.state == "closed" or t.state == "done" then return end
+	t.state = "closed"
+	for _, pl in ipairs({ t.a, t.b }) do
+		if tradeOf[pl] == t then tradeOf[pl] = nil end
+		pcall(function() tradeEvt:FireClient(pl, "closed", why) end) -- 抜けた人には送れなくてもよい
+	end
+end
+local function finishTrade(t, ver)
+	if t.state ~= "confirm" or t.ver ~= ver then return end
+	local pa, pb = profiles[t.a], profiles[t.b]
+	if not pa or not pb then return closeTrade(t, "相手がいなくなりました") end
+	local ga, gb = t.offer[t.a], t.offer[t.b]
+	if C.tradeCheck(D, pa.cards, ga) or C.tradeCheck(D, pb.cards, gb) then return closeTrade(t, "カードが変わったので、トレードを取り消しました") end
+	if tradesLeft(pa) <= 0 or tradesLeft(pb) <= 0 then return closeTrade(t, "今日のトレード回数を使い切りました") end
+	t.state = "done"
+	for id, n in pairs(ga) do pa.cards[id] = pa.cards[id] - n; pb.cards[id] = (pb.cards[id] or 0) + n end
+	for id, n in pairs(gb) do pb.cards[id] = pb.cards[id] - n; pa.cards[id] = (pa.cards[id] or 0) + n end
+	local now = os.time()
+	for _, e in ipairs({ { t.a, pa, ga, gb, t.b }, { t.b, pb, gb, ga, t.a } }) do
+		local pl, p, give, get, other = e[1], e[2], e[3], e[4], e[5]
+		p.daily.trades = (p.daily.trades or 0) + 1
+		p.stats.trades = (p.stats.trades or 0) + 1
+		table.insert(p.tradeLog, 1, { t = now, with = pname(other), give = give, get = get })
+		while #p.tradeLog > 20 do table.remove(p.tradeLog) end
+		tradeOf[pl] = nil
+		dirty[pl] = true
+		tradeEvt:FireClient(pl, "done", { give = give, get = get, with = pname(other), profile = view(p) })
+	end
+	-- 2人ともすぐ保存（片方だけ保存されてカードが増える・消えるのをふせぐ）
+	task.spawn(save, t.a); task.spawn(save, t.b)
+end
+
+function actions.tradeList(player, p)
+	local list = {}
+	for _, pl in ipairs(Players:GetPlayers()) do
+		if pl ~= player and profiles[pl] then
+			table.insert(list, { uid = pl.UserId, name = pname(pl), open = accepts(pl, player), busy = tradeOf[pl] ~= nil or battles[pl] ~= nil })
+		end
+	end
+	return { players = list, left = tradesLeft(p), log = p.tradeLog }
+end
+function actions.tradeMode(player, p, mode)
+	if mode ~= "all" and mode ~= "friends" and mode ~= "off" then return { err = "?" } end
+	p.tradeMode = mode
+	dirty[player] = true
+	return {}
+end
+function actions.tradeRequest(player, p, uid)
+	local target = findPlayer(tonumber(uid))
+	if not target or target == player or not profiles[target] then return { err = "その人は見つかりません" } end
+	if tradeOf[player] then return { err = "トレード中です" } end
+	if tradesLeft(p) <= 0 then return { err = "今日のトレードは" .. C.TRADE_PER_DAY .. "回までです" } end
+	if not accepts(target, player) then return { err = "その人はいまトレードを受け付けていません" } end
+	if tradeOf[target] or battles[target] then return { err = "その人はいまいそがしいようです" } end
+	if tradesLeft(profiles[target]) <= 0 then return { err = "その人は今日のトレード回数を使い切っています" } end
+	requests[target] = { from = player, t = os.clock() }
+	tradeEvt:FireClient(target, "request", { uid = player.UserId, name = pname(player) })
+	return { ok = true }
+end
+function actions.tradeAnswer(player, p, uid, yes)
+	local r = requests[player]
+	requests[player] = nil
+	if not r or r.from.UserId ~= tonumber(uid) or os.clock() - r.t > 60 then return { err = "申し込みの時間が切れました" } end
+	local from = r.from
+	if not yes then tradeEvt:FireClient(from, "declined", pname(player)); return {} end
+	local fp = profiles[from]
+	if not fp or tradeOf[from] or tradeOf[player] or battles[from] or battles[player] then return { err = "トレードを始められませんでした" } end
+	if tradesLeft(p) <= 0 or tradesLeft(fp) <= 0 then return { err = "今日のトレード回数を使い切りました" } end
+	tradeSeq = tradeSeq + 1
+	local t = { id = tradeSeq, a = from, b = player, offer = { [from] = {}, [player] = {} }, ok = {}, state = "open", ver = 0 }
+	tradeOf[from] = t; tradeOf[player] = t
+	pushTrade(t)
+	return {}
+end
+function actions.tradeSet(player, p, offer)
+	local t = tradeOf[player]
+	if not t or (t.state ~= "open" and t.state ~= "confirm") then return { err = "?" } end
+	local clean = {}
+	if type(offer) ~= "table" then return { err = "?" } end
+	for id, n in pairs(offer) do clean[id] = tonumber(n) end
+	local why = C.tradeCheck(D, p.cards, clean)
+	if why then return { err = why } end
+	t.offer[player] = clean
+	t.ok = {}; t.state = "open"; t.ver = t.ver + 1 -- 変えたらOKはやり直し
+	pushTrade(t)
+	return {}
+end
+function actions.tradeOk(player, p)
+	local t = tradeOf[player]
+	if not t or t.state ~= "open" then return { err = "?" } end
+	if C.tradeCount(t.offer[t.a]) + C.tradeCount(t.offer[t.b]) == 0 then return { err = "カードをえらんでね" } end
+	t.ok[player] = true
+	if t.ok[t.a] and t.ok[t.b] then
+		t.state = "confirm"
+		local ver = t.ver
+		task.delay(C.TRADE_CONFIRM, function() finishTrade(t, ver) end)
+	end
+	pushTrade(t)
+	return {}
+end
+function actions.tradeCancel(player, p)
+	local t = tradeOf[player]
+	if t then closeTrade(t, pname(player) .. "がトレードをやめました") end
+	return {}
+end
+
 api.OnServerInvoke = function(player, action, arg1, arg2)
 	local p = profiles[player]
 	local t0 = os.clock()
@@ -358,6 +502,8 @@ for _, pl in ipairs(Players:GetPlayers()) do
 end
 Players.PlayerRemoving:Connect(function(player)
 	save(player)
+	if tradeOf[player] then closeTrade(tradeOf[player], "相手がいなくなりました") end
+	requests[player] = nil
 	profiles[player] = nil; dirty[player] = nil; battles[player] = nil
 end)
 game:BindToClose(function()

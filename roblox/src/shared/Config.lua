@@ -241,4 +241,34 @@ function C.today(t)
 	return os.date("!%Y-%m-%d", (t or os.time()) + 9 * 3600) -- 日本時間の日付
 end
 
+-- ---------- トレード ----------
+C.TRADE_MAX_CARDS = 5   -- 1回に出せる枚数
+C.TRADE_PER_DAY = 5     -- 1日の回数
+C.TRADE_CONFIRM = 3     -- 両方OKのあと成立までの秒数
+C.TRADE_VAL = { N = 1, R = 3, SR = 10, SSR = 30 } -- 損得の目安
+function C.tradeValue(D, offer)
+	local v = 0
+	for id, n in pairs(offer or {}) do local c = D.cards[id]; if c then v = v + C.TRADE_VAL[c.r] * n end end
+	return v
+end
+function C.tradeCount(offer) local n = 0 for _, k in pairs(offer or {}) do n = n + k end return n end
+-- 出せるかどうか。だめなら理由を返す（最後の1枚は出せない）
+function C.tradeCheck(D, owned, offer)
+	if type(offer) ~= "table" then return "?" end
+	local total = 0
+	for id, n in pairs(offer) do
+		if type(id) ~= "string" or not D.cards[id] then return "?" end
+		if type(n) ~= "number" or n < 1 or n ~= math.floor(n) then return "?" end
+		if (owned[id] or 0) - n < 1 then return D.cards[id].name .. "は最後の1枚なので出せません" end
+		total = total + n
+	end
+	if total > C.TRADE_MAX_CARDS then return "1回に出せるのは" .. C.TRADE_MAX_CARDS .. "枚までです" end
+	return nil
+end
+-- もらう価値が出す価値の半分より少ないと「損かも」
+function C.tradeUnfair(D, give, get)
+	local g = C.tradeValue(D, give)
+	return g > 0 and C.tradeValue(D, get) * 2 < g
+end
+
 return C
