@@ -106,4 +106,21 @@ if dk then
 	for id, k in pairs(dk.cards) do n = n + k; check(k <= 2 and k <= owned[id], "deck copies") end
 	print("autoDeck size", n, "types", table.concat(dk.types, ","))
 else print("autoDeck nil after 8 packs") end
+-- 天井
+local pity, maxSR, maxSSR, sinceSR, sinceSSR, gods = {}, 0, 0, 0, 0, 0
+for _ = 1, 20000 do
+	local ids, info = C.openPack(D, rng, "normal", pity)
+	check(#ids == 5, "5 cards")
+	local best = 0
+	for _, id in ipairs(ids) do best = math.max(best, C.RORDER[D.cards[id].r]) end
+	sinceSR = (best >= 2) and 0 or sinceSR + 1
+	sinceSSR = (best >= 3) and 0 or sinceSSR + 1
+	maxSR = math.max(maxSR, sinceSR); maxSSR = math.max(maxSSR, sinceSSR)
+	if info.god then gods = gods + 1 end
+	check(pity.sr == sinceSR and pity.ssr == sinceSSR, "pity counters")
+end
+print("pity: longest without SR+", maxSR, "without SSR", maxSSR, "god packs", gods)
+check(maxSR <= C.PITY_SR - 1 and maxSSR <= C.PITY_SSR - 1, "pity works")
+local dl, dt = C.dupes(D, { fire_fox = 5, a_white_dragon = 3, panda = 2 })
+check(#dl == 2 and dt == 3 * 5 + 100, "dupes " .. dt)
 print("OK")

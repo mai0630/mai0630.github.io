@@ -70,6 +70,52 @@ function C.drawPack(D, rng, kind)
 	return out
 end
 
+-- 天井：SR以上が出ないまま10パック目ならSR確定、SSRが出ないまま50パック目ならSSR確定
+C.PITY_SR = 10
+C.PITY_SSR = 50
+C.GOD_RATE = 0.001 -- 5枚すべてSR以上の「キラキラパック」
+C.SELL = { N = 5, R = 15, SR = 40, SSR = 100 }      -- ダブり（3枚目から）をコインに
+C.EXCH = { N = 60, R = 150, SR = 400, SSR = 1000 }  -- カード交換所
+
+-- pity = { sr = SR以上が出ていないパック数, ssr = SSRが出ていないパック数 }（書きかえる）
+-- 返り値：カードIDの配列, 情報 { god = true / pity = "SR" / "SSR" }
+function C.openPack(D, rng, kind, pity)
+	local byR = {}
+	for _, c in ipairs(D.list) do
+		byR[c.r] = byR[c.r] or {}
+		table.insert(byR[c.r], c.id)
+	end
+	local info = {}
+	local ids
+	if rng() < C.GOD_RATE then
+		ids = {}
+		for i = 1, 5 do ids[i] = pick(rng, (rng() < 0.2) and byR.SSR or byR.SR) end
+		info.god = true
+	else
+		ids = C.drawPack(D, rng, kind)
+	end
+	local best = 0
+	for _, id in ipairs(ids) do best = math.max(best, C.RORDER[D.cards[id].r]) end
+	if best < 3 and (pity.ssr or 0) + 1 >= C.PITY_SSR then
+		ids[5] = pick(rng, byR.SSR); best = 3; info.pity = "SSR"
+	elseif best < 2 and (pity.sr or 0) + 1 >= C.PITY_SR then
+		ids[5] = pick(rng, byR.SR); best = 2; info.pity = "SR"
+	end
+	pity.sr = (best >= 2) and 0 or ((pity.sr or 0) + 1)
+	pity.ssr = (best >= 3) and 0 or ((pity.ssr or 0) + 1)
+	return ids, info
+end
+
+-- 3枚目からのダブり：{ {id, 枚数}, ... }, 合計コイン
+function C.dupes(D, owned)
+	local list, total = {}, 0
+	for _, c in ipairs(D.list) do
+		local k = (owned[c.id] or 0) - 2
+		if k > 0 then table.insert(list, { c.id, k }); total = total + k * C.SELL[c.r] end
+	end
+	return list, total
+end
+
 function C.isBasic(D, id) local c = D.cards[id]; return c and not c.item and not c.from end
 function C.isMon(D, id) local c = D.cards[id]; return c and not c.item end
 

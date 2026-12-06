@@ -48,6 +48,19 @@ M.click(owned[1]); noErr("detail")
 assert(has("とじる"), "detail open")
 M.click(btn("とじる"))
 
+-- ショップ
+M.click(M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text == "💰 ショップ" end)[1]); noErr("shop")
+assert(has("カード交換所") and has("天井"), "shop page")
+M.click(btn("N  💰60")); noErr("filter N")
+local exCards = M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text == "" and #M.find(c, function(x) return x.Text == "未所持" end) > 0 end)
+M.click(exCards[1]); noErr("exchange modal")
+M.click(btn("で交換する")); noErr("exchange")
+assert(has("💰 140"), "coins after exchange")
+-- ダブりを用意して交換
+local srv = M.store
+M.click(btn("ホーム")); M.click(M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text == "💰 ショップ" end)[1])
+print("shop ok")
+
 -- バトル
 local COLORS = {}
 local function playBattle(diffText, deckText)

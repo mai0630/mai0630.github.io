@@ -89,11 +89,11 @@ local packChip = place(label(topbar, "🎴 0", { BackgroundTransparency = 0.2, B
 corner(packChip, 0.5); stroke(packChip)
 
 local content = place(make("Frame", { BackgroundTransparency = 1 }, stage), 0.02, 0.11, 0.96, 0.76)
-local nav = place(make("Frame", { BackgroundColor3 = PANEL }, stage), 0.3, 0.89, 0.4, 0.1)
+local nav = place(make("Frame", { BackgroundColor3 = PANEL }, stage), 0.22, 0.89, 0.56, 0.1)
 corner(nav, 0.3); stroke(nav)
 local pages, navButtons = {}, {}
 local function newPage(name) local f = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false }, content); pages[name] = f; return f end
-local homePage, bookPage, battlePage = newPage("home"), newPage("book"), newPage("battle")
+local homePage, bookPage, battlePage, shopPage = newPage("home"), newPage("book"), newPage("battle"), newPage("shop")
 local overlay = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(8, 4, 22), BackgroundTransparency = 0.15, Visible = false, ZIndex = 50, Active = true }, stage)
 local arena = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false, ZIndex = 20 }, stage)
 local flashF = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE, BackgroundTransparency = 1, ZIndex = 90, Active = false }, gui)
@@ -188,7 +188,7 @@ end
 -- ---------- データ ----------
 local P = { cards = {}, coins = 0, charges = 0, nextIn = 0, stats = {} }
 local gotAt = os.clock()
-local renderHome, renderBook, renderBattleSetup
+local renderHome, renderBook, renderBattleSetup, renderShop
 local current = "home"
 
 local function call(action, a1, a2)
@@ -210,11 +210,11 @@ local function go(name)
 	current = name
 	for n, f in pairs(pages) do f.Visible = n == name end
 	for n, b in pairs(navButtons) do b.BackgroundColor3 = (n == name) and PURPLE or PANEL end
-	if name == "home" then renderHome() elseif name == "book" then renderBook() else renderBattleSetup() end
+	if name == "home" then renderHome() elseif name == "book" then renderBook() elseif name == "shop" then renderShop() else renderBattleSetup() end
 end
-local NAV = { { "home", "🏠 ホーム" }, { "book", "📖 図鑑" }, { "battle", "⚔️ バトル" } }
+local NAV = { { "home", "🏠 ホーム" }, { "shop", "💰 ショップ" }, { "book", "📖 図鑑" }, { "battle", "⚔️ バトル" } }
 for i, nb in ipairs(NAV) do
-	local b = place(button(nav, nb[2], PANEL, function() go(nb[1]) end, 22), 0.02 + (i - 1) * 0.33, 0.12, 0.3, 0.76)
+	local b = place(button(nav, nb[2], PANEL, function() go(nb[1]) end, 22), 0.015 + (i - 1) * 0.245, 0.12, 0.23, 0.76)
 	navButtons[nb[1]] = b
 end
 
@@ -283,6 +283,8 @@ local function revealPack(res, again)
 				task.wait(0.05)
 			end
 			flash(bestR >= 3)
+			if res.god then toast("✨ キラキラパック！ 5枚ぜんぶSR以上！ ✨")
+			elseif res.pity then toast("天井！ " .. res.pity .. "確定！") end
 			pk:Destroy(); phase = "cards"; idx = 1; showCard()
 		elseif phase == "cards" then
 			idx = idx + 1
@@ -318,7 +320,8 @@ renderHome = function()
 	local b1 = place(button(right, "🎴 通常パック　💰" .. C.PRICE.normal, PURPLE, function() openPackFlow("buyPack", "normal") end, 22), 0.04, 0.5, 0.44, 0.12)
 	local b2 = place(button(right, "👑 プレミアム　💰" .. C.PRICE.premium, RED, function() openPackFlow("buyPack", "premium") end, 22), 0.52, 0.5, 0.44, 0.12)
 	setEnabled(b1, P.coins >= C.PRICE.normal); setEnabled(b2, P.coins >= C.PRICE.premium)
-	place(label(right, "どちらも5枚入り。プレミアムパックはSR・SSRが2倍出やすい！", { TextColor3 = MUTED }, 18), 0.04, 0.63, 0.92, 0.07)
+	local pt = P.pity or {}
+	place(label(right, string.format("天井：SR以上確定まであと%dパック ・ SSR確定まであと%dパック", C.PITY_SR - (pt.sr or 0), C.PITY_SSR - (pt.ssr or 0)), { TextColor3 = GOLD }, 18), 0.04, 0.63, 0.92, 0.07)
 	local st = P.stats or {}
 	place(label(right, string.format("図鑑 %d/%d ・ バトル勝利 %d ・ 開けたパック %d", kinds(), #D.list, st.wins or 0, st.packs or 0), nil, 20), 0.04, 0.71, 0.92, 0.07)
 	place(label(right, "無料パックは12時間ごとに1つ（最大2つ）。バトルで勝つとコイン（初級30・中級50・上級80、その日はじめての勝利は+50）。カードが20枚そろうと「おまかせデッキ」で戦えます", { TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top }, 16), 0.04, 0.8, 0.92, 0.18)
@@ -369,6 +372,84 @@ renderBook = function()
 				corner(cnt, 0.4)
 				cf.Activated:Connect(function() showDetail(c.id) end)
 			end
+		end
+	end
+end
+
+-- ---------- ショップ（ダブり・交換所） ----------
+local exFilter = "SSR"
+local sellArmed = 0
+local function exchangeModal(id)
+	local c = D.cards[id]
+	local price = C.EXCH[c.r]
+	local ov = openOverlay()
+	local pnl = panel(ov, 0.25, 0.1, 0.5, 0.8); pnl.ZIndex = 51
+	local cf = place(cardFrame(pnl, id), 0.06, 0.08, cardW(0.84 * 0.8) / 0.5, 0.84); cf.ZIndex = 52
+	place(label(pnl, c.name .. " [" .. c.r .. "]", { TextColor3 = GOLD, ZIndex = 52 }, 30), 0.52, 0.1, 0.44, 0.12)
+	place(label(pnl, "持っている数：" .. owned(id) .. "枚\nもっているコイン：💰" .. P.coins, { ZIndex = 52, TextColor3 = MUTED }, 22), 0.52, 0.26, 0.44, 0.18)
+	if owned(id) >= 2 then place(label(pnl, "※もう2枚持っています（デッキには同じカードは2枚まで）", { ZIndex = 52, TextColor3 = MUTED }, 16), 0.52, 0.46, 0.44, 0.12) end
+	local b = place(button(pnl, "💰" .. price .. " で交換する", PURPLE, function()
+		local res = call("exchange", id)
+		if res and res.id then
+			closeOverlay(); refreshTop()
+			flash(c.r == "SSR"); toast(c.name .. " を手に入れた！")
+			renderShop()
+		end
+	end, 24), 0.52, 0.62, 0.44, 0.14); b.ZIndex = 52
+	setEnabled(b, P.coins >= price)
+	local x = place(button(pnl, "やめる", GOLD, closeOverlay, 22), 0.6, 0.8, 0.28, 0.12); x.ZIndex = 52
+end
+renderShop = function()
+	clear(shopPage)
+	refreshTop()
+	-- ダブり
+	local l = panel(shopPage, 0, 0, 0.34, 1)
+	place(label(l, "ダブりをコインに", { TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left }, 28), 0.06, 0.03, 0.9, 0.09)
+	place(label(l, "3枚目からのカードをコインに変えます（デッキ用に2枚は残ります）\nN 5 ・ R 15 ・ SR 40 ・ SSR 100", { TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left }, 16), 0.06, 0.13, 0.9, 0.12)
+	local list, total = C.dupes(D, P.cards)
+	local n = 0
+	for _, e in ipairs(list) do n = n + e[2] end
+	if n > 0 then
+		local names = {}
+		for i, e in ipairs(list) do if i <= 6 then table.insert(names, D.cards[e[1]].name .. "×" .. e[2]) end end
+		place(label(l, table.concat(names, "　") .. ((#list > 6) and "　ほか" or ""), { TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top }, 18), 0.06, 0.27, 0.9, 0.2)
+		place(button(l, (os.clock() - sellArmed < 4) and "もう一度押すと交換" or (n .. "枚を 💰" .. total .. " にする"), PURPLE, function()
+			if os.clock() - sellArmed > 4 then sellArmed = os.clock(); renderShop(); return end
+			sellArmed = 0
+			local res = call("sellDupes")
+			if res and res.gained then toast("💰" .. res.gained .. " コインになりました！") end
+			renderShop()
+		end, 22), 0.06, 0.49, 0.88, 0.13)
+	else
+		place(label(l, "3枚以上持っているカードはありません", { TextColor3 = MUTED }, 18), 0.06, 0.3, 0.88, 0.1)
+	end
+	local pt = P.pity or {}
+	place(label(l, string.format("天井\nSR以上が出ないまま%dパック目は SR 確定（あと%d）\nSSRが出ないまま%dパック目は SSR 確定（あと%d）\nまれに5枚ぜんぶSR以上の「キラキラパック」も！",
+		C.PITY_SR, C.PITY_SR - (pt.sr or 0), C.PITY_SSR, C.PITY_SSR - (pt.ssr or 0)), { TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top }, 17), 0.06, 0.66, 0.9, 0.32)
+	-- 交換所
+	local r = panel(shopPage, 0.36, 0, 0.64, 1)
+	place(label(r, "カード交換所", { TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left }, 28), 0.03, 0.03, 0.3, 0.09)
+	for i, rr in ipairs({ "SSR", "SR", "R", "N" }) do
+		local b = place(button(r, rr .. "  💰" .. C.EXCH[rr], (exFilter == rr) and PURPLE or PANEL, function() exFilter = rr; renderShop() end, 16), 0.34 + (i - 1) * 0.165, 0.03, 0.155, 0.08)
+		stroke(b)
+	end
+	local sf = place(make("ScrollingFrame", { BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 6, AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		CanvasSize = UDim2.new(0, 0, 0, 0), ScrollingDirection = Enum.ScrollingDirection.Y }, r), 0.02, 0.14, 0.96, 0.84)
+	local grid = make("UIGridLayout", { SortOrder = Enum.SortOrder.LayoutOrder, CellPadding = UDim2.fromOffset(8, 8) }, sf)
+	local function fit()
+		local w = sf.AbsoluteSize.X - 14
+		local cw = math.floor((w - 8 * 5) / 6)
+		grid.CellSize = UDim2.fromOffset(cw, math.floor(cw / 0.72))
+	end
+	fit()
+	sf:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+	for _, c in ipairs(D.list) do
+		if c.r == exFilter then
+			local cf = cardFrame(sf, c.id, { button = true })
+			cf.LayoutOrder = owned(c.id) * 1000 + c.order -- 持っていないカードを先に
+			local tag = place(label(cf, (owned(c.id) > 0) and ("所持" .. owned(c.id)) or "未所持", { BackgroundColor3 = (owned(c.id) > 0) and Color3.fromRGB(0, 0, 0) or RED, BackgroundTransparency = 0.2 }, 14), 0.5, 0.68, 0.46, 0.1)
+			corner(tag, 0.4)
+			cf.Activated:Connect(function() exchangeModal(c.id) end)
 		end
 	end
 end

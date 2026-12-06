@@ -27,6 +27,7 @@ local function fresh()
 		packBase = os.time() - C.PACK_INTERVAL * C.PACK_MAX,
 		stats = { wins = 0, battles = 0, packs = 0, kos = 0 },
 		daily = { date = "", wins = 0 },
+		pity = { sr = 0, ssr = 0 },
 		v = 1,
 	}
 end
@@ -45,6 +46,7 @@ local function load(player)
 		for k, v in pairs(data) do p[k] = v end
 		p.stats = p.stats or fresh().stats
 		p.daily = p.daily or fresh().daily
+		p.pity = p.pity or { sr = 0, ssr = 0 }
 	end
 	return p
 end
@@ -65,7 +67,7 @@ local function view(p)
 	local c = charges(p)
 	local nextIn = 0
 	if c < C.PACK_MAX then nextIn = C.PACK_INTERVAL - ((os.time() - p.packBase) % C.PACK_INTERVAL) end
-	return { cards = p.cards, coins = p.coins, charges = c, nextIn = nextIn, stats = p.stats, now = os.time() }
+	return { cards = p.cards, coins = p.coins, charges = c, nextIn = nextIn, stats = p.stats, now = os.time(), pity = p.pity }
 end
 
 local function dailyCheck(p)
@@ -83,11 +85,11 @@ local function addCards(p, ids)
 end
 
 local function openPack(player, p, kind)
-	local ids = C.drawPack(D, rng, kind)
+	local ids, info = C.openPack(D, rng, kind, p.pity)
 	local isNew = addCards(p, ids)
 	p.stats.packs = (p.stats.packs or 0) + 1
 	dirty[player] = true
-	return { ids = ids, isNew = isNew, kind = kind }
+	return { ids = ids, isNew = isNew, kind = kind, god = info.god, pity = info.pity }
 end
 
 local actions = {}
@@ -107,6 +109,26 @@ function actions.buyPack(player, p, kind)
 	if p.coins < price then return { err = "コインが足りません" } end
 	p.coins = p.coins - price
 	return openPack(player, p, kind)
+end
+
+function actions.sellDupes(player, p)
+	local list, total = C.dupes(D, p.cards)
+	if total <= 0 then return { err = "3枚以上持っているカードはありません" } end
+	for _, e in ipairs(list) do p.cards[e[1]] = 2 end
+	p.coins = p.coins + total
+	dirty[player] = true
+	return { gained = total }
+end
+
+function actions.exchange(player, p, id)
+	local c = D.cards[id]
+	if type(id) ~= "string" or not c then return { err = "?" } end
+	local price = C.EXCH[c.r]
+	if p.coins < price then return { err = "コインが足りません" } end
+	p.coins = p.coins - price
+	p.cards[id] = (p.cards[id] or 0) + 1
+	dirty[player] = true
+	return { id = id }
 end
 
 function actions.battleStart(player, p, diff)
