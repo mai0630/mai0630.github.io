@@ -173,11 +173,11 @@ const KEY = 'genjuu_kakusei_save_v2', OLDKEY = 'genjuu_kakusei_save_v1';
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 function freshSave() {
   return {
-    cards: {}, normal: 0, prem: 0, hour: 0, star: 0,
+    cards: {}, normal: 0, prem: 0, hour: 0, star: 0, coins: 0, shop: { date: '', bought: {} },
     packBase: Date.now() - PACK_INTERVAL * PACK_MAX, pick: null,
     myDeck: { cards: {}, types: [] },
     stats: { wins: 0, battles: 0, packs: 0, loginDays: 0, lastLogin: '', dw: { easy: 0, mid: 0, hard: 0 }, ssr: 0, picks: 0, kos: 0 },
-    daily: { date: '', battles: 0, wins: 0, packs: 0, kos: 0, claimed: {} },
+    daily: { date: '', battles: 0, wins: 0, packs: 0, kos: 0, coins: 0, claimed: {} },
     claimed: {}, repBase: 0, sound: true, started: false, v2: false,
   };
 }
@@ -278,11 +278,12 @@ document.addEventListener('click', e => {
 });
 function render() {
   $('#cntNormal').textContent = S.normal; $('#cntPrem').textContent = S.prem;
-  $('#cntHour').textContent = S.hour; $('#cntStar').textContent = S.star;
+  $('#cntHour').textContent = S.hour; $('#cntStar').textContent = S.star; $('#cntCoin').textContent = S.coins;
   $('#btnSound').textContent = S.sound ? '🔊' : '🔇';
   $('#questDot').hidden = !QUESTS.some(q => qState(q) === 'ready');
   if (current === 'home') renderHome();
   if (current === 'quest') renderQuests();
+  if (current === 'shop') renderShop();
   if (current === 'book') renderBook();
   if (current === 'deck') renderDeck();
   if (current === 'battle' && !(B && B.active)) renderBattleSetup();
@@ -308,7 +309,9 @@ function renderHome() {
   const t = [];
   if (S.normal) t.push(`<button class="btn purple small" id="openTicket">🎴 チケットで開ける（${S.normal}）</button>`);
   if (S.prem) t.push(`<button class="btn red small" id="openPrem">👑 プレミアムパック（${S.prem}）</button>`);
+  t.push(`<button class="btn ghost small" id="buyHome">🪙 ${PRICE.normal}でパックを買う</button>`);
   $('#ticketRow').innerHTML = t.join('');
+  $('#buyHome').onclick = () => { SFX.click(); go('shop'); };
   if (S.normal) $('#openTicket').onclick = () => openPack('normal', 'ticket');
   if (S.prem) $('#openPrem').onclick = () => openPack('premium', 'ticket');
   renderPick();
@@ -364,6 +367,7 @@ function addCards(ids) {
 // ---------- パック開封 ----------
 function openPack(type, src) {
   if (src === 'free') { if (packCharges() < 1) return; useCharge(); }
+  else if (src === 'coin') { /* 支払いずみ */ }
   else if (type === 'normal') { if (S.normal < 1) return; S.normal--; }
   else { if (S.prem < 1) return; S.prem--; }
   const ids = drawPack(type);
@@ -426,14 +430,14 @@ function stackReveal(ids, isNew, type, src) {
   $('#stk').onclick = () => { cards[idx].classList.add('gone'); idx++; if (idx >= ids.length) summary(); else show(); };
   $('#skip').onclick = summary;
   function summary() {
-    const more = src === 'free' ? packCharges() : type === 'normal' ? S.normal : S.prem;
+    const more = src === 'free' ? packCharges() : src === 'coin' ? Math.floor(S.coins / PRICE[type]) : type === 'normal' ? S.normal : S.prem;
     ov.innerHTML = `<h2 style="margin:0 0 12px">ゲットしたカード</h2>
       <div class="summary">${ids.map((id, i) => cardHTML(id, { isNew: isNew[i] })).join('')}</div>
       <div class="row" style="justify-content:center;margin-top:18px">
-        ${more ? `<button class="btn purple" id="again">もう1パック開ける（${more}）</button>` : ''}
+        ${more ? `<button class="btn purple" id="again">${src === 'coin' ? `もう1パック買う（🪙${PRICE[type]}）` : `もう1パック開ける（${more}）`}</button>` : ''}
         <button class="btn" id="closeRev">とじる</button></div>`;
     $('#closeRev').onclick = () => { ov.classList.remove('on'); ov.innerHTML = ''; render(); };
-    if (more) $('#again').onclick = () => openPack(type, src);
+    if (more) $('#again').onclick = () => src === 'coin' ? buyPack(type, true) : openPack(type, src);
     ov.querySelectorAll('.summary .card').forEach(c => c.onclick = () => showDetail(c.dataset.id));
     checkQuestToast();
   }
@@ -532,12 +536,14 @@ function tiltSetup() {
 
 // ---------- クエスト ----------
 const QUESTS = [
-  { id: 'd_login',  cat: 'daily',   i: '📅', t: '今日ログインする',             g: 1,  p: () => 1,                 r: { h: 3 } },
+  { id: 'd_login',  cat: 'daily',   i: '📅', t: '今日ログインする',             g: 1,  p: () => 1,                 r: { h: 3, c: 20 } },
   { id: 'd_pack',   cat: 'daily',   i: '🎴', t: 'パックを1回開ける',            g: 1,  p: () => S.daily.packs,     r: { st: 1 } },
   { id: 'd_battle', cat: 'daily',   i: '⚔️', t: 'バトルに1回挑戦する',          g: 1,  p: () => S.daily.battles,   r: { h: 2 } },
   { id: 'd_ko',     cat: 'daily',   i: '💥', t: '相手の幻獣を3体たおす',        g: 3,  p: () => S.daily.kos,       r: { st: 1 } },
   { id: 'd_item',   cat: 'daily',   i: '🎒', t: 'どうぐカードを2回使う',        g: 2,  p: () => S.daily.items || 0, r: { h: 2 } },
-  { id: 'd_win',    cat: 'daily',   i: '🏆', t: 'バトルで2回勝利する',          g: 2,  p: () => S.daily.wins,      r: { n: 1 } },
+  { id: 'd_win',    cat: 'daily',   i: '🏆', t: 'バトルで2回勝利する',          g: 2,  p: () => S.daily.wins,      r: { n: 1, c: 50 } },
+  { id: 'd_coin',   cat: 'daily',   i: '🪙', t: 'バトルでコインを100枚かせぐ',  g: 100, p: () => S.daily.coins || 0, r: { st: 1 } },
+  { id: 'q_buy',    cat: 'normal',  i: '🛒', t: 'ショップでパックを買う',       g: 1,  p: () => S.stats.bought || 0, r: { c: 100 } },
   { id: 'q_rep',    cat: 'normal',  i: '🔁', t: 'バトルで3回勝利する（くり返し）', g: 3, p: () => S.stats.wins - S.repBase, r: { n: 1, st: 1 }, repeat: true },
   { id: 'q_win5',   cat: 'normal',  i: '⚔️', t: 'バトルで5回勝利する',          g: 5,  p: () => S.stats.wins,      r: { n: 2 } },
   { id: 'q_card10', cat: 'normal',  i: '🃏', t: 'カードを10枚集める',           g: 10, p: totalCards,              r: { n: 2 } },
@@ -559,7 +565,7 @@ const QUESTS = [
 ];
 const qClaimed = q => q.cat === 'daily' ? !!S.daily.claimed[q.id] : (!q.repeat && !!S.claimed[q.id]);
 const qState = q => qClaimed(q) ? 'claimed' : q.p() >= q.g ? 'ready' : 'doing';
-const rewardText = r => [r.n ? `通常パック×${r.n}` : '', r.p ? `プレミアムパック×${r.p}` : '', r.h ? `砂時計×${r.h}` : '', r.st ? `星のかけら×${r.st}` : ''].filter(Boolean).join('・');
+const rewardText = r => [r.n ? `通常パック×${r.n}` : '', r.p ? `プレミアムパック×${r.p}` : '', r.h ? `砂時計×${r.h}` : '', r.st ? `星のかけら×${r.st}` : '', r.c ? `コイン×${r.c}` : ''].filter(Boolean).join('・');
 
 let questTab = 'daily';
 const QLABEL = { daily: 'デイリー', normal: '通常', special: '特別 👑' };
@@ -592,7 +598,7 @@ $('#questList').addEventListener('click', e => {
   if (q.cat === 'daily') S.daily.claimed[q.id] = 1;
   else if (q.repeat) S.repBase += q.g;
   else S.claimed[q.id] = 1;
-  S.normal += q.r.n || 0; S.prem += q.r.p || 0; S.hour += q.r.h || 0; S.star += q.r.st || 0;
+  S.normal += q.r.n || 0; S.prem += q.r.p || 0; S.hour += q.r.h || 0; S.star += q.r.st || 0; S.coins += q.r.c || 0;
   save(); SFX.get(); toast(`🎁 ${rewardText(q.r)} をゲット！`); render();
 });
 let lastReady = 0;
@@ -817,7 +823,7 @@ $('#battleArena').addEventListener('click', e => {
   if (!B || !B.active) return;
   const t = e.target;
   if (t.closest('#ready')) return beginPlay();
-  if (t.closest('#surrender')) { if (B.surr) return finish('lose'); B.surr = true; setTimeout(() => { if (B) B.surr = false; }, 3000); return drawBattle(); }
+  if (t.closest('#surrender')) { if (B.surr) { B.surrendered = true; return finish('lose'); } B.surr = true; setTimeout(() => { if (B) B.surr = false; }, 3000); return drawBattle(); }
   if (t.closest('#endTurn')) { SFX.click(); return endTurn(); }
   if (t.closest('#cancelMode')) { B.mode = null; B.log = ''; return drawBattle(); }
   if (t.closest('#retreat')) { B.mode = 'retreat'; B.log = '交代するベンチの幻獣を選んでね'; SFX.click(); return drawBattle(); }
@@ -1112,10 +1118,15 @@ function finish(res) {
   if (!B.active) return;
   B.active = false; B.busy = true;
   document.body.classList.remove('inbattle');
+  const firstWin = res === 'win' && !S.daily.wins;
+  const coin = B.surrendered ? 0 : res === 'win' ? COIN_WIN[B.d] + (firstWin ? 50 : 0) : 10;
+  S.coins += coin; S.daily.coins = (S.daily.coins || 0) + coin; S.stats.coinsEarned = (S.stats.coinsEarned || 0) + coin;
   if (res === 'win') { S.stats.wins++; S.daily.wins++; S.stats.dw[B.d]++; S.star += 1; SFX.win(); } else if (res === 'lose') SFX.lose();
   save();
+  if (coin) setTimeout(() => SFX.get(), 700);
   modal(`<div class="result ${res === 'win' ? '' : 'lose'}">${{ win: 'VICTORY!', lose: 'DEFEAT…', draw: 'DRAW' }[res]}</div>
     <div style="font-size:20px;font-weight:900">${B.me.points} − ${B.cpu.points}</div>
+    ${coin ? `<div class="coinpop">🪙 +${coin}</div>${firstWin ? '<div class="muted">今日はじめての勝利ボーナス +50！</div>' : ''}` : ''}
     <div class="muted" style="margin:8px 0">${res === 'win' ? '勝利ボーナス：星のかけら×1 ✦' : res === 'draw' ? 'ターン数の上限に達しました。' : 'エネルギーのつけ方や弱点を考えてみよう！'}</div>
     <div class="row" style="justify-content:center;margin-top:10px">
       <button class="btn purple" id="again" data-close>もう一度</button>
@@ -1124,6 +1135,112 @@ function finish(res) {
   $('#again').addEventListener('click', () => setTimeout(startBattle, 0));
   $('#toQuest').addEventListener('click', () => setTimeout(() => go('quest'), 0));
   checkQuestToast();
+}
+
+// ---------- ショップ ----------
+const PRICE = { normal: 100, premium: 300 };
+const COIN_WIN = { easy: 30, mid: 50, hard: 80 };
+const SELL = { N: 5, R: 15, SR: 40, SSR: 100 };
+const EXCH = { N: 60, R: 150, SR: 400, SSR: 1000 };
+const SHOP_ITEMS = [
+  { id: 'normal',  ic: '<img src="img/pack.webp" alt="">',  n: '通常パック',       d: 'カード5枚。すぐに開けられます', c: PRICE.normal, buy: () => buyPack('normal') },
+  { id: 'premium', ic: '<img src="img/pack2.webp" alt="">', n: 'プレミアムパック', d: 'レアが出やすい5枚入り',          c: PRICE.premium, buy: () => buyPack('premium') },
+  { id: 'hour1',   ic: '⏳',  n: '砂時計 ×1',  d: 'パックの時間を1時間短縮', c: 20,  buy: () => { S.hour += 1; } },
+  { id: 'hour5',   ic: '⏳',  n: '砂時計 ×5',  d: 'まとめ買いでおトク',      c: 90,  buy: () => { S.hour += 5; } },
+  { id: 'star1',   ic: '✦',   n: '星のかけら ×1', d: '星詠みのくじに使います', c: 40,  buy: () => { S.star += 1; } },
+  { id: 'star3',   ic: '✦',   n: '星のかけら ×3', d: 'まとめ買いでおトク',     c: 110, buy: () => { S.star += 3; } },
+];
+function shopDay() {
+  if (S.shop.date !== today()) {
+    const pool = CARDS.filter(c => c.r === 'R' || c.r === 'SR');
+    S.shop = { date: today(), bought: {}, card: rnd(pool).id };
+  }
+}
+function dailyItems() {
+  shopDay();
+  const c = CMAP[S.shop.card];
+  return [
+    { id: 'd_free',  ic: '🎁', n: 'まいにちプレゼント', d: '1日1回コインがもらえる',  c: 0,  give: 30, buy: () => { S.coins += 30; } },
+    { id: 'd_pack',  ic: '<img src="img/pack.webp" alt="">', n: '通常パック 半額', d: '1日1回だけ', c: 50, buy: () => buyPack('normal') },
+    { id: 'd_card',  ic: `<img src="img/cards/${c.id}.jpg" alt="" style="border-radius:6px">`, n: `${c.name}`, d: `きょうのカード（${c.r}）`, c: Math.round(EXCH[c.r] / 2), buy: () => { addCards([c.id]); toast(`🃏 ${c.name}をゲット！`); } },
+  ];
+}
+function shopItemHTML(it, daily) {
+  const sold = daily && S.shop.bought[it.id];
+  const label = sold ? '購入ずみ' : it.c ? `🪙 ${it.c}` : 'もらう';
+  return `<div class="shopitem ${sold ? 'sold' : ''}">${daily && !sold && it.c ? '<span class="tag">おトク</span>' : ''}
+    <div class="ic">${it.ic}</div><b>${it.n}</b><small>${it.d}</small>
+    <button class="btn ${it.c > S.coins ? 'ghost' : ''} small" data-buy="${it.id}" ${sold || it.c > S.coins ? 'disabled' : ''}>${label}</button></div>`;
+}
+function buyPack(type, again) {
+  const price = PRICE[type];
+  if (S.coins < price) { toast('コインが足りません'); return false; }
+  S.coins -= price; S.stats.bought = (S.stats.bought || 0) + 1; save();
+  if (again) { $('#ovOpen').classList.remove('on'); }
+  openPack(type, 'coin');
+  return true;
+}
+let exFilter = 'SSR';
+$('#exFilter').innerHTML = ['SSR', 'SR', 'R', 'N'].map(r => `<button data-f="${r}">${r}（🪙${EXCH[r]}）</button>`).join('');
+function renderShop() {
+  shopDay();
+  $('#shopCoin').textContent = S.coins;
+  $('#shopDaily').innerHTML = dailyItems().map(it => shopItemHTML(it, true)).join('');
+  $('#shopList').innerHTML = SHOP_ITEMS.map(it => shopItemHTML(it)).join('');
+  $$('#exFilter button').forEach(b => b.classList.toggle('on', b.dataset.f === exFilter));
+  $('#exGrid').innerHTML = CARDS.filter(c => c.r === exFilter).sort((a, b) => owned(a.id) - owned(b.id)).map(c => {
+    const full = owned(c.id) >= 2;
+    return `<div class="exwrap ${full ? 'max' : ''}" data-ex="${c.id}">${cardHTML(c.id, { size: 'sm' })}<span class="price">${full ? `所持${owned(c.id)}` : `🪙${EXCH[c.r]}`}</span></div>`;
+  }).join('');
+  const dup = sellable(), total = dup.reduce((a, [id, k]) => a + k * SELL[CMAP[id].r], 0), cnt = dup.reduce((a, [, k]) => a + k, 0);
+  $('#sellBox').innerHTML = cnt ? `<div class="summary" style="margin-bottom:10px">${dup.slice(0, 8).map(([id, k]) => `<div class="exwrap">${cardHTML(id, { size: 'sm' })}<span class="price">×${k}</span></div>`).join('')}</div>
+    <div class="row" style="justify-content:center"><button class="btn purple" id="sellAll">${cnt}枚を 🪙${total} にする</button></div>`
+    : '<div class="muted" style="text-align:center">3枚以上持っているカードはありません</div>';
+  if (cnt) $('#sellAll').onclick = sellAll;
+}
+const sellable = () => Object.entries(S.cards).filter(([id, k]) => CMAP[id] && k > 2).map(([id, k]) => [id, k - 2]);
+let sellArm = 0;
+function sellAll() {
+  if (Date.now() - sellArm > 4000) { sellArm = Date.now(); $('#sellAll').textContent = 'もう一度押すと交換'; return; }
+  let total = 0;
+  for (const [id, k] of sellable()) { total += k * SELL[CMAP[id].r]; S.cards[id] = 2; }
+  S.coins += total; save(); SFX.get(); toast(`🪙 ${total}コインになりました！`); render();
+}
+$('#s-shop').addEventListener('click', e => {
+  const b = e.target.closest('[data-buy]');
+  if (b && !b.disabled) {
+    const id = b.dataset.buy, daily = dailyItems().find(x => x.id === id), it = daily || SHOP_ITEMS.find(x => x.id === id);
+    if (daily && S.shop.bought[id]) return;
+    if (S.coins < it.c) return toast('コインが足りません');
+    if (it.id === 'normal' || it.id === 'premium') { SFX.click(); return buyPack(it.id); }
+    S.coins -= it.c;
+    if (daily) S.shop.bought[id] = 1;
+    if (id === 'd_pack') { S.stats.bought = (S.stats.bought || 0) + 1; save(); return openPack('normal', 'coin'); }
+    it.buy(); save(); SFX.get();
+    if (id !== 'd_card') toast(it.c ? `🛒 ${it.n}を買いました` : '🎁 コイン30枚をもらいました！');
+    return render();
+  }
+  const f = e.target.closest('#exFilter button');
+  if (f) { SFX.click(); exFilter = f.dataset.f; return renderShop(); }
+  const x = e.target.closest('[data-ex]');
+  if (x) return exchangeModal(x.dataset.ex);
+});
+function exchangeModal(id) {
+  const c = CMAP[id], price = EXCH[c.r], full = owned(id) >= 2;
+  modal(`<div class="tilt" id="tilt">${cardHTML(id, { size: 'lg', holo: true })}</div>
+    <h3 style="margin:12px 0 4px">${c.name} <span class="rb ${c.r}">${c.r}</span></h3>
+    <div class="muted">所持 ${owned(id)}枚 ・ もっているコイン 🪙${S.coins}</div>
+    <div class="row" style="justify-content:center;margin-top:14px">
+      <button class="btn purple" id="doEx" ${S.coins < price ? 'disabled' : ''}>🪙${price}で交換する</button>
+      <button class="btn ghost" data-close>やめる</button></div>
+    ${full ? '<div class="muted" style="margin-top:8px">※もう2枚持っています（デッキには2枚まで入れられます）</div>' : ''}`);
+  tiltSetup();
+  $('#doEx').onclick = () => {
+    if (S.coins < price) return;
+    S.coins -= price; addCards([id]); S.stats.bought = S.stats.bought || 0; save();
+    $('#ovModal').classList.remove('on'); $('#ovModal').innerHTML = '';
+    flash(c.r === 'SSR'); c.r === 'SSR' ? SFX.ssr() : SFX.rare(); toast(`🃏 ${c.name}を手に入れた！`); render();
+  };
 }
 
 // ---------- その他 ----------
@@ -1138,7 +1255,7 @@ function dailyCheck() {
   const t = today();
   if (S.stats.lastLogin !== t) {
     S.stats.lastLogin = t; S.stats.loginDays++;
-    S.daily = { date: t, battles: 0, wins: 0, packs: 0, kos: 0, claimed: {} };
+    S.daily = { date: t, battles: 0, wins: 0, packs: 0, kos: 0, coins: 0, claimed: {} };
   }
 }
 function welcome() {
@@ -1151,7 +1268,7 @@ function welcome() {
   modal(`<h2 style="margin:4px 0">${first ? 'ようこそ、幻獣テイマー！' : '幻獣覚醒がパワーアップ！'}</h2>
     <div class="muted">${first ? 'はじめてのプレゼントを受け取ってね' : `新しい幻獣が加わって全${CARDS.length}種に！ 本格バトルや星詠みのくじも登場。`}</div>
     <div class="summary" style="margin:14px auto">${['phoenix', 'kitsune', 'thunder_dragon'].map(id => cardHTML(id, { size: 'sm' })).join('')}</div>
-    <div>${first ? '🎴 通常パックチケット×3　👑 プレミアム×1<br>' : ''}⏳ 砂時計×6　✦ 星のかけら×3<br>パック2つ分がすぐ開けられます！</div>
+    <div>${first ? '🎴 通常パックチケット×3　👑 プレミアム×1<br>' : ''}🪙 コイン×300　⏳ 砂時計×6　✦ 星のかけら×3<br>パック2つ分がすぐ開けられます！</div>
     <button class="btn" style="margin-top:14px" data-close>はじめる！</button>`);
 }
 
@@ -1163,8 +1280,17 @@ function v3notice() {
     <div>記念に 🎴 通常パックチケット×2 をプレゼント！</div>
     <button class="btn" style="margin-top:14px" data-close>OK</button>`);
 }
+function v4notice() {
+  S.v4 = true; S.coins += 300; save();
+  modal(`<h2 style="margin:4px 0">🪙 ショップがオープン！</h2>
+    <div class="muted">バトルをするとコインがもらえるようになりました。コインでパックや砂時計を買ったり、ほしいカードと交換したりできます。カードの絵もきれいになりました。</div>
+    <div class="coinpop">🪙 +300</div>
+    <div>オープン記念にコイン300枚をプレゼント！</div>
+    <div class="row" style="justify-content:center;margin-top:14px"><button class="btn purple" id="toShop" data-close>ショップへ</button><button class="btn" data-close>OK</button></div>`);
+  $('#toShop').addEventListener('click', () => setTimeout(() => go('shop'), 0));
+}
 dailyCheck();
-if (!S.v2) { S.v3 = true; welcome(); } else if (!S.v3) v3notice();
+if (!S.v2) { S.v3 = S.v4 = true; S.coins += 300; welcome(); } else if (!S.v3) { S.v4 = true; S.coins += 300; v3notice(); } else if (!S.v4) v4notice();
 save();
 lastReady = QUESTS.filter(q => qState(q) === 'ready').length;
 render();

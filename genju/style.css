@@ -371,3 +371,26 @@ body.inbattle .handrow .card{width:clamp(54px,14vw,76px)}
   background:linear-gradient(90deg,#fff3c4,#ffd66b);box-shadow:0 0 8px #ffd66b}
 .card.sm .awk{top:24px;font-size:9px;padding:0 5px}
 .card.fc .awk{top:20px}
+
+/* coins & shop */
+.chip.coinchip{border-color:#ffd66b;color:#ffe9a8}
+.coinbar{display:flex;justify-content:space-between;align-items:center;font-weight:800}
+.coinbar b{font-size:22px;color:#ffe08a}
+.shopgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:10px}
+.shopitem{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 8px;border-radius:14px;min-width:0;
+  background:linear-gradient(#2c1d63,#1a1140);border:1px solid var(--line);text-align:center}
+.shopitem .ic{font-size:34px;line-height:1.1;height:60px;display:flex;align-items:center}
+.shopitem .ic img{height:60px;filter:drop-shadow(0 4px 8px #000a)}
+.shopitem b{font-size:14px}
+.shopitem small{color:var(--muted);font-size:11px;line-height:1.4;min-height:30px}
+.shopitem .btn{width:100%;padding:8px 6px;font-size:14px}
+.shopitem .tag{position:absolute;top:6px;right:6px;font-size:10px;font-weight:900;background:#e0335f;color:#fff;border-radius:99px;padding:1px 7px}
+.shopitem.sold{opacity:.55}
+.exwrap{position:relative;cursor:pointer;min-width:0}
+.exwrap .price{display:block;text-align:center;font-size:12px;font-weight:800;color:#ffe08a;margin-top:3px}
+.exwrap.max .price{color:var(--muted)}
+.coinpop{font-size:26px;font-weight:900;color:#ffe08a;text-shadow:0 0 12px #ffb300;margin:6px 0}
+@media (max-width:420px){nav .inner{gap:2px;padding:4px}nav button{min-width:0;padding:5px 6px;font-size:10px}nav button span{font-size:19px}
+  .shopgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:420px){header{gap:6px;padding:10px 10px}.logo{font-size:16px;letter-spacing:.02em}.res{gap:3px;flex-wrap:nowrap}
+  .chip{padding:2px 5px;font-size:11px;gap:2px}.iconbtn{font-size:17px;padding:2px}}
