@@ -25,9 +25,11 @@ local function fresh()
 	return {
 		cards = {}, coins = C.START_COINS,
 		packBase = os.time() - C.PACK_INTERVAL * C.PACK_MAX,
-		stats = { wins = 0, battles = 0, packs = 0, kos = 0 },
-		daily = { date = "", wins = 0 },
+		stats = { wins = 0, battles = 0, packs = 0, kos = 0, loginDays = 0, awakens = 0, items = 0, dw = { easy = 0, mid = 0, hard = 0 } },
+		daily = { date = "", wins = 0, battles = 0, packs = 0, kos = 0, claimed = {} },
 		pity = { sr = 0, ssr = 0 },
+		tickets = { prem = 0 },
+		claimed = {},
 		v = 1,
 	}
 end
@@ -48,6 +50,12 @@ local function load(player)
 		p.daily = p.daily or fresh().daily
 		p.pity = p.pity or { sr = 0, ssr = 0 }
 	end
+	-- 古いセーブに足りない項目をおぎなう
+	local f = fresh()
+	for k, v in pairs(f.stats) do if p.stats[k] == nil then p.stats[k] = v end end
+	for k, v in pairs(f.daily) do if p.daily[k] == nil then p.daily[k] = v end end
+	p.tickets = p.tickets or { prem = 0 }
+	p.claimed = p.claimed or {}
 	return p
 end
 
@@ -67,12 +75,17 @@ local function view(p)
 	local c = charges(p)
 	local nextIn = 0
 	if c < C.PACK_MAX then nextIn = C.PACK_INTERVAL - ((os.time() - p.packBase) % C.PACK_INTERVAL) end
-	return { cards = p.cards, coins = p.coins, charges = c, nextIn = nextIn, stats = p.stats, now = os.time(), pity = p.pity }
+	return { cards = p.cards, coins = p.coins, charges = c, nextIn = nextIn, stats = p.stats, now = os.time(), pity = p.pity,
+		daily = p.daily, claimed = p.claimed, tickets = p.tickets, deck = p.deck }
 end
 
+-- 日がかわったらデイリーをリセットし、ログイン日数を数える
 local function dailyCheck(p)
 	local t = C.today()
-	if p.daily.date ~= t then p.daily = { date = t, wins = 0 } end
+	if p.daily.date ~= t then
+		p.daily = { date = t, wins = 0, battles = 0, packs = 0, kos = 0, claimed = {} }
+		p.stats.loginDays = (p.stats.loginDays or 0) + 1
+	end
 end
 
 local function addCards(p, ids)
@@ -88,12 +101,45 @@ local function openPack(player, p, kind)
 	local ids, info = C.openPack(D, rng, kind, p.pity)
 	local isNew = addCards(p, ids)
 	p.stats.packs = (p.stats.packs or 0) + 1
+	p.daily.packs = (p.daily.packs or 0) + 1
 	dirty[player] = true
 	return { ids = ids, isNew = isNew, kind = kind, god = info.god, pity = info.pity }
 end
 
 local actions = {}
-function actions.get(player, p) return {} end
+function actions.get(player, p) dailyCheck(p); dirty[player] = true; return {} end
+
+function actions.claim(player, p, qid)
+	dailyCheck(p)
+	local q
+	for _, x in ipairs(C.QUESTS) do if x.id == qid then q = x end end
+	if not q then return { err = "?" } end
+	if C.questState(D, q, p) ~= "ready" then return { err = "まだ受け取れません" } end
+	if q.cat == "daily" then p.daily.claimed[q.id] = true else p.claimed[q.id] = true end
+	p.coins = p.coins + (q.r.c or 0)
+	p.tickets.prem = (p.tickets.prem or 0) + (q.r.prem or 0)
+	dirty[player] = true
+	return { reward = q.r }
+end
+
+function actions.ticketPack(player, p)
+	if (p.tickets.prem or 0) < 1 then return { err = "プレミアムパック券がありません" } end
+	p.tickets.prem = p.tickets.prem - 1
+	return openPack(player, p, "premium")
+end
+
+function actions.saveDeck(player, p, deck)
+	if type(deck) ~= "table" then return { err = "?" } end
+	local clean = { cards = {}, types = {} }
+	if type(deck.cards) == "table" then for id, k in pairs(deck.cards) do if type(id) == "string" then clean.cards[id] = k end end end
+	if type(deck.types) == "table" then for i = 1, math.min(2, #deck.types) do clean.types[i] = deck.types[i] end end
+	local why = C.deckProblem(D, clean, p.cards)
+	if why then return { err = why } end
+	clean.saved = true
+	p.deck = clean
+	dirty[player] = true
+	return { ok = true }
+end
 
 function actions.freePack(player, p)
 	local c = charges(p)
@@ -133,14 +179,16 @@ end
 
 function actions.battleStart(player, p, diff)
 	if not D.diffs[diff] then return { err = "?" } end
+	dailyCheck(p)
 	battles[player] = { diff = diff, t = os.clock() }
 	p.stats.battles = (p.stats.battles or 0) + 1
+	p.daily.battles = (p.daily.battles or 0) + 1
 	dirty[player] = true
 	return {}
 end
 
 -- 結果：win / lose / draw / surrender
-function actions.battleEnd(player, p, res, kos)
+function actions.battleEnd(player, p, res, info)
 	local b = battles[player]
 	battles[player] = nil
 	if not b then return { coin = 0 } end
@@ -152,10 +200,17 @@ function actions.battleEnd(player, p, res, kos)
 		coin = C.COIN_WIN[b.diff] + (first and C.COIN_FIRST_WIN or 0)
 		p.daily.wins = p.daily.wins + 1
 		p.stats.wins = (p.stats.wins or 0) + 1
+		p.stats.dw[b.diff] = (p.stats.dw[b.diff] or 0) + 1
 	elseif (res == "lose" or res == "draw") and long then
 		coin = C.COIN_LOSE
 	end
-	if type(kos) == "number" then p.stats.kos = (p.stats.kos or 0) + math.clamp(math.floor(kos), 0, 20) end
+	-- バトル中の記録（画面から送られてくるので、ありえる範囲におさめる）
+	local function num(k, mx) local v = type(info) == "table" and tonumber(info[k]) or 0; return math.clamp(math.floor(v or 0), 0, mx) end
+	local kos = num("kos", 20)
+	p.stats.kos = (p.stats.kos or 0) + kos
+	p.daily.kos = (p.daily.kos or 0) + kos
+	p.stats.awakens = (p.stats.awakens or 0) + num("awakens", 10)
+	p.stats.items = (p.stats.items or 0) + num("items", 20)
 	p.coins = p.coins + coin
 	dirty[player] = true
 	return { coin = coin, first = first }

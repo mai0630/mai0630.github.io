@@ -38,10 +38,14 @@ def save_map(m):
 
 
 def write_images_lua(m):
-    cards = {k: v for k, v in m.items() if not k.startswith('pack')}
+    cards = {k: v for k, v in m.items() if not k.startswith(('pack', 'sfx_'))}
     lines = ['-- 画像のアセットID（tools/roblox_cloud.py upload が自動で書きこみます）', 'return {', '\tcards = {']
     for k in sorted(cards):
         lines.append(f'\t\t{k} = "rbxassetid://{cards[k]}",')
+    lines.append('\t},')
+    lines.append('\tsounds = {')
+    for k in sorted(x for x in m if x.startswith('sfx_')):
+        lines.append(f'\t\t{k[4:]} = "rbxassetid://{m[k]}",')
     lines.append('\t},')
     for k in ('pack', 'pack2'):
         lines.append(f'\t{k} = ' + (f'"rbxassetid://{m[k]}",' if k in m else 'nil,'))
@@ -58,6 +62,10 @@ def sources():
             out.append((fn[:-4], os.path.join(cdir, fn)))
     out.append(('pack', os.path.join(REPO, 'genju', 'img', 'pack2.webp')))        # 通常パック
     out.append(('pack2', os.path.join(ROOT, 'assets', 'premium_pack.png')))       # プレミアムパック
+    sdir = os.path.join(ROOT, 'assets', 'sfx')
+    for fn in sorted(os.listdir(sdir)):
+        if fn.endswith('.wav'):
+            out.append(('sfx_' + fn[:-4], os.path.join(sdir, fn)))                  # 効果音
     return out
 
 
@@ -91,8 +99,13 @@ def upload(args):
     for key, path in sources():
         if key in m:
             continue
-        data, mime = image_bytes(path)
-        req = {'assetType': asset_type, 'displayName': f'genju_{key}', 'description': 'Genju Kakusei card art',
+        if path.endswith('.wav'):
+            with open(path, 'rb') as f:
+                data = f.read()
+            mime, atype, desc = 'audio/wav', 'Audio', 'Genju Kakusei sound effect'
+        else:
+            (data, mime), atype, desc = image_bytes(path), asset_type, 'Genju Kakusei card art'
+        req = {'assetType': atype, 'displayName': f'genju_{key}', 'description': desc,
                'creationContext': {'creator': {'userId': str(args.user)} if args.user else {'groupId': str(args.group)}}}
         for attempt in range(5):
             r = requests.post(f'{API}/assets/v1/assets', headers=HEAD, timeout=60,

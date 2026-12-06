@@ -158,6 +158,85 @@ function C.autoDeck(D, owned)
 	return { cards = cards, types = C.suggestTypes(D, cards) }
 end
 
+-- ---------- クエスト ----------
+-- src: daily（その日の数）/ stats（ずっとの数）/ dw（難易度別の勝利）/ kinds（図鑑の種類）/ ssr（SSRの種類）/ deck（マイデッキ完成）
+-- r: c = コイン、prem = プレミアムパック券
+C.QUESTS = {
+	{ id = "d_login",  cat = "daily",  i = "📅", t = "今日ログインする",             src = "daily", key = "login",   g = 1, r = { c = 20 } },
+	{ id = "d_pack",   cat = "daily",  i = "🎴", t = "パックを1回開ける",            src = "daily", key = "packs",   g = 1, r = { c = 30 } },
+	{ id = "d_battle", cat = "daily",  i = "⚔️", t = "バトルに1回挑戦する",          src = "daily", key = "battles", g = 1, r = { c = 30 } },
+	{ id = "d_ko",     cat = "daily",  i = "💥", t = "相手の幻獣を3体たおす",        src = "daily", key = "kos",     g = 3, r = { c = 30 } },
+	{ id = "d_win",    cat = "daily",  i = "🏆", t = "バトルで2回勝つ",              src = "daily", key = "wins",    g = 2, r = { c = 60 } },
+	{ id = "q_win1",   cat = "normal", i = "🏆", t = "はじめてバトルに勝つ",          src = "stats", key = "wins",    g = 1, r = { prem = 1 } },
+	{ id = "q_win5",   cat = "normal", i = "⚔️", t = "バトルで5回勝つ",              src = "stats", key = "wins",    g = 5, r = { c = 200 } },
+	{ id = "q_win20",  cat = "normal", i = "⚔️", t = "バトルで20回勝つ",             src = "stats", key = "wins",    g = 20, r = { prem = 2 } },
+	{ id = "q_mid",    cat = "normal", i = "🦉", t = "中級のCPUに勝つ",              src = "dw",    key = "mid",     g = 1, r = { prem = 1 } },
+	{ id = "q_hard",   cat = "normal", i = "🐉", t = "上級のCPUに勝つ",              src = "dw",    key = "hard",    g = 1, r = { prem = 2 } },
+	{ id = "q_deck",   cat = "normal", i = "🃏", t = "マイデッキを作って保存する",    src = "deck",  key = "deck",    g = 1, r = { c = 100 } },
+	{ id = "q_awake",  cat = "normal", i = "✨", t = "バトルで幻獣を覚醒させる",      src = "stats", key = "awakens", g = 1, r = { c = 100 } },
+	{ id = "q_item",   cat = "normal", i = "🎒", t = "どうぐカードを5回使う",        src = "stats", key = "items",   g = 5, r = { c = 100 } },
+	{ id = "q_ssr",    cat = "normal", i = "💎", t = "SSRカードを手に入れる",        src = "ssr",   key = "ssr",     g = 1, r = { c = 100 } },
+	{ id = "q_kind20", cat = "normal", i = "📖", t = "図鑑を20種類うめる",           src = "kinds", key = "kinds",   g = 20, r = { c = 150 } },
+	{ id = "q_kind40", cat = "normal", i = "📖", t = "図鑑を40種類うめる",           src = "kinds", key = "kinds",   g = 40, r = { prem = 1 } },
+	{ id = "q_kindAll", cat = "normal", i = "👑", t = "図鑑をコンプリートする",       src = "kinds", key = "kinds",   g = 74, r = { prem = 3 } },
+	{ id = "q_login3", cat = "normal", i = "📅", t = "3日ログインする",              src = "stats", key = "loginDays", g = 3, r = { c = 100 } },
+	{ id = "q_login7", cat = "normal", i = "📅", t = "7日ログインする",              src = "stats", key = "loginDays", g = 7, r = { prem = 1 } },
+}
+
+function C.questProgress(D, q, p)
+	if q.src == "daily" then
+		if q.key == "login" then return 1 end
+		return (p.daily and p.daily[q.key]) or 0
+	elseif q.src == "stats" then return (p.stats and p.stats[q.key]) or 0
+	elseif q.src == "dw" then return (p.stats and p.stats.dw and p.stats.dw[q.key]) or 0
+	elseif q.src == "deck" then return (p.deck and p.deck.saved) and 1 or 0
+	else
+		local n = 0
+		for _, c in ipairs(D.list) do
+			if (p.cards[c.id] or 0) > 0 and (q.src == "kinds" or c.r == "SSR") then n = n + 1 end
+		end
+		return n
+	end
+end
+
+function C.questClaimed(q, p)
+	if q.cat == "daily" then return (p.daily and p.daily.claimed and p.daily.claimed[q.id]) and true or false end
+	return (p.claimed and p.claimed[q.id]) and true or false
+end
+
+function C.questState(D, q, p)
+	if C.questClaimed(q, p) then return "claimed" end
+	if C.questProgress(D, q, p) >= q.g then return "ready" end
+	return "doing"
+end
+
+function C.rewardText(r)
+	local t = {}
+	if r.c then table.insert(t, "💰" .. r.c) end
+	if r.prem then table.insert(t, "👑プレミアムパック券×" .. r.prem) end
+	return table.concat(t, "・")
+end
+
+-- ---------- デッキ ----------
+-- 正しいデッキなら nil、だめなら理由
+function C.deckProblem(D, deck, owned)
+	if type(deck) ~= "table" or type(deck.cards) ~= "table" then return "デッキがありません" end
+	local n, basic = 0, false
+	for id, k in pairs(deck.cards) do
+		local c = D.cards[id]
+		if not c or type(k) ~= "number" or k < 1 or k ~= math.floor(k) then return "おかしなカードがあります" end
+		if k > 2 then return c.name .. "は2枚までです" end
+		if k > (owned[id] or 0) then return c.name .. "が足りません" end
+		if C.isBasic(D, id) then basic = true end
+		n = n + k
+	end
+	if n ~= C.DECK_SIZE then return "デッキは" .. C.DECK_SIZE .. "枚にしてね（いま" .. n .. "枚）" end
+	if not basic then return "覚醒前の幻獣を1枚以上入れてね" end
+	if type(deck.types) ~= "table" or #deck.types < 1 or #deck.types > 2 then return "エネルギーのタイプを1〜2つ選んでね" end
+	for _, t in ipairs(deck.types) do if not C.EL[t] or t == "any" then return "エネルギーのタイプがおかしいです" end end
+	return nil
+end
+
 function C.today(t)
 	return os.date("!%Y-%m-%d", (t or os.time()) + 9 * 3600) -- 日本時間の日付
 end

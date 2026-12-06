@@ -61,6 +61,32 @@ local srv = M.store
 M.click(btn("ホーム")); M.click(M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text == "💰 ショップ" end)[1])
 print("shop ok")
 
+-- クエスト
+local function navTo(prefix) M.click(M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text:sub(1, #prefix) == prefix and c.Parent and c.Parent.ClassName == "Frame" and c.Size and c.Size.ys == 0.76 end)[1]) end
+navTo("📜"); noErr("quest page")
+assert(has("今日ログインする"), "daily quests")
+local claimed = 0
+while btn("受け取る") do M.click(btn("受け取る")); claimed = claimed + 1; noErr("claim"); assert(claimed < 20, "claim loop") end
+print("claimed daily", claimed)
+M.click(btn("チャレンジ")); noErr("challenge tab")
+while btn("受け取る") do M.click(btn("受け取る")); claimed = claimed + 1; noErr("claim2"); assert(claimed < 30, "claim loop") end
+print("claimed total", claimed)
+
+-- デッキ作り
+navTo("⚔️"); M.click(btn("デッキを作る")); noErr("deck page")
+assert(has("マイデッキ  "), "deck builder")
+M.click(btn("クリア"))
+local picks = 0
+for _ = 1, 30 do
+	local c = M.find(gui, function(x) return x.ClassName == "TextButton" and x.Text == "" and #M.find(x, function(y) return y.Text and y.Text:find("^デッキ %d") end) > 0 end)
+	if #c == 0 then break end
+	M.click(c[math.random(#c)]); picks = picks + 1
+end
+noErr("deck picks")
+M.click(btn(ICON_FIRE or "🔥火")); noErr("type")
+print("deck builder ok", picks)
+M.click(btn("もどる"))
+
 -- バトル
 local COLORS = {}
 local function playBattle(diffText, deckText)
@@ -84,6 +110,7 @@ local function playBattle(diffText, deckText)
 		for _, h in ipairs(handCards()) do local s = strokeOf(h); if s and s.Thickness == 3 then M.click(h); break end end
 	end
 	noErr("setup")
+	TUT = TUT or has("💡")
 	M.click(btn("準備完了")); noErr("ready")
 	local steps = 0
 	while true do
@@ -132,6 +159,7 @@ print("battle1", r1, s1, has("💰 "))
 local r2, s2 = playBattle("上級", "星と月夜")
 print("battle2", r2, s2)
 
+assert(TUT, "tutorial hint shown")
 -- コインとセーブ
 local coinText
 for _, t in ipairs(M.texts(gui)) do if t:find("^💰 %d") then coinText = t end end
@@ -142,4 +170,6 @@ for k, v in pairs(M.store.data) do print("key", k, v.coins, v.stats and v.stats.
 assert(saved and saved.stats.battles == 2, "saved data")
 print("saved coins", saved.coins, "packs", saved.stats.packs, "wins", saved.stats.wins)
 noErr("end")
+print("sounds played", #M.played)
+assert(#M.played > 20, "sounds")
 print("UI OK")

@@ -81,6 +81,8 @@ Players.LocalPlayer = M.player
 function Players:GetPlayers() return {} end
 svc("TweenService").Create = function() return { Play = function() end } end
 svc("StarterGui").SetCoreGuiEnabled = function() end
+M.played = {}
+svc("SoundService").PlayLocalSound = function(_, snd) table.insert(M.played, snd.SoundId) end
 local store = { data = {} }
 function store:GetAsync(k) return self.data[k] end
 function store:SetAsync(k, v) self.data[k] = v end
@@ -129,10 +131,17 @@ function M.find(node, pred, out)
 	end
 	return out
 end
-function M.texts(node) local t = {} for _, l in ipairs(M.find(node, function(c) return c.Text and c.Text ~= "" end)) do table.insert(t, l.Text) end return t end
+function M.texts(node) local t = {} for _, l in ipairs(M.find(node, function(c) return c.Text and c.Text ~= "" and M.visible(c) end)) do table.insert(t, l.Text) end return t end
 function M.click(b) assert(b and not b._destroyed, "click on missing button"); b.Activated:Fire() end
+function M.visible(c)
+	while c do
+		if c.Visible == false then return false end
+		c = c.Parent
+	end
+	return true
+end
 function M.button(node, pattern)
-	local list = M.find(node, function(c) return c.ClassName == "TextButton" and c.Text and c.Text:find(pattern, 1, true) and not c:GetAttribute("off") end)
+	local list = M.find(node, function(c) return c.ClassName == "TextButton" and c.Text and c.Text:find(pattern, 1, true) and not c:GetAttribute("off") and M.visible(c) end)
 	return list[1]
 end
 return M

@@ -123,4 +123,21 @@ print("pity: longest without SR+", maxSR, "without SSR", maxSSR, "god packs", go
 check(maxSR <= C.PITY_SR - 1 and maxSSR <= C.PITY_SSR - 1, "pity works")
 local dl, dt = C.dupes(D, { fire_fox = 5, a_white_dragon = 3, panda = 2 })
 check(#dl == 2 and dt == 3 * 5 + 100, "dupes " .. dt)
+-- デッキのチェック
+local full = {}
+for _, c in ipairs(D.list) do full[c.id] = 2 end
+local ad = C.autoDeck(D, full)
+check(C.deckProblem(D, ad, full) == nil, "auto deck valid")
+check(C.deckProblem(D, { cards = { fire_fox = 3 }, types = { "fire" } }, full) ~= nil, "3 copies invalid")
+check(C.deckProblem(D, ad, { fire_fox = 1 }) ~= nil, "not owned invalid")
+local only = { cards = { i_potion = 2, a_fire_fox = 2 }, types = { "fire" } }
+check(C.deckProblem(D, only, full) ~= nil, "no basic invalid")
+-- クエスト
+local prof = { cards = {}, stats = { wins = 5, dw = { mid = 1 } }, daily = { packs = 1, claimed = { d_login = true } }, claimed = {} }
+for _, q in ipairs(C.QUESTS) do
+	local st = C.questState(D, q, prof)
+	if q.id == "d_login" then check(st == "claimed", "login claimed") end
+	if q.id == "q_win5" or q.id == "q_mid" or q.id == "d_pack" then check(st == "ready", q.id .. " ready") end
+	if q.id == "q_win20" then check(st == "doing", "win20 doing") end
+end
 print("OK")

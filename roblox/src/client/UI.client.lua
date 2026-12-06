@@ -3,6 +3,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local StarterGui = game:GetService("StarterGui")
+local SoundService = game:GetService("SoundService")
 
 local player = Players.LocalPlayer
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -16,6 +17,23 @@ Battle.init(D, C)
 pcall(function() StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false) end)
 pcall(function() StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Health, false) end)
 pcall(function() StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false) end)
+
+-- ---------- 効果音 ----------
+local soundOn = true
+local VOL = { click = 0.25, flip = 0.35, rare = 0.45, ssr = 0.5, tear = 0.3, win = 0.4, lose = 0.4, hit = 0.4, heal = 0.35, get = 0.4, energy = 0.35 }
+local soundObjs = {}
+local function sfx(name)
+	if not soundOn then return end
+	local id = Images.sounds and Images.sounds[name]
+	if not id then return end
+	local snd = soundObjs[name]
+	if not snd then
+		snd = Instance.new("Sound")
+		snd.SoundId = id; snd.Volume = VOL[name] or 0.4; snd.Parent = SoundService
+		soundObjs[name] = snd
+	end
+	pcall(function() SoundService:PlayLocalSound(snd) end)
+end
 
 -- ---------- 見た目の基本 ----------
 local FONT = Enum.Font.GothamBold
@@ -68,7 +86,7 @@ local function button(parent, text, color, onClick, max)
 	b:SetAttribute("color", color or PURPLE)
 	corner(b, 0.25); maxText(b, max or 24)
 	make("UIPadding", { PaddingLeft = UDim.new(0.04, 0), PaddingRight = UDim.new(0.04, 0), PaddingTop = UDim.new(0.12, 0), PaddingBottom = UDim.new(0.12, 0) }, b)
-	b.Activated:Connect(function() if not b:GetAttribute("off") and onClick then onClick() end end)
+	b.Activated:Connect(function() if not b:GetAttribute("off") and onClick then sfx("click"); onClick() end end)
 	return b
 end
 local function clear(f) for _, ch in ipairs(f:GetChildren()) do if not ch:IsA("UIBase") then ch:Destroy() end end end
@@ -85,15 +103,18 @@ local topbar = place(make("Frame", { BackgroundTransparency = 1 }, stage), 0, 0,
 local title = place(label(topbar, "幻獣覚醒", { TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left }, 40), 0.02, 0.15, 0.3, 0.7)
 local coinChip = place(label(topbar, "💰 0", { BackgroundTransparency = 0.2, BackgroundColor3 = PANEL }, 26), 0.66, 0.2, 0.15, 0.6)
 corner(coinChip, 0.5); stroke(coinChip, GOLD)
-local packChip = place(label(topbar, "🎴 0", { BackgroundTransparency = 0.2, BackgroundColor3 = PANEL }, 26), 0.82, 0.2, 0.15, 0.6)
+local packChip = place(label(topbar, "🎴 0", { BackgroundTransparency = 0.2, BackgroundColor3 = PANEL }, 26), 0.82, 0.2, 0.12, 0.6)
 corner(packChip, 0.5); stroke(packChip)
+local soundBtn = place(make("TextButton", { Text = "🔊", TextScaled = true, Font = FONT, BackgroundTransparency = 1, TextColor3 = WHITE }, topbar), 0.95, 0.2, 0.04, 0.6)
+soundBtn.Activated:Connect(function() soundOn = not soundOn; soundBtn.Text = soundOn and "🔊" or "🔇"; sfx("click") end)
 
 local content = place(make("Frame", { BackgroundTransparency = 1 }, stage), 0.02, 0.11, 0.96, 0.76)
-local nav = place(make("Frame", { BackgroundColor3 = PANEL }, stage), 0.22, 0.89, 0.56, 0.1)
+local nav = place(make("Frame", { BackgroundColor3 = PANEL }, stage), 0.15, 0.89, 0.7, 0.1)
 corner(nav, 0.3); stroke(nav)
 local pages, navButtons = {}, {}
 local function newPage(name) local f = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false }, content); pages[name] = f; return f end
 local homePage, bookPage, battlePage, shopPage = newPage("home"), newPage("book"), newPage("battle"), newPage("shop")
+local questPage, deckPage = newPage("quest"), newPage("deck")
 local overlay = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(8, 4, 22), BackgroundTransparency = 0.15, Visible = false, ZIndex = 50, Active = true }, stage)
 local arena = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false, ZIndex = 20 }, stage)
 local flashF = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE, BackgroundTransparency = 1, ZIndex = 90, Active = false }, gui)
@@ -186,9 +207,9 @@ local function showDetail(id)
 end
 
 -- ---------- データ ----------
-local P = { cards = {}, coins = 0, charges = 0, nextIn = 0, stats = {} }
+local P = { cards = {}, coins = 0, charges = 0, nextIn = 0, stats = {}, daily = { claimed = {} }, claimed = {}, tickets = { prem = 0 } }
 local gotAt = os.clock()
-local renderHome, renderBook, renderBattleSetup, renderShop
+local renderHome, renderBook, renderBattleSetup, renderShop, renderQuests, renderDeck
 local current = "home"
 
 local function call(action, a1, a2)
@@ -201,20 +222,29 @@ end
 local function owned(id) return P.cards[id] or 0 end
 local function kinds() local n = 0 for _, c in ipairs(D.list) do if owned(c.id) > 0 then n = n + 1 end end return n end
 
+local function readyQuests()
+	local n = 0
+	for _, q in ipairs(C.QUESTS) do if C.questState(D, q, P) == "ready" then n = n + 1 end end
+	return n
+end
 local function refreshTop()
 	coinChip.Text = "💰 " .. P.coins
 	packChip.Text = "🎴 " .. P.charges
+	if navButtons.quest then
+		local n = readyQuests()
+		navButtons.quest.Text = (n > 0) and ("📜 クエスト❗") or "📜 クエスト"
+	end
 end
 
 local function go(name)
 	current = name
 	for n, f in pairs(pages) do f.Visible = n == name end
 	for n, b in pairs(navButtons) do b.BackgroundColor3 = (n == name) and PURPLE or PANEL end
-	if name == "home" then renderHome() elseif name == "book" then renderBook() elseif name == "shop" then renderShop() else renderBattleSetup() end
+	if name == "home" then renderHome() elseif name == "book" then renderBook() elseif name == "shop" then renderShop() elseif name == "quest" then renderQuests() elseif name == "deck" then renderDeck() else renderBattleSetup() end
 end
-local NAV = { { "home", "🏠 ホーム" }, { "shop", "💰 ショップ" }, { "book", "📖 図鑑" }, { "battle", "⚔️ バトル" } }
+local NAV = { { "home", "🏠 ホーム" }, { "shop", "💰 ショップ" }, { "book", "📖 図鑑" }, { "battle", "⚔️ バトル" }, { "quest", "📜 クエスト" } }
 for i, nb in ipairs(NAV) do
-	local b = place(button(nav, nb[2], PANEL, function() go(nb[1]) end, 22), 0.015 + (i - 1) * 0.245, 0.12, 0.23, 0.76)
+	local b = place(button(nav, nb[2], PANEL, function() go(nb[1]) end, 22), 0.012 + (i - 1) * 0.197, 0.12, 0.185, 0.76)
 	navButtons[nb[1]] = b
 end
 
@@ -269,8 +299,9 @@ local function revealPack(res, again)
 		shown = place(cardFrame(ov, id), 0.5 - cardW(h) / 2, 0.08, cardW(h), h)
 		shown.ZIndex = 51
 		hint.Text = idx .. " / " .. #ids .. "　タップで次へ" .. (isNew[idx] and "　✨NEW" or "")
-		if c.r == "SSR" then flash(true); toast("SSR " .. c.name .. "!!")
-		elseif c.r == "SR" then flash(false) end
+		if c.r == "SSR" then flash(true); toast("SSR " .. c.name .. "!!"); sfx("ssr")
+		elseif c.r == "SR" then flash(false); sfx("rare")
+		else sfx("flip") end
 		shown.Size = UDim2.fromScale(cardW(h) * 0.85, h * 0.85)
 		TweenService:Create(shown, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Size = UDim2.fromScale(cardW(h), h) }):Play()
 	end
@@ -283,6 +314,7 @@ local function revealPack(res, again)
 				task.wait(0.05)
 			end
 			flash(bestR >= 3)
+			sfx("tear"); if bestR >= 2 then sfx("rare") end
 			if res.god then toast("✨ キラキラパック！ 5枚ぜんぶSR以上！ ✨")
 			elseif res.pity then toast("天井！ " .. res.pity .. "確定！") end
 			pk:Destroy(); phase = "cards"; idx = 1; showCard()
@@ -301,6 +333,7 @@ openPackFlow = function(action, kind)
 	refreshTop()
 	local again
 	if action == "freePack" and P.charges > 0 then again = { text = "もう1パック開ける", fn = function() openPackFlow("freePack") end }
+	elseif action == "ticketPack" and (P.tickets.prem or 0) > 0 then again = { text = "もう1パック開ける（👑" .. P.tickets.prem .. "）", fn = function() openPackFlow("ticketPack", "premium") end }
 	elseif action == "buyPack" and P.coins >= C.PRICE[kind] then again = { text = "もう1パック買う（💰" .. C.PRICE[kind] .. "）", fn = function() openPackFlow("buyPack", kind) end } end
 	revealPack(res, again)
 end
@@ -320,6 +353,9 @@ renderHome = function()
 	local b1 = place(button(right, "🎴 通常パック　💰" .. C.PRICE.normal, PURPLE, function() openPackFlow("buyPack", "normal") end, 22), 0.04, 0.5, 0.44, 0.12)
 	local b2 = place(button(right, "👑 プレミアム　💰" .. C.PRICE.premium, RED, function() openPackFlow("buyPack", "premium") end, 22), 0.52, 0.5, 0.44, 0.12)
 	setEnabled(b1, P.coins >= C.PRICE.normal); setEnabled(b2, P.coins >= C.PRICE.premium)
+	if (P.tickets and P.tickets.prem or 0) > 0 then
+		place(button(right, "👑 券で開ける（" .. P.tickets.prem .. "）", RED, function() openPackFlow("ticketPack", "premium") end, 18), 0.6, 0.02, 0.36, 0.07)
+	end
 	local pt = P.pity or {}
 	place(label(right, string.format("天井：SR以上確定まであと%dパック ・ SSR確定まであと%dパック", C.PITY_SR - (pt.sr or 0), C.PITY_SSR - (pt.ssr or 0)), { TextColor3 = GOLD }, 18), 0.04, 0.63, 0.92, 0.07)
 	local st = P.stats or {}
@@ -392,7 +428,7 @@ local function exchangeModal(id)
 		local res = call("exchange", id)
 		if res and res.id then
 			closeOverlay(); refreshTop()
-			flash(c.r == "SSR"); toast(c.name .. " を手に入れた！")
+			flash(c.r == "SSR"); sfx(c.r == "SSR" and "ssr" or "get"); toast(c.name .. " を手に入れた！")
 			renderShop()
 		end
 	end, 24), 0.52, 0.62, 0.44, 0.14); b.ZIndex = 52
@@ -417,7 +453,7 @@ renderShop = function()
 			if os.clock() - sellArmed > 4 then sellArmed = os.clock(); renderShop(); return end
 			sellArmed = 0
 			local res = call("sellDupes")
-			if res and res.gained then toast("💰" .. res.gained .. " コインになりました！") end
+			if res and res.gained then sfx("get"); toast("💰" .. res.gained .. " コインになりました！") end
 			renderShop()
 		end, 22), 0.06, 0.49, 0.88, 0.13)
 	else
@@ -454,14 +490,162 @@ renderShop = function()
 	end
 end
 
--- ---------- バトル準備 ----------
+-- ---------- クエスト ----------
+local questTab = "daily"
+renderQuests = function()
+	clear(questPage)
+	refreshTop()
+	place(label(questPage, "クエスト", { TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left }, 30), 0, 0, 0.2, 0.09)
+	for i, t in ipairs({ { "daily", "デイリー（毎日0時に更新）" }, { "normal", "チャレンジ" } }) do
+		local b = place(button(questPage, t[2], (questTab == t[1]) and PURPLE or PANEL, function() questTab = t[1]; renderQuests() end, 18), 0.22 + (i - 1) * 0.27, 0.005, 0.25, 0.08)
+		stroke(b)
+	end
+	local sf = place(make("ScrollingFrame", { BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 6, AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		CanvasSize = UDim2.new(0, 0, 0, 0), ScrollingDirection = Enum.ScrollingDirection.Y }, questPage), 0, 0.11, 1, 0.89)
+	make("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, sf)
+	local ord = { ready = 0, doing = 1, claimed = 2 }
+	for i, q in ipairs(C.QUESTS) do
+		if q.cat == questTab then
+			local st = C.questState(D, q, P)
+			local prog = math.min(C.questProgress(D, q, P), q.g)
+			local row = make("Frame", { BackgroundColor3 = PANEL, BackgroundTransparency = (st == "claimed") and 0.5 or 0.05, Size = UDim2.new(1, -12, 0, 64) }, sf)
+			row.LayoutOrder = ord[st] * 100 + i
+			corner(row, 0.15); stroke(row, (st == "ready") and GOLD or LINE, (st == "ready") and 2 or 1)
+			place(label(row, q.i, nil, 34), 0.01, 0.1, 0.06, 0.8)
+			place(label(row, q.t, { TextXAlignment = Enum.TextXAlignment.Left }, 22), 0.08, 0.06, 0.55, 0.42)
+			local bar = place(make("Frame", { BackgroundColor3 = Color3.fromRGB(20, 14, 40), BorderSizePixel = 0 }, row), 0.08, 0.58, 0.4, 0.14)
+			corner(bar, 0.5)
+			local fill = place(make("Frame", { BackgroundColor3 = GOLD, BorderSizePixel = 0 }, bar), 0, 0, prog / q.g, 1)
+			corner(fill, 0.5)
+			place(label(row, prog .. "/" .. q.g, { TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left }, 16), 0.5, 0.5, 0.1, 0.3)
+			place(label(row, "ほうび：" .. C.rewardText(q.r), { TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left }, 18), 0.6, 0.1, 0.22, 0.8)
+			if st == "ready" then
+				place(button(row, "受け取る", GOLD, function()
+					local res = call("claim", q.id)
+					if res and res.reward then flash(false); sfx("get"); toast("🎁 " .. C.rewardText(res.reward) .. " をゲット！") end
+					renderQuests()
+				end, 20), 0.83, 0.15, 0.16, 0.7)
+			else
+				place(label(row, (st == "claimed") and "達成ずみ" or "ちょうせん中", { TextColor3 = MUTED }, 18), 0.83, 0.15, 0.16, 0.7)
+			end
+		end
+	end
+end
+
+-- ---------- デッキ作り ----------
 local diff, deckSel = "easy", nil
+local function myDeckNow()
+	if P.deck and P.deck.saved and not C.deckProblem(D, P.deck, P.cards) then return P.deck, true end
+	return C.autoDeck(D, P.cards), false
+end
+local edit -- 作っているデッキ { cards, types }
+local deckFilter = "all"
+local function deckCount() local n = 0 for _, k in pairs(edit.cards) do n = n + k end return n end
+renderDeck = function()
+	clear(deckPage)
+	if not edit then
+		local base = myDeckNow()
+		edit = { cards = {}, types = {} }
+		if base then
+			for id, k in pairs(base.cards) do edit.cards[id] = k end
+			for i, t in ipairs(base.types) do edit.types[i] = t end
+		end
+	end
+	-- 左：持っているカード
+	local l = panel(deckPage, 0, 0, 0.62, 1)
+	place(label(l, "タップでデッキに入れる（同じカードは2枚まで）", { TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left }, 20), 0.03, 0.02, 0.5, 0.08)
+	for i, f in ipairs({ { "all", "すべて" }, { "mon", "幻獣" }, { "awk", "覚醒" }, { "item", "どうぐ" } }) do
+		local b = place(button(l, f[2], (deckFilter == f[1]) and PURPLE or PANEL, function() deckFilter = f[1]; renderDeck() end, 16), 0.55 + (i - 1) * 0.11, 0.02, 0.1, 0.08)
+		stroke(b)
+	end
+	local sf = place(make("ScrollingFrame", { BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 6, AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		CanvasSize = UDim2.new(0, 0, 0, 0), ScrollingDirection = Enum.ScrollingDirection.Y }, l), 0.02, 0.12, 0.96, 0.86)
+	local grid = make("UIGridLayout", { SortOrder = Enum.SortOrder.LayoutOrder, CellPadding = UDim2.fromOffset(6, 6) }, sf)
+	local function fit()
+		local w = sf.AbsoluteSize.X - 14
+		local cw = math.floor((w - 6 * 6) / 7)
+		grid.CellSize = UDim2.fromOffset(cw, math.floor(cw / 0.72))
+	end
+	fit()
+	sf:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+	local any = false
+	for _, c in ipairs(D.list) do
+		local f = deckFilter
+		local ok = owned(c.id) > 0 and (f == "all" or (f == "mon" and C.isBasic(D, c.id)) or (f == "awk" and c.from) or (f == "item" and c.item))
+		if ok then
+			any = true
+			local cf = cardFrame(sf, c.id, { button = true })
+			cf.LayoutOrder = c.order
+			local inDeck = edit.cards[c.id] or 0
+			local lim = math.min(2, owned(c.id))
+			local tag = place(label(cf, "デッキ " .. inDeck .. "/" .. lim, { BackgroundColor3 = (inDeck > 0) and PURPLE or Color3.fromRGB(0, 0, 0), BackgroundTransparency = 0.15 }, 14), 0.04, 0.68, 0.92, 0.1)
+			corner(tag, 0.4)
+			if inDeck >= lim then make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(0, 0, 0), BackgroundTransparency = 0.5 }, cf) end
+			cf.Activated:Connect(function()
+				if inDeck >= lim then toast("これ以上入れられません"); return end
+				if deckCount() >= C.DECK_SIZE then toast("デッキは" .. C.DECK_SIZE .. "枚までです"); return end
+				edit.cards[c.id] = inDeck + 1
+				renderDeck()
+			end)
+		end
+	end
+	if not any then place(label(sf, "カードがありません。パックを開けよう！", { TextColor3 = MUTED }, 20), 0, 0, 1, 0.1) end
+	-- 右：デッキ
+	local r = panel(deckPage, 0.64, 0, 0.36, 1)
+	local n = deckCount()
+	place(label(r, "マイデッキ  " .. n .. " / " .. C.DECK_SIZE, { TextColor3 = (n == C.DECK_SIZE) and GOLD or WHITE, TextXAlignment = Enum.TextXAlignment.Left }, 26), 0.05, 0.02, 0.9, 0.08)
+	place(label(r, "エネルギーのタイプ（2つまで）", { TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left }, 16), 0.05, 0.1, 0.9, 0.05)
+	for i, el in ipairs(C.ELEMENTS) do
+		local on = table.find(edit.types, el) ~= nil
+		local b = place(button(r, ICON[el] .. C.EL[el].n, on and PURPLE or PANEL, function()
+			local k = table.find(edit.types, el)
+			if k then table.remove(edit.types, k)
+			elseif #edit.types >= 2 then toast("タイプは2つまでです")
+			else table.insert(edit.types, el) end
+			renderDeck()
+		end, 16), 0.05 + ((i - 1) % 3) * 0.31, 0.16 + math.floor((i - 1) / 3) * 0.08, 0.28, 0.07)
+		stroke(b, on and GOLD or LINE, on and 2 or 1)
+	end
+	local list = place(make("ScrollingFrame", { BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 5, AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		CanvasSize = UDim2.new(0, 0, 0, 0), ScrollingDirection = Enum.ScrollingDirection.Y }, r), 0.05, 0.33, 0.9, 0.38)
+	make("UIListLayout", { Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder }, list)
+	for _, c in ipairs(D.list) do
+		local k = edit.cards[c.id]
+		if k then
+			local b = make("TextButton", { Text = "  " .. c.r .. "  " .. c.name .. "  ×" .. k .. "   ➖", Font = FONT, TextScaled = true, TextColor3 = WHITE, TextXAlignment = Enum.TextXAlignment.Left,
+				BackgroundColor3 = Color3.fromRGB(24, 16, 56), Size = UDim2.new(1, -8, 0, 26) }, list)
+			b.LayoutOrder = c.order
+			corner(b, 0.3); maxText(b, 16)
+			b.Activated:Connect(function()
+				edit.cards[c.id] = (k > 1) and (k - 1) or nil
+				renderDeck()
+			end)
+		end
+	end
+	local why = C.deckProblem(D, edit, P.cards)
+	place(label(r, why or "✅ このデッキで戦えます！", { TextColor3 = why and MUTED or GOLD }, 16), 0.05, 0.72, 0.9, 0.07)
+	place(button(r, "おまかせ", PANEL, function()
+		local a = C.autoDeck(D, P.cards)
+		if not a then toast("カードが20枚そろうとおまかせで作れます"); return end
+		edit = { cards = a.cards, types = a.types }
+		renderDeck()
+	end, 18), 0.05, 0.8, 0.28, 0.08)
+	place(button(r, "クリア", PANEL, function() edit = { cards = {}, types = {} }; renderDeck() end, 18), 0.36, 0.8, 0.28, 0.08)
+	place(button(r, "もどる", PANEL, function() edit = nil; go("battle") end, 18), 0.67, 0.8, 0.28, 0.08)
+	local sv = place(button(r, "💾 保存する", GOLD, function()
+		local res = call("saveDeck", { cards = edit.cards, types = edit.types })
+		if res and res.ok then toast("デッキを保存しました！"); edit = nil; deckSel = "my"; go("battle") end
+	end, 22), 0.05, 0.89, 0.9, 0.09)
+	setEnabled(sv, why == nil)
+end
+
+-- ---------- バトル準備 ----------
 local DIFF_ORDER = { { "easy", "🐣" }, { "mid", "🦉" }, { "hard", "🐉" } }
 local RENTAL_ORDER = { "blaze", "storm", "night" }
 local startBattle
 renderBattleSetup = function()
 	clear(battlePage)
-	local myDeck = C.autoDeck(D, P.cards)
+	local myDeck, saved = myDeckNow()
 	if not deckSel or (deckSel == "my" and not myDeck) then deckSel = myDeck and "my" or "blaze" end
 	local l = panel(battlePage, 0, 0, 0.49, 1)
 	place(label(l, "使うデッキ", { TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left }, 28), 0.05, 0.03, 0.9, 0.1)
@@ -472,8 +656,9 @@ renderBattleSetup = function()
 		y = y + 0.16
 		return b
 	end
-	local mb = deckBtn("my", myDeck and "🃏 マイデッキ（おまかせ20枚）" or "🃏 マイデッキ（カードが20枚そろうと使えます）")
+	local mb = deckBtn("my", myDeck and (saved and "🃏 マイデッキ（自分で組んだデッキ）" or "🃏 マイデッキ（おまかせ20枚）") or "🃏 マイデッキ（カードが20枚そろうと使えます）")
 	if not myDeck then setEnabled(mb, false) end
+	place(button(l, "✏️ デッキを作る", GOLD, function() go("deck") end, 20), 0.55, 0.03, 0.4, 0.09)
 	for _, k in ipairs(RENTAL_ORDER) do deckBtn(k, "レンタル：" .. D.rental[k].n) end
 	place(label(l, "カードが足りないうちはレンタルデッキで遊べます", { TextColor3 = MUTED }, 16), 0.05, y, 0.9, 0.08)
 	local r = panel(battlePage, 0.51, 0, 0.49, 1)
@@ -535,7 +720,7 @@ local function monWidget(m, side, where, x, y, h)
 					Battle.awaken(B, "me", m, idx)
 				end
 			elseif B.mode == "energy" and side == "me" then
-				Battle.attachEnergy(B, m)
+				if Battle.attachEnergy(B, m) then sfx("energy") end
 			elseif B.mode == "retreat" and side == "me" and where == "bench" then
 				Battle.retreatTo(B, table.find(B.me.bench, m))
 			elseif B.mode == "replace" and side == "me" and where == "bench" then
@@ -568,8 +753,11 @@ local function showPops()
 			end
 		end
 	end
+	local hit, heal = false, false
+	for _, p in ipairs(B.pops) do if p.heal then heal = true else hit = true end end
+	if hit then sfx("hit") elseif heal then sfx("heal") end
 	B.pops = {}
-	if B.flash then flash(B.flash == "SSR"); B.flash = nil end
+	if B.flash then flash(B.flash == "SSR"); sfx("ssr"); B.flash = nil end
 end
 
 local function sideInfo(s, x, y, w, h, isCpu)
@@ -587,11 +775,12 @@ end
 
 local function finishBattle()
 	local res = B.surrendered and "surrender" or B.result
-	local out = call("battleEnd", res, B.kos)
+	local out = call("battleEnd", res, { kos = B.kos, awakens = B.awakens or 0, items = B.items or 0 })
 	local coin = out and out.coin or 0
 	refreshTop()
 	local ov = openOverlay()
 	local win = B.result == "win"
+	sfx(win and "win" or "lose")
 	place(label(ov, win and "VICTORY!" or (B.result == "draw" and "DRAW" or "DEFEAT…"), { TextColor3 = win and GOLD or MUTED, ZIndex = 51 }, 80), 0.2, 0.15, 0.6, 0.18)
 	place(label(ov, B.me.points .. " − " .. B.cpu.points, { ZIndex = 51 }, 40), 0.3, 0.34, 0.4, 0.1)
 	if coin > 0 then
@@ -719,9 +908,31 @@ renderBattle = function()
 					if myTurn and not B.mode and #me.bench >= 3 then toast("ベンチがいっぱいです") elseif not B.mode then showDetail(id) end
 					return
 				end
-				act(function() Battle.playBasic(B, i) end)
+				act(function() if Battle.playBasic(B, i) then sfx("flip") end end)
 			end
 		end)
+	end
+	-- はじめての人へのヒント
+	if B.tutorial and B.phase ~= "over" then
+		local hint
+		if B.phase == "setup" then
+			hint = me.active and "ベンチにも3体まで出せるよ。準備ができたら右の「準備完了！」を押そう" or "👆 金色に光っている手札の幻獣をタップして、バトル場に出そう"
+		elseif B.mode == "replace" then hint = "ベンチから、次に戦う幻獣をタップしよう"
+		elseif B.mode == "energy" then hint = "エネルギーをつける幻獣をタップしよう（金色の枠の幻獣）"
+		elseif B.mode == "retreat" then hint = "交代するベンチの幻獣をタップしよう"
+		elseif B.mode then hint = "金色の枠の幻獣をタップしよう"
+		elseif myTurn then
+			local canAtk = false
+			for _, a in ipairs(D.cards[me.active.id].atks) do if Battle.canPay(me.active.en, a.cost) then canAtk = true end end
+			if me.energy then hint = "まるいエネルギーをタップ → 幻獣をタップで、エネルギーをつけよう"
+			elseif canAtk then hint = "技のボタンを押して攻撃！ 攻撃するとターンが終わるよ"
+			else hint = "技にはエネルギーが足りないね。できることが終わったら「ターン終了」" end
+		end
+		if hint then
+			local h = place(label(arena, "💡 " .. hint, { BackgroundColor3 = GOLD, BackgroundTransparency = 0.05, TextColor3 = Color3.fromRGB(58, 35, 0), ZIndex = 40 }, 22), 0.6, 0.2, 0.39, 0.12)
+			corner(h, 0.2)
+			make("UIPadding", { PaddingLeft = UDim.new(0.03, 0), PaddingRight = UDim.new(0.03, 0) }, h)
+		end
 	end
 	showPops()
 	if B.phase == "over" and not B.finished then
@@ -731,12 +942,14 @@ renderBattle = function()
 end
 
 startBattle = function()
-	local myDeck = C.autoDeck(D, P.cards)
+	local myDeck = myDeckNow()
 	local deck
 	if deckSel == "my" and myDeck then deck = myDeck else local r = D.rental[deckSel] or D.rental.blaze; deck = { cards = r.cards, types = r.types } end
 	if not call("battleStart", diff) then return end
+	local tutorial = (P.stats and P.stats.battles or 0) <= 2 -- はじめの2回はヒントを出す
 	B = Battle.new({ myCards = deck.cards, myTypes = deck.types, diff = diff,
 		step = function(b, sec) renderBattle(); if sec and sec > 0 then task.wait(sec) end end })
+	B.tutorial = tutorial
 	topbar.Visible = false; nav.Visible = false; content.Visible = false; arena.Visible = true
 	renderBattle()
 end
