@@ -83,7 +83,7 @@ make("UIAspectRatioConstraint", { AspectRatio = ASPECT, AspectType = Enum.Aspect
 
 local topbar = place(make("Frame", { BackgroundTransparency = 1 }, stage), 0, 0, 1, 0.1)
 local title = place(label(topbar, "幻獣覚醒", { TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left }, 40), 0.02, 0.15, 0.3, 0.7)
-local coinChip = place(label(topbar, "🪙 0", { BackgroundTransparency = 0.2, BackgroundColor3 = PANEL }, 26), 0.66, 0.2, 0.15, 0.6)
+local coinChip = place(label(topbar, "💰 0", { BackgroundTransparency = 0.2, BackgroundColor3 = PANEL }, 26), 0.66, 0.2, 0.15, 0.6)
 corner(coinChip, 0.5); stroke(coinChip, GOLD)
 local packChip = place(label(topbar, "🎴 0", { BackgroundTransparency = 0.2, BackgroundColor3 = PANEL }, 26), 0.82, 0.2, 0.15, 0.6)
 corner(packChip, 0.5); stroke(packChip)
@@ -126,14 +126,15 @@ local function cardFrame(parent, id, opts)
 	local st = stroke(f, locked and GRAY or RCOLOR[c.r], c.r == "SSR" and 3 or 2)
 	local img = Images.cards[id]
 	if img then
-		make("ImageLabel", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Image = img, ScaleType = Enum.ScaleType.Crop,
-			ImageColor3 = locked and Color3.fromRGB(0, 0, 0) or WHITE, ImageTransparency = locked and 0.3 or 0 }, f)
+		corner(make("ImageLabel", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Image = img, ScaleType = Enum.ScaleType.Crop,
+			ImageColor3 = locked and Color3.fromRGB(0, 0, 0) or WHITE, ImageTransparency = locked and 0.3 or 0 }, f), 0.07)
 	else
 		f.BackgroundColor3 = locked and Color3.fromRGB(30, 26, 50) or elColor(c.el or "any"):Lerp(Color3.fromRGB(20, 12, 50), 0.55)
 		place(label(f, locked and "？" or (c.item and "🎒" or ICON[c.el]), nil, 60), 0, 0.18, 1, 0.45)
 	end
 	if not opts.noText then
 		local nb = place(make("Frame", { BackgroundColor3 = Color3.fromRGB(0, 0, 0), BackgroundTransparency = 0.35, BorderSizePixel = 0 }, f), 0, 0.8, 1, 0.2)
+		corner(nb, 0.3)
 		place(label(nb, locked and "？？？" or c.name, nil, 18), 0.04, 0.05, 0.92, 0.9)
 		local rb = place(label(f, c.r, { BackgroundColor3 = RCOLOR[c.r], TextColor3 = Color3.fromRGB(30, 20, 40) }, 14), 0.04, 0.03, 0.3, 0.09)
 		corner(rb, 0.4)
@@ -157,7 +158,7 @@ local function showDetail(id)
 	local ov = openOverlay()
 	local pnl = panel(ov, 0.12, 0.08, 0.76, 0.84); pnl.ZIndex = 51
 	local cf = place(cardFrame(pnl, id), 0.04, 0.06, cardW(0.88 * 0.84) / 0.76, 0.88)
-	local tx = place(make("Frame", { BackgroundTransparency = 1 }, pnl), 0.4, 0.05, 0.56, 0.9)
+	local tx = place(make("Frame", { BackgroundTransparency = 1 }, pnl), 0.47, 0.05, 0.5, 0.78)
 	make("UIListLayout", { Padding = UDim.new(0.02, 0), SortOrder = Enum.SortOrder.LayoutOrder }, tx)
 	local function line(text, h, color, max)
 		local l = label(tx, text, { Size = UDim2.fromScale(1, h), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = color or WHITE }, max or 22)
@@ -201,7 +202,7 @@ local function owned(id) return P.cards[id] or 0 end
 local function kinds() local n = 0 for _, c in ipairs(D.list) do if owned(c.id) > 0 then n = n + 1 end end return n end
 
 local function refreshTop()
-	coinChip.Text = "🪙 " .. P.coins
+	coinChip.Text = "💰 " .. P.coins
 	packChip.Text = "🎴 " .. P.charges
 end
 
@@ -298,7 +299,7 @@ openPackFlow = function(action, kind)
 	refreshTop()
 	local again
 	if action == "freePack" and P.charges > 0 then again = { text = "もう1パック開ける", fn = function() openPackFlow("freePack") end }
-	elseif action == "buyPack" and P.coins >= C.PRICE[kind] then again = { text = "もう1パック買う（🪙" .. C.PRICE[kind] .. "）", fn = function() openPackFlow("buyPack", kind) end } end
+	elseif action == "buyPack" and P.coins >= C.PRICE[kind] then again = { text = "もう1パック買う（💰" .. C.PRICE[kind] .. "）", fn = function() openPackFlow("buyPack", kind) end } end
 	revealPack(res, again)
 end
 
@@ -314,8 +315,8 @@ renderHome = function()
 	place(label(right, "ショップ", { TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left }, 30), 0.04, 0.02, 0.5, 0.08)
 	place(packImage(right, "normal"), 0.15, 0.1, 0.22, 0.38)
 	place(packImage(right, "premium"), 0.63, 0.1, 0.22, 0.38)
-	local b1 = place(button(right, "🎴 通常パック　🪙" .. C.PRICE.normal, PURPLE, function() openPackFlow("buyPack", "normal") end, 22), 0.04, 0.5, 0.44, 0.12)
-	local b2 = place(button(right, "👑 プレミアム　🪙" .. C.PRICE.premium, RED, function() openPackFlow("buyPack", "premium") end, 22), 0.52, 0.5, 0.44, 0.12)
+	local b1 = place(button(right, "🎴 通常パック　💰" .. C.PRICE.normal, PURPLE, function() openPackFlow("buyPack", "normal") end, 22), 0.04, 0.5, 0.44, 0.12)
+	local b2 = place(button(right, "👑 プレミアム　💰" .. C.PRICE.premium, RED, function() openPackFlow("buyPack", "premium") end, 22), 0.52, 0.5, 0.44, 0.12)
 	setEnabled(b1, P.coins >= C.PRICE.normal); setEnabled(b2, P.coins >= C.PRICE.premium)
 	place(label(right, "どちらも5枚入り。プレミアムパックはSR・SSRが2倍出やすい！", { TextColor3 = MUTED }, 18), 0.04, 0.63, 0.92, 0.07)
 	local st = P.stats or {}
@@ -398,7 +399,7 @@ renderBattleSetup = function()
 	place(label(r, "相手をえらぶ", { TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left }, 28), 0.05, 0.03, 0.9, 0.1)
 	for i, dd in ipairs(DIFF_ORDER) do
 		local k = dd[1]
-		local b = place(button(r, dd[2] .. " " .. D.diffs[k].n .. "：" .. D.diffs[k].cpu .. "（勝利 🪙" .. C.COIN_WIN[k] .. "）", (diff == k) and PURPLE or PANEL, function() diff = k; renderBattleSetup() end, 20), 0.05, 0.15 + (i - 1) * 0.16, 0.9, 0.14)
+		local b = place(button(r, dd[2] .. " " .. D.diffs[k].n .. "：" .. D.diffs[k].cpu .. "（勝利 💰" .. C.COIN_WIN[k] .. "）", (diff == k) and PURPLE or PANEL, function() diff = k; renderBattleSetup() end, 20), 0.05, 0.15 + (i - 1) * 0.16, 0.9, 0.14)
 		stroke(b, (diff == k) and GOLD or LINE, 2)
 	end
 	place(label(r, "ルール：エネルギーをつけて技で攻撃！ 相手を倒すと1ポイント（SSRは2）。先に3ポイントで勝ち。弱点を突くと+20", { TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left }, 16), 0.05, 0.64, 0.9, 0.14)
@@ -513,7 +514,7 @@ local function finishBattle()
 	place(label(ov, win and "VICTORY!" or (B.result == "draw" and "DRAW" or "DEFEAT…"), { TextColor3 = win and GOLD or MUTED, ZIndex = 51 }, 80), 0.2, 0.15, 0.6, 0.18)
 	place(label(ov, B.me.points .. " − " .. B.cpu.points, { ZIndex = 51 }, 40), 0.3, 0.34, 0.4, 0.1)
 	if coin > 0 then
-		place(label(ov, "🪙 +" .. coin, { TextColor3 = GOLD, ZIndex = 51 }, 50), 0.3, 0.46, 0.4, 0.11)
+		place(label(ov, "💰 +" .. coin, { TextColor3 = GOLD, ZIndex = 51 }, 50), 0.3, 0.46, 0.4, 0.11)
 		if out.first then place(label(ov, "今日はじめての勝利ボーナス +" .. C.COIN_FIRST_WIN .. "！", { TextColor3 = MUTED, ZIndex = 51 }, 22), 0.25, 0.57, 0.5, 0.06) end
 	end
 	local b1 = place(button(ov, "もう一度", PURPLE, function() closeOverlay(); startBattle() end, 26), 0.28, 0.7, 0.2, 0.11); b1.ZIndex = 51
@@ -667,7 +668,7 @@ go("home")
 if first and P.stats and (P.stats.packs or 0) == 0 then
 	local ov = openOverlay()
 	place(label(ov, "ようこそ、幻獣テイマー！", { TextColor3 = GOLD, ZIndex = 51 }, 50), 0.15, 0.18, 0.7, 0.14)
-	place(label(ov, "はじめてのプレゼント：🪙" .. C.START_COINS .. " と 無料パック" .. C.PACK_MAX .. "つ！\nパックを開けてカードを集め、バトルでコインをかせごう。", { ZIndex = 51 }, 26), 0.15, 0.36, 0.7, 0.2)
+	place(label(ov, "はじめてのプレゼント：💰" .. C.START_COINS .. " と 無料パック" .. C.PACK_MAX .. "つ！\nパックを開けてカードを集め、バトルでコインをかせごう。", { ZIndex = 51 }, 26), 0.15, 0.36, 0.7, 0.2)
 	local b = place(button(ov, "はじめる！", GOLD, closeOverlay, 30), 0.38, 0.64, 0.24, 0.12); b.ZIndex = 51
 end
 task.spawn(function()

@@ -18,7 +18,7 @@ local function btn(p) return M.button(gui, p) end
 -- ようこそ
 assert(has("ようこそ"), "welcome")
 M.click(btn("はじめる")); noErr("welcome")
-assert(has("🪙 300"), "coins 300")
+assert(has("💰 300"), "coins 300")
 
 -- パックを開ける
 local function openFlow(startText)
@@ -38,7 +38,7 @@ openFlow("無料パックを開ける")
 openFlow("無料パックを開ける")
 assert(has("パック回復中"), "no more free packs")
 openFlow("通常パック")
-assert(has("🪙 200"), "coins after buy")
+assert(has("💰 200"), "coins after buy")
 -- 図鑑
 M.click(M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text == "📖 図鑑" end)[1]); noErr("book")
 assert(has("図鑑　"), "book title")
@@ -115,13 +115,13 @@ local function playBattle(diffText, deckText)
 	return result, steps
 end
 local r1, s1 = playBattle("初級", "紅蓮")
-print("battle1", r1, s1, has("🪙 "))
+print("battle1", r1, s1, has("💰 "))
 local r2, s2 = playBattle("上級", "星と月夜")
 print("battle2", r2, s2)
 
 -- コインとセーブ
 local coinText
-for _, t in ipairs(M.texts(gui)) do if t:find("^🪙 %d") then coinText = t end end
+for _, t in ipairs(M.texts(gui)) do if t:find("^💰 %d") then coinText = t end end
 print("coins", coinText)
 game:GetService("Players").PlayerRemoving:Fire(M.player)
 local saved = M.store.data.u_1
