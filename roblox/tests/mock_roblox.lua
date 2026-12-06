@@ -46,6 +46,8 @@ function methods:SetAttribute(k, v) self._attr[k] = v end
 function methods:GetAttribute(k) return self._attr[k] end
 function methods:GetPropertyChangedSignal() return Signal() end
 function methods:InvokeServer(...) return self.OnServerInvoke(M.player, ...) end
+function methods:FireServer(...) self.OnServerEvent:Fire(M.player, ...) end
+function methods:FireClient(_, ...) self.OnClientEvent:Fire(...) end
 local function newInst(cls)
 	M.created = M.created + 1
 	local o = { _p = { ClassName = cls, Name = cls }, _children = {}, _attr = {}, Activated = Signal() }
@@ -54,6 +56,7 @@ local function newInst(cls)
 end
 Inst.__index = function(o, k)
 	if methods[k] then return methods[k] end
+	if (k == "OnServerEvent" or k == "OnClientEvent") and o._p[k] == nil then o._p[k] = Signal() end
 	local v = o._p[k]
 	if v == nil and k == "Position" then return UDim2.new() end
 	return v
@@ -104,6 +107,7 @@ end
 
 -- 関数
 math.clamp = function(x, a, b) return math.max(a, math.min(b, x)) end
+table.clone = function(t) local o = {} for k, v in pairs(t) do o[k] = v end return o end
 table.find = function(t, v) for i, x in ipairs(t) do if x == v then return i end end end
 local rmt = {}
 rmt.__index = { NextInteger = function(_, a, b) return math.random(a, b) end, NextNumber = function() return math.random() end }

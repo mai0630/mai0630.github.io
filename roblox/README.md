@@ -11,12 +11,13 @@ Web版（`genju/`）のカード・ルールをそのまま使った Roblox 版�
 - デッキ作り：持っているカードで20枚のデッキを組んで保存
 - はじめの2回のバトルはヒントを表示。効果音（🔊でオンオフ）
 - セーブ：Roblox の DataStore（サーバー側）に保存
+- バトルはサーバーで計算。画面は「何をしたか」を送り、盤面を受け取って表示するだけ（ずる対策・対人戦の準備）
 
 ## フォルダ
 | 場所 | 中身 |
 |---|---|
 | `src/shared/` | カードデータ・設定・バトルのルール（サーバーと画面で共通） |
-| `src/server/Main.server.lua` | セーブ・パック・コイン |
+| `src/server/Main.server.lua` | セーブ・パック・コイン・バトルの計算（画面からは操作だけが届く） |
 | `src/client/UI.client.lua` | 画面 |
 | `tools/build_place.py` | `src` から `build/genju.rbxlx` を作る |
 | `tools/roblox_cloud.py` | Open Cloud で画像・効果音のアップロード、公開 |

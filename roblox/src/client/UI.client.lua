@@ -12,6 +12,8 @@ local C = require(Shared:WaitForChild("Config"))
 local Battle = require(Shared:WaitForChild("Battle"))
 local Images = require(Shared:WaitForChild("Images"))
 local api = ReplicatedStorage:WaitForChild("Api")
+local battleAct = ReplicatedStorage:WaitForChild("BattleAct")
+local battleState = ReplicatedStorage:WaitForChild("BattleState")
 Battle.init(D, C)
 
 pcall(function() StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false) end)
@@ -676,7 +678,17 @@ end
 local B
 local monWidgets = {}
 local acting = false
+local actToken
 local renderBattle
+-- 「何をしたか」だけサーバーに送る。結果の盤面は BattleState で届く
+local function send(action, a1, a2)
+	if acting or not B then return end
+	acting = true
+	local mine = {}
+	actToken = mine
+	battleAct:FireServer(action, a1, a2)
+	task.delay(5, function() if actToken == mine then acting = false end end) -- 返事が来ないときの保険
+end
 
 local function monWidget(m, side, where, x, y, h)
 	local w = cardW(h)
@@ -710,28 +722,19 @@ local function monWidget(m, side, where, x, y, h)
 	end
 	f.Activated:Connect(function()
 		if acting or not B or B.phase == "over" then return end
-		acting = true
-		local ok, err = pcall(function()
-			if B.mode == "swapOpp" and side == "cpu" and where == "bench" then
-				Battle.swapOpp(B, table.find(B.cpu.bench, m))
-			elseif B.mode == "awaken" and side == "me" then
-				if Battle.canAwakenOn(B, m, B.me.hand[B.pendingIdx]) then
-					local idx = B.pendingIdx; B.mode = nil; B.pendingIdx = nil
-					Battle.awaken(B, "me", m, idx)
-				end
-			elseif B.mode == "energy" and side == "me" then
-				if Battle.attachEnergy(B, m) then sfx("energy") end
-			elseif B.mode == "retreat" and side == "me" and where == "bench" then
-				Battle.retreatTo(B, table.find(B.me.bench, m))
-			elseif B.mode == "replace" and side == "me" and where == "bench" then
-				Battle.replaceWith(B, table.find(B.me.bench, m))
-			elseif not B.mode then
-				showDetail(m.id)
-			end
-		end)
-		if not ok then warn(err) end
-		acting = false
-		renderBattle()
+		if B.mode == "swapOpp" and side == "cpu" and where == "bench" then
+			send("swap", B.pendingIdx, table.find(B.cpu.bench, m))
+		elseif B.mode == "awaken" and side == "me" then
+			if Battle.canAwakenOn(B, m, B.me.hand[B.pendingIdx]) then send("awaken", B.pendingIdx, m.uid) end
+		elseif B.mode == "energy" and side == "me" then
+			sfx("energy"); send("energy", m.uid)
+		elseif B.mode == "retreat" and side == "me" and where == "bench" then
+			send("retreat", table.find(B.me.bench, m))
+		elseif B.mode == "replace" and side == "me" and where == "bench" then
+			send("replace", table.find(B.me.bench, m))
+		elseif not B.mode then
+			showDetail(m.id)
+		end
 	end)
 	monWidgets[m.uid] = f
 	return f
@@ -773,10 +776,10 @@ local function sideInfo(s, x, y, w, h, isCpu)
 	place(label(p, "山札" .. #s.deck .. " 手札" .. #s.hand .. "  " .. table.concat(stt, " "), { TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 22 }, 16), 0.06, 0.66, 0.9, 0.28)
 end
 
-local function finishBattle()
-	local res = B.surrendered and "surrender" or B.result
-	local out = call("battleEnd", res, { kos = B.kos, awakens = B.awakens or 0, items = B.items or 0 })
-	local coin = out and out.coin or 0
+local function finishBattle(out)
+	if not B then return end
+	if out.profile then P = out.profile; gotAt = os.clock() end
+	local coin = out.coin or 0
 	refreshTop()
 	local ov = openOverlay()
 	local win = B.result == "win"
@@ -791,15 +794,6 @@ local function finishBattle()
 	local b2 = place(button(ov, "もどる", GOLD, function()
 		closeOverlay(); arena.Visible = false; topbar.Visible = true; nav.Visible = true; content.Visible = true; B = nil; go("battle")
 	end, 26), 0.52, 0.7, 0.2, 0.11); b2.ZIndex = 51
-end
-
-local function act(fn)
-	if acting or not B then return end
-	acting = true
-	local ok, err = pcall(fn)
-	if not ok then warn(err) end
-	acting = false
-	if B then renderBattle() end
 end
 
 renderBattle = function()
@@ -833,12 +827,12 @@ renderBattle = function()
 	-- 降参
 	local sur = place(button(arena, B.surr and "もう一度で降参" or "降参", GRAY, function()
 		if acting or B.phase == "over" then return end
-		if B.surr then Battle.surrender(B); renderBattle() else B.surr = true; renderBattle(); task.delay(3, function() if B then B.surr = false end end) end
+		if B.surr then battleAct:FireServer("surrender") else B.surr = true; renderBattle(); task.delay(3, function() if B then B.surr = false end end) end
 	end, 16), 0.01, 0.86, 0.12, 0.07); sur.ZIndex = 22
 	-- 右側：操作
 	local rx, rw = 0.63, 0.36
 	if B.phase == "setup" then
-		local rb = place(button(arena, "準備完了！", GOLD, function() act(function() Battle.beginPlay(B) end) end, 30), rx, 0.45, rw, 0.12); rb.ZIndex = 22
+		local rb = place(button(arena, "準備完了！", GOLD, function() send("ready") end, 30), rx, 0.45, rw, 0.12); rb.ZIndex = 22
 		setEnabled(rb, me.active ~= nil)
 	elseif B.mode then
 		if B.mode ~= "replace" then
@@ -848,7 +842,7 @@ renderBattle = function()
 		local atks = D.cards[me.active.id].atks
 		for i, a in ipairs(atks) do
 			local txt = costText(a.cost) .. "  " .. a.n .. "  " .. ((a.d > 0) and tostring(a.d) or "") .. (a.fx and ("\n" .. string.format(C.FX[a.fx], a.v)) or "")
-			local ab = place(button(arena, txt, PURPLE, function() act(function() Battle.attack(B, i) end) end, 20), rx, 0.42 + (i - 1) * 0.13, rw, 0.12)
+			local ab = place(button(arena, txt, PURPLE, function() send("attack", i) end, 20), rx, 0.42 + (i - 1) * 0.13, rw, 0.12)
 			ab.ZIndex = 22
 			setEnabled(ab, myTurn and Battle.canPay(me.active.en, a.cost))
 		end
@@ -858,7 +852,7 @@ renderBattle = function()
 		end, 18), rx, 0.69, rw * 0.48, 0.09); rb.ZIndex = 22
 		stroke(rb)
 		setEnabled(rb, myTurn and #me.bench > 0 and not me.retreated and #me.active.en >= rt)
-		local eb = place(button(arena, "ターン終了", GOLD, function() act(function() Battle.endTurn(B) end) end, 22), rx + rw * 0.52, 0.69, rw * 0.48, 0.09)
+		local eb = place(button(arena, "ターン終了", GOLD, function() send("end") end, 22), rx + rw * 0.52, 0.69, rw * 0.48, 0.09)
 		eb.ZIndex = 22
 		setEnabled(eb, myTurn)
 	end
@@ -896,7 +890,11 @@ renderBattle = function()
 			if c.item then
 				if B.phase == "setup" then toast("どうぐはバトルが始まってから使えます"); return end
 				if not myTurn or B.mode then if not B.mode then showDetail(id) end return end
-				act(function() local ok, msg = Battle.useItem(B, i); if not ok then toast(msg) end end)
+				local why = Battle.itemBlock(B, "me", id)
+				if why then toast(c.name .. "：" .. why); return end
+				if c.fx == "swap" then
+					B.mode = "swapOpp"; B.pendingIdx = i; B.log = "交代の巻物：相手のベンチから、バトル場に出す幻獣を選んでね"; renderBattle()
+				else send("item", i) end
 			elseif c.from then
 				if B.phase == "setup" then toast("覚醒カードはバトルが始まってから使えます"); return end
 				if not myTurn or B.mode then if not B.mode then showDetail(id) end return end
@@ -908,7 +906,7 @@ renderBattle = function()
 					if myTurn and not B.mode and #me.bench >= 3 then toast("ベンチがいっぱいです") elseif not B.mode then showDetail(id) end
 					return
 				end
-				act(function() if Battle.playBasic(B, i) then sfx("flip") end end)
+				sfx("flip"); send("play", i)
 			end
 		end)
 	end
@@ -935,21 +933,33 @@ renderBattle = function()
 		end
 	end
 	showPops()
-	if B.phase == "over" and not B.finished then
-		B.finished = true
-		task.delay(0.8, finishBattle)
-	end
 end
 
+-- サーバーから盤面が届いた
+battleState.OnClientEvent:Connect(function(snap)
+	if not B or type(snap) ~= "table" then return end
+	local keep = { tutorial = B.tutorial, surr = B.surr }
+	B = snap
+	B.tutorial = keep.tutorial; B.surr = keep.surr
+	if snap.ko and #snap.ko > 0 then
+		B.koUids = {}
+		for _, uid in ipairs(snap.ko) do B.koUids[uid] = true end
+	end
+	acting = false; actToken = nil
+	renderBattle()
+	if snap.reward then
+		local rw = snap.reward
+		task.delay(0.8, function() finishBattle(rw) end)
+	end
+end)
+
 startBattle = function()
-	local myDeck = myDeckNow()
-	local deck
-	if deckSel == "my" and myDeck then deck = myDeck else local r = D.rental[deckSel] or D.rental.blaze; deck = { cards = r.cards, types = r.types } end
-	if not call("battleStart", diff) then return end
-	local tutorial = (P.stats and P.stats.battles or 0) <= 2 -- はじめの2回はヒントを出す
-	B = Battle.new({ myCards = deck.cards, myTypes = deck.types, diff = diff,
-		step = function(b, sec) renderBattle(); if sec and sec > 0 then task.wait(sec) end end })
-	B.tutorial = tutorial
+	local key = (deckSel == "my" and myDeckNow()) and "my" or (D.rental[deckSel] and deckSel or "blaze")
+	local res = call("battleStart", diff, key)
+	if not res or not res.snap then return end
+	acting = false
+	B = res.snap
+	B.tutorial = (P.stats and P.stats.battles or 0) <= 2 -- はじめの2回はヒントを出す
 	topbar.Visible = false; nav.Visible = false; content.Visible = false; arena.Visible = true
 	renderBattle()
 end

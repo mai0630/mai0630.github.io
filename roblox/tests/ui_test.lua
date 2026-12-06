@@ -160,6 +160,30 @@ local r2, s2 = playBattle("上級", "星と月夜")
 print("battle2", r2, s2)
 
 assert(TUT, "tutorial hint shown")
+-- ずる対策：画面から「勝った」と送ってもコインは増えない
+local api = game:GetService("ReplicatedStorage"):FindFirstChild("Api")
+local before = M.store.data.u_1 and M.store.data.u_1.coins
+local cheat = api:InvokeServer("battleEnd", "win", { kos = 20 })
+assert(cheat.err, "battleEnd must be gone")
+local act = game:GetService("ReplicatedStorage"):FindFirstChild("BattleAct")
+act:FireServer("attack", 1) -- バトル中でないときは何もおきない
+noErr("cheat")
+-- 降参するとコインなし
+local function coinsNow() for _, t in ipairs(M.texts(gui)) do local n = t:match("^💰 (%d+)") if n then return tonumber(n) end end end
+local c0 = coinsNow()
+M.click(M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text == "⚔️ バトル" end)[1])
+M.click(btn("バトル開始")); noErr("start 3")
+for _ = 1, 4 do
+	local arena; for _, f in ipairs(M.find(gui, function(c) return c.ZIndex == 20 and c.ClassName == "Frame" end)) do arena = f end
+	local sf = M.find(arena, function(c) return c.ClassName == "ScrollingFrame" end)[1]
+	for _, h in ipairs(sf._children) do if h.ClassName == "TextButton" then local st = h:FindFirstChildOfClass("UIStroke"); if st and st.Thickness == 3 then M.click(h); break end end end
+end
+M.click(btn("準備完了")); M.runDelayed()
+M.click(btn("降参")); M.click(btn("もう一度で降参")); M.runDelayed(); noErr("surrender")
+assert(has("DEFEAT"), "surrender defeat")
+M.click(btn("もどる"))
+assert(coinsNow() == c0, "no coins for surrender")
+print("surrender ok", c0)
 -- コインとセーブ
 local coinText
 for _, t in ipairs(M.texts(gui)) do if t:find("^💰 %d") then coinText = t end end
@@ -167,7 +191,7 @@ print("coins", coinText)
 game:GetService("Players").PlayerRemoving:Fire(M.player)
 local saved = M.store.data.u_1
 for k, v in pairs(M.store.data) do print("key", k, v.coins, v.stats and v.stats.battles) end
-assert(saved and saved.stats.battles == 2, "saved data")
+assert(saved and saved.stats.battles == 3, "saved data")
 print("saved coins", saved.coins, "packs", saved.stats.packs, "wins", saved.stats.wins)
 noErr("end")
 print("sounds played", #M.played)

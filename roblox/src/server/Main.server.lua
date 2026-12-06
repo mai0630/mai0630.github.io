@@ -6,10 +6,19 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local D = require(Shared:WaitForChild("CardData"))
 local C = require(Shared:WaitForChild("Config"))
+local Battle = require(Shared:WaitForChild("Battle"))
+Battle.init(D, C)
 
 local api = Instance.new("RemoteFunction")
 api.Name = "Api"
 api.Parent = ReplicatedStorage
+-- バトル：画面からは「何をしたか」だけ届き、計算はすべてサーバーで行う
+local battleAct = Instance.new("RemoteEvent")
+battleAct.Name = "BattleAct"
+battleAct.Parent = ReplicatedStorage
+local battleState = Instance.new("RemoteEvent")
+battleState.Name = "BattleState"
+battleState.Parent = ReplicatedStorage
 
 local store
 local okStore = pcall(function() store = DataStoreService:GetDataStore("GenjuSave_v1") end)
@@ -17,7 +26,7 @@ if not okStore then store = nil end
 
 local profiles = {}  -- [player] = データ
 local dirty = {}
-local battles = {}   -- [player] = { diff, t }
+local battles = {}   -- [player] = { B, diff, t, running, rewarded }
 local rand = Random.new()
 local function rng(n) if n then return rand:NextInteger(1, n) end return rand:NextNumber() end
 
@@ -177,23 +186,41 @@ function actions.exchange(player, p, id)
 	return { id = id }
 end
 
-function actions.battleStart(player, p, diff)
-	if not D.diffs[diff] then return { err = "?" } end
-	dailyCheck(p)
-	battles[player] = { diff = diff, t = os.clock() }
-	p.stats.battles = (p.stats.battles or 0) + 1
-	p.daily.battles = (p.daily.battles or 0) + 1
-	dirty[player] = true
-	return {}
+-- 画面に送る盤面（山札・相手の手札の中身は送らない）
+local function monSnap(m)
+	if not m then return nil end
+	return { uid = m.uid, id = m.id, hp = m.hp, en = table.clone(m.en), placed = m.placed }
+end
+local function zeros(n) local o = {} for i = 1, n do o[i] = 0 end return o end
+local function sideSnap(s, showHand)
+	local bench = {}
+	for i, m in ipairs(s.bench) do bench[i] = monSnap(m) end
+	return { name = s.name, points = s.points, energy = s.energy, retreated = s.retreated, boost = s.boost, guard = s.guard,
+		freeRt = s.freeRt, types = table.clone(s.types), active = monSnap(s.active), bench = bench,
+		deck = zeros(#s.deck), hand = showHand and table.clone(s.hand) or zeros(#s.hand) }
+end
+local function snapshot(B)
+	local ko = {}
+	for uid in pairs(B.koUids or {}) do table.insert(ko, uid) end
+	local pops = {}
+	for i, p in ipairs(B.pops) do pops[i] = { uid = p.uid, text = p.text, heal = p.heal } end
+	return { d = B.d, turn = B.turn, cur = B.cur, phase = B.phase, mode = B.mode, busy = B.busy, log = B.log, first = B.first,
+		result = B.result, surrendered = B.surrendered, pops = pops, ko = ko, attacker = B.attacker, flash = B.flash,
+		kos = B.kos, me = sideSnap(B.me, true), cpu = sideSnap(B.cpu, false) }
+end
+local function sendState(player, B, extra)
+	local snap = snapshot(B)
+	if extra then for k, v in pairs(extra) do snap[k] = v end end
+	B.pops = {}; B.flash = nil
+	battleState:FireClient(player, snap)
 end
 
--- 結果：win / lose / draw / surrender
-function actions.battleEnd(player, p, res, info)
-	local b = battles[player]
-	battles[player] = nil
-	if not b then return { coin = 0 } end
+-- バトルのごほうび（サーバーが見ていた結果だけで決める）
+local function battleReward(player, p, b)
+	local B = b.B
 	dailyCheck(p)
 	local coin, first = 0, false
+	local res = B.surrendered and "surrender" or B.result
 	local long = os.clock() - b.t >= 20 -- あまりに早い終了にはコインなし
 	if res == "win" and long then
 		first = p.daily.wins == 0
@@ -204,17 +231,110 @@ function actions.battleEnd(player, p, res, info)
 	elseif (res == "lose" or res == "draw") and long then
 		coin = C.COIN_LOSE
 	end
-	-- バトル中の記録（画面から送られてくるので、ありえる範囲におさめる）
-	local function num(k, mx) local v = type(info) == "table" and tonumber(info[k]) or 0; return math.clamp(math.floor(v or 0), 0, mx) end
-	local kos = num("kos", 20)
+	local kos = B.kos or 0
 	p.stats.kos = (p.stats.kos or 0) + kos
 	p.daily.kos = (p.daily.kos or 0) + kos
-	p.stats.awakens = (p.stats.awakens or 0) + num("awakens", 10)
-	p.stats.items = (p.stats.items or 0) + num("items", 20)
+	p.stats.awakens = (p.stats.awakens or 0) + (B.awakens or 0)
+	p.stats.items = (p.stats.items or 0) + (B.items or 0)
 	p.coins = p.coins + coin
 	dirty[player] = true
 	return { coin = coin, first = first }
 end
+
+-- バトル開始：デッキはサーバーが持っているデータから決める
+-- deckKey = "my"（マイデッキ）か レンタルデッキの名前
+function actions.battleStart(player, p, diff, deckKey)
+	if not D.diffs[diff] then return { err = "?" } end
+	local deck
+	if deckKey == "my" then
+		if p.deck and C.deckProblem(D, p.deck, p.cards) == nil then deck = p.deck else deck = C.autoDeck(D, p.cards) end
+		if not deck then return { err = "マイデッキが作れません" } end
+	else
+		local r = D.rental[deckKey] or D.rental.blaze
+		deck = { cards = r.cards, types = r.types }
+	end
+	dailyCheck(p)
+	p.stats.battles = (p.stats.battles or 0) + 1
+	p.daily.battles = (p.daily.battles or 0) + 1
+	dirty[player] = true
+	local b = { diff = diff, t = os.clock(), running = false, rewarded = false }
+	b.B = Battle.new({ myCards = deck.cards, myTypes = deck.types, diff = diff, rng = rng,
+		step = function(B, sec)
+			if battles[player] ~= b then error("battle closed") end
+			sendState(player, B)
+			if sec and sec > 0 then task.wait(sec) end
+		end })
+	battles[player] = b
+	return { ok = true, snap = snapshot(b.B) }
+end
+
+local function idxOf(t, x) for i, v in ipairs(t) do if v == x then return i end end return nil end
+local function findMine(B, uid)
+	if B.me.active and B.me.active.uid == uid then return B.me.active end
+	for _, m in ipairs(B.me.bench) do if m.uid == uid then return m end end
+	return nil
+end
+
+local acts = {}
+acts.ready = function(B) Battle.beginPlay(B) end
+acts.play = function(B, i) Battle.playBasic(B, i) end
+acts.energy = function(B, uid)
+	local m = findMine(B, uid)
+	if m then Battle.attachEnergy(B, m) end
+end
+acts.retreat = function(B, i) if Battle.myTurn(B) and not B.mode then Battle.retreatTo(B, i) end end
+acts.replace = function(B, i) Battle.replaceWith(B, i) end
+acts.awaken = function(B, hidx, uid)
+	local m, id = findMine(B, uid), B.me.hand[hidx]
+	if Battle.myTurn(B) and not B.mode and m and id and Battle.canAwakenOn(B, m, id) then Battle.awaken(B, "me", m, hidx) end
+end
+acts.item = function(B, i)
+	local id = B.me.hand[i]
+	if id and D.cards[id].item and D.cards[id].fx ~= "swap" then Battle.useItem(B, i) end
+end
+acts.swap = function(B, i, bidx)
+	local id = B.me.hand[i]
+	if not (id and D.cards[id].item and D.cards[id].fx == "swap" and B.cpu.bench[bidx]) then return end
+	if Battle.useItem(B, i) and B.mode == "swapOpp" then
+		if not Battle.swapOpp(B, bidx) then B.mode = nil; B.pendingIdx = nil end
+	end
+end
+acts.attack = function(B, i) Battle.attack(B, i) end
+acts["end"] = function(B) Battle.endTurn(B) end
+
+local function afterAct(player, b)
+	local B = b.B
+	if B.phase == "over" and not b.rewarded then
+		b.rewarded = true
+		local p = profiles[player]
+		local rw = p and battleReward(player, p, b) or { coin = 0 }
+		rw.profile = p and view(p)
+		battles[player] = nil
+		sendState(player, B, { reward = rw })
+	else
+		sendState(player, B)
+	end
+end
+
+battleAct.OnServerEvent:Connect(function(player, action, a1, a2)
+	local b = battles[player]
+	if not b or type(action) ~= "string" then return end
+	if action == "surrender" then
+		if b.running then b.quit = true return end
+		Battle.surrender(b.B)
+		return afterAct(player, b)
+	end
+	if b.running then return end -- 相手のターン中など。盤面はそのうち届く
+	local f = acts[action]
+	if not f or b.B.phase == "over" then return sendState(player, b.B) end
+	b.running = true
+	local ok, err = pcall(f, b.B, tonumber(a1), tonumber(a2))
+	b.running = false
+	if battles[player] ~= b then return end
+	if not ok and not tostring(err):find("battle closed", 1, true) then warn("[genju] battle " .. tostring(err)) end
+	if b.quit and b.B.phase ~= "over" then Battle.surrender(b.B) end
+	afterAct(player, b)
+end)
 
 api.OnServerInvoke = function(player, action, arg1, arg2)
 	local p = profiles[player]
