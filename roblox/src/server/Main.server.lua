@@ -32,7 +32,8 @@ local profiles = {}  -- [player] = データ
 local dirty = {}
 local battles = {}   -- [player] = { B, diff, t, running, rewarded }
 local tradeOf = {}   -- [player] = いま開いているトレード
-local requests = {}  -- [申し込まれた人] = { from, t }
+local requests = {}  -- [申し込まれた人] = { from, t, kind, deck }
+local function pnameOf(pl) if pl.DisplayName and pl.DisplayName ~= pl.Name then return pl.DisplayName .. "(@" .. pl.Name .. ")" end return pl.Name end
 local rand = Random.new()
 local function rng(n) if n then return rand:NextInteger(1, n) end return rand:NextNumber() end
 
@@ -41,7 +42,7 @@ local function fresh()
 		cards = {}, coins = C.START_COINS,
 		packBase = os.time() - C.PACK_INTERVAL * C.PACK_MAX,
 		stats = { wins = 0, battles = 0, packs = 0, kos = 0, loginDays = 0, awakens = 0, items = 0, dw = { easy = 0, mid = 0, hard = 0 } },
-		daily = { date = "", wins = 0, battles = 0, packs = 0, kos = 0, trades = 0, claimed = {} },
+		daily = { date = "", wins = 0, battles = 0, packs = 0, kos = 0, trades = 0, gifts = 0, pvp = 0, claimed = {} },
 		pity = { sr = 0, ssr = 0 },
 		tickets = { prem = 0 },
 		claimed = {},
@@ -100,7 +101,7 @@ end
 local function dailyCheck(p)
 	local t = C.today()
 	if p.daily.date ~= t then
-		p.daily = { date = t, wins = 0, battles = 0, packs = 0, kos = 0, trades = 0, claimed = {} }
+		p.daily = { date = t, wins = 0, battles = 0, packs = 0, kos = 0, trades = 0, gifts = 0, pvp = 0, claimed = {} }
 		p.stats.loginDays = (p.stats.loginDays or 0) + 1
 	end
 end
@@ -207,30 +208,52 @@ local function sideSnap(s, showHand)
 		freeRt = s.freeRt, types = table.clone(s.types), active = monSnap(s.active), bench = bench,
 		deck = zeros(#s.deck), hand = showHand and table.clone(s.hand) or zeros(#s.hand) }
 end
-local function snapshot(B)
+-- viewer = "p1" / "p2"（CPU戦はいつも p1）
+local function snapshot(B, viewer)
+	viewer = viewer or "p1"
+	local flipped = (B.view or "p1") ~= viewer
+	local me, op, cur, result, kos = B.me, B.cpu, B.cur, B.result, B.kos
+	if flipped then me, op = op, me; cur = Battle.flipW(cur); result = result and (Battle.RFLIP[result] or result); kos = B.kosO end
+	local mode = B.mode
+	if B.pvp and cur ~= "me" then mode = nil end -- 相手が選んでいる最中
+	local log = B.log
+	if B.pvp and B.phase ~= "setup" and (B.logBy or "p1") ~= viewer then log = Battle.otherLog(log) end
 	local ko = {}
 	for uid in pairs(B.koUids or {}) do table.insert(ko, uid) end
 	local pops = {}
 	for i, p in ipairs(B.pops) do pops[i] = { uid = p.uid, text = p.text, heal = p.heal } end
-	return { d = B.d, turn = B.turn, cur = B.cur, phase = B.phase, mode = B.mode, busy = B.busy, log = B.log, first = B.first,
-		result = B.result, surrendered = B.surrendered, pops = pops, ko = ko, attacker = B.attacker, flash = B.flash,
-		kos = B.kos, me = sideSnap(B.me, true), cpu = sideSnap(B.cpu, false) }
+	return { d = B.d, pvp = B.pvp, turn = B.turn, cur = cur, phase = B.phase, mode = mode, busy = B.busy, log = log,
+		result = result, pops = pops, ko = ko, attacker = B.attacker, flash = B.flash, kos = kos,
+		readyMe = B.ready and B.ready[viewer] or nil, readyOpp = B.ready and B.ready[Battle.otherView(viewer)] or nil,
+		me = sideSnap(me, true), cpu = sideSnap(op, false) }
 end
-local function sendState(player, B, extra)
-	local snap = snapshot(B)
-	if extra then for k, v in pairs(extra) do snap[k] = v end end
+local function viewOf(b, pl) return (b.p2 == pl) and "p2" or "p1" end
+local function membersOf(b) if b.pvp then return { b.p1, b.p2 } end return { b.p1 } end
+local function broadcast(b, extraFor)
+	local B = b.B
+	for _, pl in ipairs(membersOf(b)) do
+		local snap = snapshot(B, viewOf(b, pl))
+		if b.pvp then snap.timeLeft = math.max(0, math.floor((b.deadline or 0) - os.clock())) end
+		local extra = extraFor and extraFor[pl]
+		if extra then for k, v in pairs(extra) do snap[k] = v end end
+		if battles[pl] == b or extra then pcall(function() battleState:FireClient(pl, snap) end) end
+	end
 	B.pops = {}; B.flash = nil
-	battleState:FireClient(player, snap)
 end
 
 -- バトルのごほうび（サーバーが見ていた結果だけで決める）
-local function battleReward(player, p, b)
-	local B = b.B
+local function battleReward(player, p, b, res, kos, awakens, items)
 	dailyCheck(p)
 	local coin, first = 0, false
-	local res = B.surrendered and "surrender" or B.result
 	local long = os.clock() - b.t >= 20 -- あまりに早い終了にはコインなし
-	if res == "win" and long then
+	if b.pvp then
+		-- 対人戦：別アカウントでのかせぎ防止に、ごほうびは1日3回まで
+		if long and (p.daily.pvp or 0) < C.PVP_PER_DAY then
+			p.daily.pvp = (p.daily.pvp or 0) + 1
+			if res == "win" then coin = C.COIN_PVP_WIN; p.stats.wins = (p.stats.wins or 0) + 1; p.stats.pvpWins = (p.stats.pvpWins or 0) + 1
+			elseif res == "lose" or res == "draw" then coin = C.COIN_LOSE end
+		end
+	elseif res == "win" and long then
 		first = p.daily.wins == 0
 		coin = C.COIN_WIN[b.diff] + (first and C.COIN_FIRST_WIN or 0)
 		p.daily.wins = p.daily.wins + 1
@@ -239,60 +262,72 @@ local function battleReward(player, p, b)
 	elseif (res == "lose" or res == "draw") and long then
 		coin = C.COIN_LOSE
 	end
-	local kos = B.kos or 0
-	p.stats.kos = (p.stats.kos or 0) + kos
-	p.daily.kos = (p.daily.kos or 0) + kos
-	p.stats.awakens = (p.stats.awakens or 0) + (B.awakens or 0)
-	p.stats.items = (p.stats.items or 0) + (B.items or 0)
+	p.stats.kos = (p.stats.kos or 0) + (kos or 0)
+	p.daily.kos = (p.daily.kos or 0) + (kos or 0)
+	p.stats.awakens = (p.stats.awakens or 0) + (awakens or 0)
+	p.stats.items = (p.stats.items or 0) + (items or 0)
 	p.coins = p.coins + coin
 	dirty[player] = true
-	return { coin = coin, first = first }
+	return { coin = coin, first = first, pvpLeft = b.pvp and math.max(0, C.PVP_PER_DAY - (p.daily.pvp or 0)) or nil }
 end
 
--- バトル開始：デッキはサーバーが持っているデータから決める
--- deckKey = "my"（マイデッキ）か レンタルデッキの名前
-function actions.battleStart(player, p, diff, deckKey)
-	if not D.diffs[diff] then return { err = "?" } end
-	if tradeOf[player] then return { err = "トレード中はバトルできません" } end
-	local deck
+-- デッキはサーバーが持っているデータから決める。deckKey = "my"（マイデッキ）か レンタルデッキの名前
+local function resolveDeck(p, deckKey)
 	if deckKey == "my" then
-		if p.deck and C.deckProblem(D, p.deck, p.cards) == nil then deck = p.deck else deck = C.autoDeck(D, p.cards) end
-		if not deck then return { err = "マイデッキが作れません" } end
-	else
-		local r = D.rental[deckKey] or D.rental.blaze
-		deck = { cards = r.cards, types = r.types }
+		if p.deck and C.deckProblem(D, p.deck, p.cards) == nil then return p.deck end
+		return C.autoDeck(D, p.cards)
 	end
+	local r = D.rental[deckKey] or D.rental.blaze
+	return { cards = r.cards, types = r.types }
+end
+local function countBattle(player, p)
 	dailyCheck(p)
 	p.stats.battles = (p.stats.battles or 0) + 1
 	p.daily.battles = (p.daily.battles or 0) + 1
 	dirty[player] = true
-	local b = { diff = diff, t = os.clock(), running = false, rewarded = false }
-	b.B = Battle.new({ myCards = deck.cards, myTypes = deck.types, diff = diff, rng = rng,
-		step = function(B, sec)
-			if battles[player] ~= b then error("battle closed") end
-			sendState(player, B)
-			if sec and sec > 0 then task.wait(sec) end
-		end })
+end
+local function stepFor(b)
+	return function(B, sec)
+		if battles[b.p1] ~= b then error("battle closed") end
+		broadcast(b)
+		if sec and sec > 0 then task.wait(sec) end
+	end
+end
+
+function actions.battleStart(player, p, diff, deckKey)
+	if not D.diffs[diff] then return { err = "?" } end
+	if tradeOf[player] then return { err = "トレード中はバトルできません" } end
+	if battles[player] and battles[player].pvp then return { err = "対戦中です" } end
+	local deck = resolveDeck(p, deckKey)
+	if not deck then return { err = "マイデッキが作れません" } end
+	countBattle(player, p)
+	local b = { diff = diff, t = os.clock(), running = false, rewarded = false, p1 = player }
+	b.B = Battle.new({ myCards = deck.cards, myTypes = deck.types, diff = diff, rng = rng, step = stepFor(b) })
 	battles[player] = b
 	return { ok = true, snap = snapshot(b.B) }
 end
 
-local function idxOf(t, x) for i, v in ipairs(t) do if v == x then return i end end return nil end
 local function findMine(B, uid)
 	if B.me.active and B.me.active.uid == uid then return B.me.active end
 	for _, m in ipairs(B.me.bench) do if m.uid == uid then return m end end
 	return nil
 end
 
+-- 操作（B はいつも操作する人が me の向き）
 local acts = {}
-acts.ready = function(B) Battle.beginPlay(B) end
-acts.play = function(B, i) Battle.playBasic(B, i) end
+acts.ready = function(B, _, _, v)
+	if not B.pvp then return Battle.beginPlay(B) end
+	if B.phase ~= "setup" or not B.me.active then return end
+	B.ready[v] = true
+	if B.ready.p1 and B.ready.p2 then Battle.beginPlay(B) end
+end
+acts.play = function(B, i, _, v) if not (B.pvp and B.phase == "setup" and B.ready[v]) then Battle.playBasic(B, i) end end
 acts.energy = function(B, uid)
 	local m = findMine(B, uid)
 	if m then Battle.attachEnergy(B, m) end
 end
 acts.retreat = function(B, i) if Battle.myTurn(B) and not B.mode then Battle.retreatTo(B, i) end end
-acts.replace = function(B, i) Battle.replaceWith(B, i) end
+acts.replace = function(B, i) if B.cur == "me" then Battle.replaceWith(B, i) end end
 acts.awaken = function(B, hidx, uid)
 	local m, id = findMine(B, uid), B.me.hand[hidx]
 	if Battle.myTurn(B) and not B.mode and m and id and Battle.canAwakenOn(B, m, id) then Battle.awaken(B, "me", m, hidx) end
@@ -310,44 +345,115 @@ acts.swap = function(B, i, bidx)
 end
 acts.attack = function(B, i) Battle.attack(B, i) end
 acts["end"] = function(B) Battle.endTurn(B) end
+acts.surrender = function(B, _, _, v) Battle.surrender(B); B.quitBy = v end
 
-local function afterAct(player, b)
+-- pl の向きにして fn を動かす（対人戦の2人目は盤面を入れかえる）
+local function runAs(b, pl, fn, a1, a2)
 	local B = b.B
+	local v = viewOf(b, pl)
+	if B.pvp and B.view ~= v then Battle.mirror(B) end
+	b.running = true
+	local ok, err = pcall(fn, B, a1, a2, v)
+	b.running = false
+	if B.pvp and B.view ~= "p1" then Battle.mirror(B) end
+	if not ok and not tostring(err):find("battle closed", 1, true) then warn("[genju] battle " .. tostring(err)) end
+	if b.pvp then b.deadline = os.clock() + C.PVP_TURN_SEC end
+end
+
+local function afterAct(b)
+	local B = b.B
+	if b.quit and B.phase ~= "over" then local q = b.quit; b.quit = nil; runAs(b, q, acts.surrender) end
 	if B.phase == "over" and not b.rewarded then
 		b.rewarded = true
-		local p = profiles[player]
-		local rw = p and battleReward(player, p, b) or { coin = 0 }
-		rw.profile = p and view(p)
-		battles[player] = nil
-		sendState(player, B, { reward = rw })
+		local extra = {}
+		for _, pl in ipairs(membersOf(b)) do
+			local p = profiles[pl]
+			local v = viewOf(b, pl)
+			local res, kos, aw, it = B.result, B.kos, B.awakens, B.items
+			if v == "p2" then res = Battle.RFLIP[res] or res; kos, aw, it = B.kosO, B.awakensO, B.itemsO end
+			if (B.quitBy == v) or (not b.pvp and B.surrendered) then res = "surrender" end
+			local rw = p and battleReward(pl, p, b, res, kos, aw, it) or { coin = 0 }
+			rw.profile = p and view(p)
+			extra[pl] = { reward = rw }
+			if battles[pl] == b then battles[pl] = nil end
+		end
+		broadcast(b, extra)
 	else
-		sendState(player, B)
+		broadcast(b)
 	end
 end
 
 battleAct.OnServerEvent:Connect(function(player, action, a1, a2)
 	local b = battles[player]
 	if not b or type(action) ~= "string" then return end
-	if action == "surrender" then
-		if b.running then b.quit = true return end
-		Battle.surrender(b.B)
-		return afterAct(player, b)
-	end
+	if action == "surrender" and b.running then b.quit = player; return end
 	if b.running then return end -- 相手のターン中など。盤面はそのうち届く
 	local f = acts[action]
-	if not f or b.B.phase == "over" then return sendState(player, b.B) end
-	b.running = true
-	local ok, err = pcall(f, b.B, tonumber(a1), tonumber(a2))
-	b.running = false
-	if battles[player] ~= b then return end
-	if not ok and not tostring(err):find("battle closed", 1, true) then warn("[genju] battle " .. tostring(err)) end
-	if b.quit and b.B.phase ~= "over" then Battle.surrender(b.B) end
-	afterAct(player, b)
+	if not f or b.B.phase == "over" then return broadcast(b) end
+	runAs(b, player, f, tonumber(a1), tonumber(a2))
+	if battles[player] ~= b and not b.pvp then return end
+	afterAct(b)
 end)
+
+-- 対人戦：時間切れ（準備は自動、番はターン終了、入れかえはベンチの1体目）
+local function pvpTimeout(b)
+	local B = b.B
+	if B.phase == "setup" then
+		for _, pl in ipairs({ b.p1, b.p2 }) do
+			runAs(b, pl, function(B, _, _, v)
+				if B.ready[v] then return end
+				if not B.me.active then
+					for i, id in ipairs(B.me.hand) do if C.isBasic(D, id) then Battle.playBasic(B, i); break end end
+				end
+				acts.ready(B, nil, nil, v)
+			end)
+		end
+	elseif B.phase == "play" then
+		local pl = (B.cur == "me") and b.p1 or b.p2
+		runAs(b, pl, function(B)
+			if B.mode == "replace" then Battle.replaceWith(B, 1) else B.mode = nil; Battle.endTurn(B) end
+		end)
+	end
+	afterAct(b)
+end
+local function pvpTick()
+	local seen = {}
+	for _, b in pairs(battles) do
+		if b.pvp and not seen[b] then
+			seen[b] = true
+			if not b.running and b.B.phase ~= "over" and os.clock() > (b.deadline or 0) then pvpTimeout(b) end
+		end
+	end
+end
+task.spawn(function() while true do task.wait(1); pcall(pvpTick) end end)
+if _G.GENJU_TEST then _G.GENJU_TEST.pvpTick = pvpTick end
+
+local function startPvp(a, b2, deckA, deckB)
+	local pa, pb = profiles[a], profiles[b2]
+	local da, db = resolveDeck(pa, deckA), resolveDeck(pb, deckB)
+	if not da or not db then return "デッキが作れません" end
+	countBattle(a, pa); countBattle(b2, pb)
+	local b = { pvp = true, p1 = a, p2 = b2, t = os.clock(), running = false, rewarded = false, deadline = os.clock() + C.PVP_TURN_SEC }
+	b.B = Battle.newPvp({ cards1 = da.cards, types1 = da.types, name1 = pnameOf(a), cards2 = db.cards, types2 = db.types, name2 = pnameOf(b2), rng = rng, step = stepFor(b) })
+	battles[a] = b; battles[b2] = b
+	broadcast(b)
+	return nil
+end
+-- 対戦中に抜けたら、のこった人の勝ち
+local function leaveBattle(player)
+	local b = battles[player]
+	if not b then return end
+	if b.pvp and b.B.phase ~= "over" then
+		b.quit = player
+		if b.running then return end -- 動いている処理が終わったところで降参あつかい
+		afterAct(b)
+	end
+	battles[player] = nil
+end
 
 -- ---------- トレード（同じサーバーの人と） ----------
 local tradeSeq = 0
-local function pname(pl) if pl.DisplayName and pl.DisplayName ~= pl.Name then return pl.DisplayName .. "(@" .. pl.Name .. ")" end return pl.Name end
+local pname = pnameOf
 local function tradesLeft(p) dailyCheck(p); return C.TRADE_PER_DAY - (p.daily.trades or 0) end
 local function findPlayer(uid)
 	for _, pl in ipairs(Players:GetPlayers()) do if pl.UserId == uid then return pl end end
@@ -429,14 +535,14 @@ function actions.tradeRequest(player, p, uid)
 	if not accepts(target, player) then return { err = "その人はいまトレードを受け付けていません" } end
 	if tradeOf[target] or battles[target] then return { err = "その人はいまいそがしいようです" } end
 	if tradesLeft(profiles[target]) <= 0 then return { err = "その人は今日のトレード回数を使い切っています" } end
-	requests[target] = { from = player, t = os.clock() }
-	tradeEvt:FireClient(target, "request", { uid = player.UserId, name = pname(player) })
+	requests[target] = { from = player, t = os.clock(), kind = "trade" }
+	tradeEvt:FireClient(target, "request", { uid = player.UserId, name = pname(player), kind = "trade" })
 	return { ok = true }
 end
 function actions.tradeAnswer(player, p, uid, yes)
 	local r = requests[player]
 	requests[player] = nil
-	if not r or r.from.UserId ~= tonumber(uid) or os.clock() - r.t > 60 then return { err = "申し込みの時間が切れました" } end
+	if not r or r.kind ~= "trade" or r.from.UserId ~= tonumber(uid) or os.clock() - r.t > 60 then return { err = "申し込みの時間が切れました" } end
 	local from = r.from
 	if not yes then tradeEvt:FireClient(from, "declined", pname(player)); return {} end
 	local fp = profiles[from]
@@ -480,6 +586,135 @@ function actions.tradeCancel(player, p)
 	return {}
 end
 
+-- ---------- 対戦の申し込み（同じサーバーの人と） ----------
+local DECK_KEYS = { my = true, blaze = true, storm = true, night = true }
+function actions.pvpRequest(player, p, uid, deckKey)
+	local target = findPlayer(tonumber(uid))
+	if not target or target == player or not profiles[target] then return { err = "その人は見つかりません" } end
+	if battles[player] and battles[player].pvp then return { err = "対戦中です" } end
+	if tradeOf[player] then return { err = "トレード中です" } end
+	if not accepts(target, player) then return { err = "その人はいま申し込みを受け付けていません" } end
+	if tradeOf[target] or battles[target] then return { err = "その人はいまいそがしいようです" } end
+	if not resolveDeck(p, DECK_KEYS[deckKey] and deckKey or "blaze") then return { err = "デッキが作れません" } end
+	requests[target] = { from = player, t = os.clock(), kind = "battle", deck = DECK_KEYS[deckKey] and deckKey or "blaze" }
+	tradeEvt:FireClient(target, "request", { uid = player.UserId, name = pname(player), kind = "battle" })
+	return { ok = true }
+end
+function actions.pvpAnswer(player, p, uid, yes, deckKey)
+	local r = requests[player]
+	requests[player] = nil
+	if not r or r.kind ~= "battle" or r.from.UserId ~= tonumber(uid) or os.clock() - r.t > 60 then return { err = "申し込みの時間が切れました" } end
+	local from = r.from
+	if not yes then tradeEvt:FireClient(from, "declined", pname(player)); return {} end
+	if not profiles[from] or battles[from] or battles[player] or tradeOf[from] or tradeOf[player] then return { err = "対戦を始められませんでした" } end
+	local why = startPvp(from, player, r.deck, DECK_KEYS[deckKey] and deckKey or "blaze")
+	if why then return { err = why } end
+	return { ok = true }
+end
+
+-- ---------- フレンドへのプレゼント（1日1枚・ダブりだけ） ----------
+-- 相手がオフラインでも届くよう、プレゼントは「ポスト」用の DataStore に入れておく
+local mail
+pcall(function() mail = DataStoreService:GetDataStore("GenjuMail_v1") end)
+local friendCache = {} -- [player] = { t, list }
+local function friendsOf(player)
+	local c = friendCache[player]
+	if c and os.clock() - c.t < 60 then return c.list end
+	local list = {}
+	local ok = pcall(function()
+		local pages = Players:GetFriendsAsync(player.UserId)
+		for _ = 1, 4 do
+			for _, f in ipairs(pages:GetCurrentPage()) do
+				table.insert(list, { uid = f.Id, name = (f.DisplayName and f.DisplayName ~= f.Username) and (f.DisplayName .. "(@" .. f.Username .. ")") or f.Username, online = f.IsOnline })
+			end
+			if pages.IsFinished then break end
+			pages:AdvanceToNextPageAsync()
+		end
+	end)
+	if not ok then return c and c.list or {} end
+	friendCache[player] = { t = os.clock(), list = list }
+	return list
+end
+local function giftLog(p, e)
+	p.giftLog = p.giftLog or {}
+	table.insert(p.giftLog, 1, e)
+	while #p.giftLog > 20 do table.remove(p.giftLog) end
+end
+local function receiveGifts(player, list)
+	local p = profiles[player]
+	if not p or #list == 0 then return end
+	for _, g in ipairs(list) do
+		if D.cards[g.id] then
+			p.cards[g.id] = (p.cards[g.id] or 0) + 1
+			giftLog(p, { t = g.t, from = g.from, id = g.id })
+		end
+	end
+	p.stats.giftsGot = (p.stats.giftsGot or 0) + #list
+	dirty[player] = true
+	task.spawn(save, player)
+	tradeEvt:FireClient(player, "gifts", { list = list, profile = view(p) })
+end
+-- ポストからプレゼントを取り出す（取り出したら空にする）
+local function checkMail(player)
+	if not mail or not profiles[player] then return end
+	local got = {}
+	pcall(function()
+		mail:UpdateAsync("m_" .. player.UserId, function(old)
+			got = type(old) == "table" and old or {}
+			return {}
+		end)
+	end)
+	receiveGifts(player, got)
+end
+function actions.friends(player, p)
+	dailyCheck(p)
+	return { friends = friendsOf(player), left = C.GIFT_PER_DAY - (p.daily.gifts or 0), log = p.giftLog or {} }
+end
+function actions.gift(player, p, uid, id)
+	uid = tonumber(uid)
+	dailyCheck(p)
+	if (p.daily.gifts or 0) >= C.GIFT_PER_DAY then return { err = "プレゼントは1日" .. C.GIFT_PER_DAY .. "回までです" } end
+	if type(id) ~= "string" or not D.cards[id] then return { err = "?" } end
+	if (p.cards[id] or 0) < 2 then return { err = "プレゼントできるのはダブっているカードだけです" } end
+	local friend
+	for _, f in ipairs(friendsOf(player)) do if f.uid == uid then friend = f end end
+	if not friend then return { err = "フレンドにだけプレゼントできます" } end
+	p.cards[id] = p.cards[id] - 1
+	p.daily.gifts = (p.daily.gifts or 0) + 1
+	local g = { from = pname(player), id = id, t = os.time() }
+	local target = findPlayer(uid)
+	if target and profiles[target] then
+		receiveGifts(target, { g })
+	else
+		local ok, full = false, false
+		if mail then
+			ok = pcall(function()
+				mail:UpdateAsync("m_" .. uid, function(old)
+					old = type(old) == "table" and old or {}
+					if #old >= 30 then full = true; return nil end
+					table.insert(old, g)
+					return old
+				end)
+			end)
+		end
+		if not ok or full then
+			p.cards[id] = p.cards[id] + 1; p.daily.gifts = p.daily.gifts - 1 -- とどけられなかったので返す
+			return { err = full and "相手のポストがいっぱいです" or "送れませんでした。あとでためしてね" }
+		end
+	end
+	giftLog(p, { t = g.t, to = friend.name, id = id })
+	p.stats.giftsSent = (p.stats.giftsSent or 0) + 1
+	dirty[player] = true
+	task.spawn(save, player)
+	return { ok = true, to = friend.name }
+end
+task.spawn(function()
+	while true do
+		task.wait(60)
+		for _, pl in ipairs(Players:GetPlayers()) do task.spawn(checkMail, pl) end
+	end
+end)
+
 api.OnServerInvoke = function(player, action, arg1, arg2)
 	local p = profiles[player]
 	local t0 = os.clock()
@@ -496,11 +731,13 @@ end
 
 Players.PlayerAdded:Connect(function(player)
 	profiles[player] = load(player)
+	task.delay(5, checkMail, player) -- 画面の準備ができたころにプレゼントを確認
 end)
 for _, pl in ipairs(Players:GetPlayers()) do
 	task.spawn(function() profiles[pl] = load(pl) end)
 end
 Players.PlayerRemoving:Connect(function(player)
+	pcall(leaveBattle, player)
 	save(player)
 	if tradeOf[player] then closeTrade(tradeOf[player], "相手がいなくなりました") end
 	requests[player] = nil

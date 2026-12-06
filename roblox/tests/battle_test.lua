@@ -92,6 +92,64 @@ end
 print(string.format("games=%d win=%d lose=%d draw=%d avgTurns=%.1f awakens=%d items=%d swaps=%d", GAMES,
 	results.win or 0, results.lose or 0, results.draw or 0, totals.turns / GAMES, totals.awakens, totals.items, totals.swaps))
 
+-- 対人戦：2人ともランダムに動かす（2人目は向きを入れかえて操作）
+local function botMove(B)
+	local me = B.me
+	for k, id in ipairs(me.hand) do
+		if D.cards[id].from then
+			local t = Bt.awakenTargets(B, "me", id)[1]
+			if t then Bt.awaken(B, "me", t, k); return end
+		end
+	end
+	for k, id in ipairs(me.hand) do
+		if D.cards[id].item and not Bt.itemBlock(B, "me", id) and math.random() < 0.5 then
+			local ok = Bt.useItem(B, k)
+			if ok and B.mode == "swapOpp" then Bt.swapOpp(B, 1) end
+			if ok then return end
+		end
+	end
+	for k, id in ipairs(me.hand) do
+		if C.isBasic(D, id) and #me.bench < 3 then Bt.playBasic(B, k); return end
+	end
+	if me.energy then Bt.attachEnergy(B, me.active); return end
+	local atks = D.cards[me.active.id].atks
+	for k = #atks, 1, -1 do
+		if Bt.canPay(me.active.en, atks[k].cost) then Bt.attack(B, k); return end
+	end
+	Bt.endTurn(B)
+end
+local pv = {}
+for g = 1, math.floor(GAMES / 3) do
+	local r1, r2 = D.rental.blaze, D.rental[(g % 2 == 0) and "storm" or "night"]
+	local B = Bt.newPvp({ cards1 = r1.cards, types1 = r1.types, name1 = "A", cards2 = r2.cards, types2 = r2.types, name2 = "B", step = sane })
+	local function as(v, fn) if B.view ~= v then Bt.mirror(B) end fn(B); if B.view ~= "p1" then Bt.mirror(B) end end
+	for _, v in ipairs({ "p1", "p2" }) do
+		as(v, function(B)
+			local i = 1
+			while i <= #B.me.hand do if C.isBasic(D, B.me.hand[i]) and #B.me.bench < 2 then Bt.playBasic(B, i) else i = i + 1 end end
+			B.ready[v] = true
+		end)
+	end
+	as("p1", Bt.beginPlay)
+	local guard = 0
+	while B.phase ~= "over" do
+		guard = guard + 1
+		check(guard < 3000, "pvp stuck")
+		check(not B.busy, "pvp busy at rest")
+		local actor = (B.cur == "me") and "p1" or "p2"
+		as(actor, function(B)
+			check(B.cur == "me", "actor turn")
+			if B.mode == "replace" then check(Bt.replaceWith(B, math.random(#B.me.bench)), "pvp replace") else botMove(B) end
+		end)
+	end
+	check(B.view == "p1", "view restored")
+	pv[B.result] = (pv[B.result] or 0) + 1
+	-- 2人目から見た結果は逆
+	Bt.mirror(B); local r2v = B.result; Bt.mirror(B)
+	check(B.result == "draw" or Bt.RFLIP[B.result] == r2v, "mirror result")
+end
+print("pvp p1 win/lose/draw", pv.win or 0, pv.lose or 0, pv.draw or 0)
+
 -- パックとおまかせデッキ
 local rng = function(n) if n then return math.random(n) end return math.random() end
 local cnt = { N = 0, R = 0, SR = 0, SSR = 0 }

@@ -12,7 +12,7 @@ local function copy(t) local o = {} for i, v in ipairs(t) do o[i] = v end return
 local function indexOf(t, x) for i, v in ipairs(t) do if v == x then return i end end return nil end
 local function maxHp(m) return card(m.id).hp end
 
-local function log(B, text) B.log = text end
+local function log(B, text) B.log = text; B.logBy = B.view end
 local function step(B, sec) if B.step then B.step(B, sec or 0) end end
 local function pop(B, m, text, heal) table.insert(B.pops, { uid = m.uid, text = text, heal = heal }) end
 
@@ -86,6 +86,42 @@ function M.new(opts)
 	end
 	log(B, "手札からバトル場に出す幻獣を選んでね")
 	return B
+end
+
+-- ---------- 対人戦 ----------
+-- 盤面はいつも「me＝見ている人」の向きで計算する。2人目が操作するときは M.mirror で向きを入れかえる
+function M.newPvp(o)
+	local rng = o.rng or function(n) if n then return math.random(n) end return math.random() end
+	local B = { pvp = true, view = "p1", turn = 0, cur = nil, phase = "setup", mode = nil, busy = false, log = "", uid = 0, pops = {},
+		kos = 0, kosO = 0, awakens = 0, awakensO = 0, items = 0, itemsO = 0, rng = rng, step = o.step, ready = {} }
+	B.me = mkSide(B, o.name1, o.cards1, o.types1 or C.suggestTypes(D, o.cards1))
+	B.cpu = mkSide(B, o.name2, o.cards2, o.types2 or C.suggestTypes(D, o.cards2))
+	log(B, "手札からバトル場に出す幻獣を選んでね")
+	return B
+end
+local function flipW(w) if w == "me" then return "cpu" elseif w == "cpu" then return "me" end return w end
+M.flipW = flipW
+M.RFLIP = { win = "lose", lose = "win" }
+function M.otherView(v) return (v == "p1") and "p2" or "p1" end
+function M.mirror(B)
+	B.me, B.cpu = B.cpu, B.me
+	B.cur = flipW(B.cur); B.pendingNext = flipW(B.pendingNext); B.first = flipW(B.first)
+	if B.result then B.result = M.RFLIP[B.result] or B.result end
+	B.kos, B.kosO = B.kosO, B.kos
+	B.awakens, B.awakensO = B.awakensO, B.awakens
+	B.items, B.itemsO = B.itemsO, B.items
+	B.view = M.otherView(B.view)
+end
+-- 相手の向きで書かれた文を、自分の向きになおす
+function M.otherLog(text)
+	text = text or ""
+	if text == "" then return "" end
+	if text:find("^あなたのターン") then return "相手のターン…" end
+	if text:find("あなた", 1, true) or text:find("相手", 1, true) then
+		text = text:gsub("あなた", "\1"); text = text:gsub("相手", "あなた"); text = text:gsub("\1", "相手")
+		return text
+	end
+	return "相手：" .. text
 end
 
 function M.myTurn(B) return B.phase == "play" and B.cur == "me" and not B.busy end
@@ -165,6 +201,13 @@ local function startTurn(B, who)
 		log(B, "あなたのターン！" .. (s.energy and "\nエネルギーをタップしてつけよう" or ""))
 		step(B, 0)
 	else
+		if B.pvp then
+			-- 相手（人）の番：相手の向きのメッセージにして、操作を待つ
+			log(B, "あなたのターン！" .. (s.energy and "\nエネルギーをタップしてつけよう" or ""))
+			B.logBy = M.otherView(B.view)
+			step(B, 0)
+			return
+		end
 		log(B, "相手のターン…")
 		step(B, 0.6)
 		cpuTurn(B)
@@ -373,7 +416,12 @@ doAttack = function(B, who, i)
 		return finish(B, (who == "me") and "win" or "lose")
 	end
 	if not o.active then
-		if who == "me" then cpuReplace(B); step(B, 0.8)
+		if who == "me" and B.pvp then
+			B.mode = "replace"; B.pendingNext = "cpu"; B.busy = false; B.cur = "cpu"
+			log(B, B.log .. "\n相手がバトル場に出す幻獣を選んでいます")
+			step(B, 0)
+			return
+		elseif who == "me" then cpuReplace(B); step(B, 0.8)
 		else
 			B.mode = "replace"; B.pendingNext = "me"; B.busy = false; B.cur = "me"
 			log(B, B.log .. "\nベンチからバトル場に出す幻獣を選んでね")

@@ -241,6 +241,12 @@ function C.today(t)
 	return os.date("!%Y-%m-%d", (t or os.time()) + 9 * 3600) -- 日本時間の日付
 end
 
+-- ---------- 対人戦・プレゼント ----------
+C.PVP_PER_DAY = 3       -- 対人戦でコインがもらえるのは1日3回まで
+C.COIN_PVP_WIN = 40
+C.PVP_TURN_SEC = 60     -- 1回の操作の持ち時間（すぎると自動でターン終了）
+C.GIFT_PER_DAY = 1      -- フレンドへのプレゼントは1日1枚
+
 -- ---------- トレード ----------
 C.TRADE_MAX_CARDS = 5   -- 1回に出せる枚数
 C.TRADE_PER_DAY = 5     -- 1日の回数

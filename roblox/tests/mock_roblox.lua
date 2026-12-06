@@ -84,6 +84,11 @@ M.player = newInst("Player"); M.player.Name = "Tester"; M.player.UserId = 1
 local pg = newInst("PlayerGui"); pg.Name = "PlayerGui"; pg.Parent = M.player
 Players.LocalPlayer = M.player
 M.players = {}
+M.friendList = {} -- [uid] = { { Id, Username, DisplayName, IsOnline } }
+function Players:GetFriendsAsync(uid)
+	local list = M.friendList[uid] or {}
+	return { IsFinished = true, GetCurrentPage = function() return list end, AdvanceToNextPageAsync = function() end }
+end
 function Players:GetPlayers() local o = {} for _, p in ipairs(M.players) do table.insert(o, p) end return o end
 function M.newPlayer(name, uid) local p = newInst("Player"); p.Name = name; p.DisplayName = name; p.UserId = uid; return p end
 svc("TweenService").Create = function() return { Play = function() end } end
@@ -93,6 +98,7 @@ svc("SoundService").PlayLocalSound = function(_, snd) table.insert(M.played, snd
 local store = { data = {} }
 function store:GetAsync(k) return self.data[k] end
 function store:SetAsync(k, v) self.data[k] = v end
+function store:UpdateAsync(k, f) local v = f(self.data[k]); if v ~= nil then self.data[k] = v end end
 svc("DataStoreService").GetDataStore = function() return store end
 M.store = store
 

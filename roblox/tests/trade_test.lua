@@ -23,7 +23,7 @@ local function has(text) for _, t in ipairs(M.texts(gui)) do if t:find(text, 1, 
 local function btn(p) return M.button(gui, p) end
 
 -- トレードのページ
-M.click(M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text == "🤝 トレード" end)[1]); noErr("page")
+M.click(M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text == "🤝 みんな" end)[1]); noErr("page")
 check(has("同じサーバーの人") and has("Friend") and has("今日のこり 5回"), "trade page")
 
 -- 相手から申し込み → ことわる
@@ -33,7 +33,7 @@ M.click(btn("ことわる")); noErr("decline")
 check(not has("トレードの申し込み"), "banner hidden")
 
 -- こちらから申し込み → 相手が受ける
-M.click(btn("申し込む")); noErr("request")
+M.click(btn("🤝 トレード")); noErr("request")
 check(as2("tradeAnswer", 1, true).err == nil, "p2 accept")
 check(has("Friend とトレード"), "trade window")
 -- バトルはできない

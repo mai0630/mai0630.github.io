@@ -245,7 +245,7 @@ local function go(name)
 	for n, b in pairs(navButtons) do b.BackgroundColor3 = (n == name) and PURPLE or PANEL end
 	if name == "home" then renderHome() elseif name == "book" then renderBook() elseif name == "shop" then renderShop() elseif name == "quest" then renderQuests() elseif name == "deck" then renderDeck() elseif name == "trade" then renderTrade() else renderBattleSetup() end
 end
-local NAV = { { "home", "🏠 ホーム" }, { "shop", "💰 ショップ" }, { "book", "📖 図鑑" }, { "battle", "⚔️ バトル" }, { "quest", "📜 クエスト" }, { "trade", "🤝 トレード" } }
+local NAV = { { "home", "🏠 ホーム" }, { "shop", "💰 ショップ" }, { "book", "📖 図鑑" }, { "battle", "⚔️ バトル" }, { "quest", "📜 クエスト" }, { "trade", "🤝 みんな" } }
 for i, nb in ipairs(NAV) do
 	local b = place(button(nav, nb[2], PANEL, function() go(nb[1]) end, 20), 0.01 + (i - 1) * 0.1645, 0.12, 0.155, 0.76)
 	navButtons[nb[1]] = b
@@ -642,7 +642,12 @@ renderDeck = function()
 	setEnabled(sv, why == nil)
 end
 
--- ---------- トレード ----------
+-- ---------- トレード・対戦・プレゼント ----------
+local giftsArrived
+local function myDeckKey()
+	if deckSel and deckSel ~= "my" and D.rental[deckSel] then return deckSel end
+	return myDeckNow() and "my" or "blaze"
+end
 local tradeWin = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(18, 11, 46), BorderSizePixel = 0, Visible = false, ZIndex = 45, Active = true }, stage)
 local reqBar = place(make("Frame", { BackgroundColor3 = PANEL, Visible = false, ZIndex = 96 }, stage), 0.22, 0.12, 0.56, 0.16)
 corner(reqBar, 0.15); stroke(reqBar, GOLD, 2)
@@ -757,9 +762,16 @@ local function showRequest(data)
 	local mine = reqToken
 	clear(reqBar); reqBar.Visible = true
 	sfx("get")
-	place(label(reqBar, "🤝 " .. data.name .. " からトレードの申し込み", { TextColor3 = GOLD }, 24), 0.03, 0.06, 0.94, 0.4)
-	place(button(reqBar, "受ける", PURPLE, function() reqBar.Visible = false; call("tradeAnswer", data.uid, true) end, 22), 0.15, 0.52, 0.32, 0.4)
-	place(button(reqBar, "ことわる", GRAY, function() reqBar.Visible = false; call("tradeAnswer", data.uid, false) end, 22), 0.53, 0.52, 0.32, 0.4)
+	local isBattle = data.kind == "battle"
+	place(label(reqBar, (isBattle and "⚔️ " or "🤝 ") .. data.name .. (isBattle and " から対戦の申し込み" or " からトレードの申し込み"), { TextColor3 = GOLD }, 24), 0.03, 0.06, 0.94, 0.4)
+	place(button(reqBar, "受ける", PURPLE, function()
+		reqBar.Visible = false
+		if isBattle then call("pvpAnswer", data.uid, true, myDeckKey()) else call("tradeAnswer", data.uid, true) end
+	end, 22), 0.15, 0.52, 0.32, 0.4)
+	place(button(reqBar, "ことわる", GRAY, function()
+		reqBar.Visible = false
+		if isBattle then call("pvpAnswer", data.uid, false) else call("tradeAnswer", data.uid, false) end
+	end, 22), 0.53, 0.52, 0.32, 0.4)
 	task.delay(30, function() if reqToken == mine then reqBar.Visible = false end end)
 end
 
@@ -782,6 +794,77 @@ local function tradeDone(data)
 	local b = place(button(ov, "とじる", GOLD, function() closeOverlay(); if current == "trade" then renderTrade() end end, 26), 0.4, 0.84, 0.2, 0.11); b.ZIndex = 51
 end
 
+-- プレゼントが届いた
+giftsArrived = function(data)
+	if data.profile then P = data.profile; gotAt = os.clock() end
+	refreshTop()
+	local list = data.list or {}
+	if #list == 0 then return end
+	sfx("get")
+	if arena.Visible or overlay.Visible or tradeWin.Visible then toast("🎁 " .. list[1].from .. " からプレゼントが届きました！"); return end
+	local ov = openOverlay()
+	place(label(ov, "🎁 プレゼントが届いた！", { TextColor3 = GOLD, ZIndex = 51 }, 56), 0.2, 0.08, 0.6, 0.14)
+	local froms = {}
+	for _, g in ipairs(list) do if not table.find(froms, g.from) then table.insert(froms, g.from) end end
+	place(label(ov, table.concat(froms, "、") .. " から", { ZIndex = 51 }, 24), 0.2, 0.24, 0.6, 0.07)
+	local row = cardRow(ov, 0.1, 0.33, 0.8, 0.4); row.ZIndex = 51
+	for i, g in ipairs(list) do rowCard(row, g.id, i) end
+	local b = place(button(ov, "ありがとう！", GOLD, function() closeOverlay(); if current == "trade" then renderTrade() end end, 26), 0.38, 0.8, 0.24, 0.11); b.ZIndex = 51
+end
+
+-- フレンドにプレゼント（フレンド → カード → かくにん）
+local function giftModal(friend)
+	local res = call("friends")
+	if not res then return end
+	local ov = openOverlay()
+	local pnl = panel(ov, 0.08, 0.06, 0.84, 0.88); pnl.ZIndex = 51
+	local function close() closeOverlay(); if current == "trade" then renderTrade() end end
+	local x = place(button(pnl, "とじる", GRAY, close, 20), 0.8, 0.03, 0.17, 0.09); x.ZIndex = 52
+	if (res.left or 0) <= 0 then
+		place(label(pnl, "今日のプレゼントはもう送りました。また明日！", { ZIndex = 52 }, 26), 0.1, 0.4, 0.8, 0.12)
+		return
+	end
+	if not friend then
+		place(label(pnl, "🎁 だれにプレゼントする？（Roblox のフレンド）", { TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 52 }, 26), 0.04, 0.03, 0.74, 0.09)
+		local sf = place(make("ScrollingFrame", { BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 6, AutomaticCanvasSize = Enum.AutomaticSize.Y,
+			CanvasSize = UDim2.new(0, 0, 0, 0), ScrollingDirection = Enum.ScrollingDirection.Y, ZIndex = 52 }, pnl), 0.04, 0.15, 0.92, 0.8)
+		make("UIGridLayout", { CellSize = UDim2.new(0.31, 0, 0, 44), CellPadding = UDim2.new(0.02, 0, 0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, sf)
+		for i, f in ipairs(res.friends or {}) do
+			local b = button(sf, (f.online and "🟢 " or "") .. f.name, PURPLE, function() giftModal(f) end, 18)
+			b.LayoutOrder = (f.online and 0 or 1000) + i; b.ZIndex = 53
+		end
+		if #(res.friends or {}) == 0 then place(label(pnl, "Roblox のフレンドがいません", { TextColor3 = MUTED, ZIndex = 52 }, 22), 0.1, 0.4, 0.8, 0.1) end
+		return
+	end
+	place(label(pnl, "🎁 " .. friend.name .. " におくるカード（ダブりから1枚）", { TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 52 }, 24), 0.04, 0.03, 0.74, 0.09)
+	place(label(pnl, "相手がオフラインでも、次にあそんだときに届きます", { TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 52 }, 16), 0.04, 0.12, 0.9, 0.05)
+	local ids = {}
+	for id, n in pairs(P.cards) do if n >= 2 and D.cards[id] then table.insert(ids, id) end end
+	table.sort(ids, function(a, b) return D.cards[a].order < D.cards[b].order end)
+	if #ids == 0 then place(label(pnl, "ダブっているカードがありません", { TextColor3 = MUTED, ZIndex = 52 }, 22), 0.1, 0.4, 0.8, 0.1) end
+	local row = cardRow(pnl, 0.04, 0.2, 0.92, 0.42); row.ZIndex = 52
+	local pick
+	local info = place(label(pnl, "カードをえらんでね", { ZIndex = 52 }, 22), 0.04, 0.66, 0.92, 0.08)
+	local sendB = place(button(pnl, "おくる", GOLD, function()
+		if not pick then return end
+		local r = call("gift", friend.uid, pick)
+		if r and r.ok then
+			closeOverlay(); sfx("get"); toast("🎁 " .. (r.to or friend.name) .. " に " .. D.cards[pick].name .. " をおくりました！")
+			if current == "trade" then renderTrade() end
+		end
+	end, 24), 0.36, 0.78, 0.28, 0.12)
+	sendB.ZIndex = 52
+	setEnabled(sendB, false)
+	for i, id in ipairs(ids) do
+		local cf = rowCard(row, id, i); cf.ZIndex = 53
+		cf.Activated:Connect(function()
+			pick = id
+			info.Text = D.cards[id].name .. "（" .. D.cards[id].r .. "）を " .. friend.name .. " におくる？"
+			setEnabled(sendB, true)
+		end)
+	end
+end
+
 tradeEvt.OnClientEvent:Connect(function(kind, data)
 	if kind == "request" then showRequest(data)
 	elseif kind == "declined" then toast(tostring(data) .. " にことわられました")
@@ -789,7 +872,8 @@ tradeEvt.OnClientEvent:Connect(function(kind, data)
 	elseif kind == "closed" then
 		TV = nil; renderTradeWin(); toast(data or "トレードは終わりました")
 		if current == "trade" and content.Visible then renderTrade() end
-	elseif kind == "done" then tradeDone(data) end
+	elseif kind == "done" then tradeDone(data)
+	elseif kind == "gifts" then giftsArrived(data) end
 end)
 
 renderTrade = function()
@@ -807,22 +891,27 @@ renderTrade = function()
 	for i, pl in ipairs(info.players) do
 		if i > 6 then break end
 		local y = 0.15 + (i - 1) * 0.14
-		place(label(l, pl.name, { TextXAlignment = Enum.TextXAlignment.Left }, 20), 0.05, y, 0.55, 0.12)
+		place(label(l, pl.name, { TextXAlignment = Enum.TextXAlignment.Left }, 20), 0.05, y, 0.45, 0.12)
 		if pl.open and not pl.busy then
-			place(button(l, "申し込む", PURPLE, function()
+			place(button(l, "🤝 トレード", PURPLE, function()
 				local r = call("tradeRequest", pl.uid)
-				if r and r.ok then toast(pl.name .. " に申し込みました。返事を待っています…") end
-			end, 18), 0.62, y + 0.01, 0.33, 0.1)
+				if r and r.ok then toast(pl.name .. " にトレードを申し込みました。返事を待っています…") end
+			end, 16), 0.5, y + 0.01, 0.22, 0.1)
+			place(button(l, "⚔️ 対戦", RED, function()
+				local r = call("pvpRequest", pl.uid, myDeckKey())
+				if r and r.ok then toast(pl.name .. " に対戦を申し込みました。返事を待っています…") end
+			end, 16), 0.74, y + 0.01, 0.21, 0.1)
 		else
-			place(label(l, pl.busy and "いそがしい" or "受け付けていません", { TextColor3 = MUTED }, 16), 0.62, y, 0.33, 0.12)
+			place(label(l, pl.busy and "いそがしい" or "受け付けていません", { TextColor3 = MUTED }, 16), 0.55, y, 0.4, 0.12)
 		end
 	end
 	local r = panel(tradePage, 0.51, 0, 0.49, 1)
 	place(label(r, "トレード", { TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left }, 28), 0.05, 0.03, 0.4, 0.1)
 	place(label(r, "今日のこり " .. math.max(0, info.left) .. "回", { TextXAlignment = Enum.TextXAlignment.Right }, 22), 0.5, 0.03, 0.45, 0.1)
-	place(label(r, "・同じサーバーの人とカードを交換できます\n・出せるのはダブっているカードだけ（最後の1枚は出せません）\n・1回" .. C.TRADE_MAX_CARDS .. "枚まで、1日" .. C.TRADE_PER_DAY .. "回まで\n・2人ともOKすると" .. C.TRADE_CONFIRM .. "秒後に成立。とちゅうでカードを変えるとやり直し",
-		{ TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top }, 17), 0.05, 0.14, 0.9, 0.24)
-	place(label(r, "申し込みの受け付け", { TextXAlignment = Enum.TextXAlignment.Left }, 20), 0.05, 0.4, 0.9, 0.07)
+	place(label(r, "・トレード：ダブっているカードだけ、1回" .. C.TRADE_MAX_CARDS .. "枚・1日" .. C.TRADE_PER_DAY .. "回まで。2人ともOKすると" .. C.TRADE_CONFIRM .. "秒後に成立\n・対戦：勝つと💰" .. C.COIN_PVP_WIN .. "（コインは1日" .. C.PVP_PER_DAY .. "回まで）。使うデッキはバトル画面でえらんだもの",
+		{ TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top }, 16), 0.05, 0.13, 0.9, 0.17)
+	place(button(r, "🎁 フレンドにプレゼント（1日1枚）", GOLD, function() giftModal() end, 18), 0.05, 0.31, 0.9, 0.08)
+	place(label(r, "申し込みの受け付け（トレード・対戦）", { TextXAlignment = Enum.TextXAlignment.Left }, 18), 0.05, 0.41, 0.9, 0.06)
 	local mode = P.tradeMode or "all"
 	for i, m in ipairs(MODES) do
 		local b = place(button(r, m[2], (mode == m[1]) and PURPLE or PANEL, function()
@@ -831,7 +920,7 @@ renderTrade = function()
 		end, 18), 0.05 + (i - 1) * 0.31, 0.48, 0.28, 0.09)
 		stroke(b, (mode == m[1]) and GOLD or LINE, 2)
 	end
-	place(label(r, "最近のトレード", { TextXAlignment = Enum.TextXAlignment.Left }, 20), 0.05, 0.6, 0.9, 0.07)
+	place(label(r, "最近のトレード", { TextXAlignment = Enum.TextXAlignment.Left }, 18), 0.05, 0.6, 0.9, 0.07)
 	local lines = {}
 	for i, e in ipairs(info.log or {}) do
 		if i > 4 then break end
@@ -876,6 +965,14 @@ end
 -- ---------- バトル ----------
 local B
 local monWidgets = {}
+local timerL
+local function updTimer()
+	if not (B and B.pvp and timerL and B.phase ~= "over") then return end
+	local left = math.max(0, math.floor((B.timeLeft or 0) - (os.clock() - (B.recvAt or os.clock()))))
+	local who = (B.phase == "setup") and "準備" or ((B.cur == "me") and "あなたの番" or "相手の番")
+	timerL.Text = "⏱ " .. who .. " のこり" .. left .. "秒"
+	timerL.TextColor3 = (left <= 10) and RED or MUTED
+end
 local acting = false
 local actToken
 local renderBattle
@@ -966,7 +1063,7 @@ local function sideInfo(s, x, y, w, h, isCpu)
 	local p = panel(arena, x, y, w, h); p.ZIndex = 21
 	local dots = ""
 	for i = 1, 3 do dots = dots .. ((i <= s.points) and "●" or "○") end
-	place(label(p, (isCpu and (D.diffs[B.d].n .. " ") or "") .. s.name, { TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 22 }, 20), 0.06, 0.05, 0.9, 0.28)
+	place(label(p, ((isCpu and not B.pvp) and (D.diffs[B.d].n .. " ") or "") .. s.name, { TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 22 }, 20), 0.06, 0.05, 0.9, 0.28)
 	place(label(p, dots, { TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 22 }, 30), 0.06, 0.33, 0.5, 0.3)
 	local stt = {}
 	if s.boost > 0 then table.insert(stt, "⚔️+" .. s.boost) end
@@ -989,15 +1086,25 @@ local function finishBattle(out)
 		place(label(ov, "💰 +" .. coin, { TextColor3 = GOLD, ZIndex = 51 }, 50), 0.3, 0.46, 0.4, 0.11)
 		if out.first then place(label(ov, "今日はじめての勝利ボーナス +" .. C.COIN_FIRST_WIN .. "！", { TextColor3 = MUTED, ZIndex = 51 }, 22), 0.25, 0.57, 0.5, 0.06) end
 	end
-	local b1 = place(button(ov, "もう一度", PURPLE, function() closeOverlay(); startBattle() end, 26), 0.28, 0.7, 0.2, 0.11); b1.ZIndex = 51
+	local pvp = B.pvp
+	if pvp and coin == 0 and out.pvpLeft == 0 then
+		place(label(ov, "今日の対戦のコインはおしまい（また明日）", { TextColor3 = MUTED, ZIndex = 51 }, 20), 0.25, 0.57, 0.5, 0.06)
+	end
+	if not pvp then
+		local b1 = place(button(ov, "もう一度", PURPLE, function() closeOverlay(); startBattle() end, 26), 0.28, 0.7, 0.2, 0.11); b1.ZIndex = 51
+	end
 	local b2 = place(button(ov, "もどる", GOLD, function()
-		closeOverlay(); arena.Visible = false; topbar.Visible = true; nav.Visible = true; content.Visible = true; B = nil; go("battle")
-	end, 26), 0.52, 0.7, 0.2, 0.11); b2.ZIndex = 51
+		closeOverlay(); arena.Visible = false; topbar.Visible = true; nav.Visible = true; content.Visible = true; B = nil; go(pvp and "trade" or "battle")
+	end, 26), pvp and 0.4 or 0.52, 0.7, 0.2, 0.11); b2.ZIndex = 51
 end
 
 renderBattle = function()
 	if not B then return end
-	clear(arena); monWidgets = {}
+	clear(arena); monWidgets = {}; timerL = nil
+	if B.pvp and B.phase ~= "over" then
+		timerL = place(label(arena, "", { ZIndex = 22, TextXAlignment = Enum.TextXAlignment.Right }, 18), 0.7, 0.02, 0.29, 0.05)
+		updTimer()
+	end
 	local me, cpu = B.me, B.cpu
 	local myTurn = Battle.myTurn(B)
 	-- 相手
@@ -1031,8 +1138,13 @@ renderBattle = function()
 	-- 右側：操作
 	local rx, rw = 0.63, 0.36
 	if B.phase == "setup" then
-		local rb = place(button(arena, "準備完了！", GOLD, function() send("ready") end, 30), rx, 0.45, rw, 0.12); rb.ZIndex = 22
-		setEnabled(rb, me.active ~= nil)
+		if B.pvp and B.readyMe then
+			place(label(arena, "相手の準備を待っています…", { ZIndex = 22, TextColor3 = MUTED }, 24), rx, 0.45, rw, 0.12)
+		else
+			local rb = place(button(arena, "準備完了！", GOLD, function() send("ready") end, 30), rx, 0.45, rw, 0.12); rb.ZIndex = 22
+			setEnabled(rb, me.active ~= nil)
+			if B.pvp and B.readyOpp then place(label(arena, "相手は準備できました", { ZIndex = 22, TextColor3 = MUTED }, 18), rx, 0.58, rw, 0.06) end
+		end
 	elseif B.mode then
 		if B.mode ~= "replace" then
 			local cb = place(button(arena, "キャンセル", GRAY, function() B.mode = nil; B.pendingIdx = nil; B.log = ""; renderBattle() end, 22), rx + 0.08, 0.6, rw - 0.16, 0.09); cb.ZIndex = 22
@@ -1082,7 +1194,7 @@ renderBattle = function()
 		local can = false
 		if c.item then can = myTurn and not B.mode and Battle.itemBlock(B, "me", id) == nil
 		elseif c.from then can = myTurn and not B.mode and #Battle.awakenTargets(B, "me", id) > 0
-		else can = Battle.canPlay(B) end
+		else can = Battle.canPlay(B) and not B.readyMe end
 		if can then local s = cf:FindFirstChildOfClass("UIStroke"); if s then s.Color = GOLD; s.Thickness = 3 end end
 		cf.Activated:Connect(function()
 			if acting or B.phase == "over" then return end
@@ -1136,10 +1248,19 @@ end
 
 -- サーバーから盤面が届いた
 battleState.OnClientEvent:Connect(function(snap)
-	if not B or type(snap) ~= "table" then return end
+	if type(snap) ~= "table" then return end
+	if not B then
+		-- 対人戦が始まった
+		if not snap.pvp or snap.reward then return end
+		closeOverlay(); TV = nil; renderTradeWin(); reqBar.Visible = false
+		B = {}
+		topbar.Visible = false; nav.Visible = false; content.Visible = false; arena.Visible = true
+		sfx("flip")
+	end
 	local keep = { tutorial = B.tutorial, surr = B.surr }
 	B = snap
 	B.tutorial = keep.tutorial; B.surr = keep.surr
+	B.recvAt = os.clock()
 	if snap.ko and #snap.ko > 0 then
 		B.koUids = {}
 		for _, uid in ipairs(snap.ko) do B.koUids[uid] = true end
@@ -1177,6 +1298,7 @@ end
 task.spawn(function()
 	while true do
 		if current == "home" and homePage.Visible and content.Visible then tickTimer() end
+		updTimer()
 		task.wait(1)
 	end
 end)
