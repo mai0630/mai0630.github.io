@@ -56,19 +56,20 @@ def sources():
     for fn in sorted(os.listdir(cdir)):
         if fn.endswith('.jpg'):
             out.append((fn[:-4], os.path.join(cdir, fn)))
-    out.append(('pack', os.path.join(REPO, 'genju', 'img', 'pack.webp')))
-    out.append(('pack2', os.path.join(REPO, 'genju', 'img', 'pack2.webp')))
+    out.append(('pack', os.path.join(REPO, 'genju', 'img', 'pack2.webp')))        # 通常パック
+    out.append(('pack2', os.path.join(ROOT, 'assets', 'premium_pack.png')))       # プレミアムパック
     return out
 
 
 def image_bytes(path):
-    im = Image.open(path).convert('RGB')
+    png = path.endswith(('.webp', '.png'))  # パックは透明部分を残す
+    im = Image.open(path).convert('RGBA' if png else 'RGB')
     if max(im.size) > 1024:
         s = 1024 / max(im.size)
         im = im.resize((round(im.width * s), round(im.height * s)), Image.LANCZOS)
     b = io.BytesIO()
-    im.save(b, 'PNG' if path.endswith('.webp') else 'JPEG', quality=90)
-    return b.getvalue(), ('image/png' if path.endswith('.webp') else 'image/jpeg')
+    im.save(b, 'PNG' if png else 'JPEG', quality=90)
+    return b.getvalue(), ('image/png' if png else 'image/jpeg')
 
 
 def wait_op(path):

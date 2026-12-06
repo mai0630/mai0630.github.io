@@ -166,11 +166,11 @@ local function showDetail(id)
 	end
 	line(c.name .. "  [" .. c.r .. "]", 0.1, GOLD, 32)
 	if c.item then
-		line("どうぐカード ・ " .. (D.series[tostring(c.s)] or ""), 0.06, MUTED)
+		line("どうぐカード", 0.06, MUTED)
 		line("🎒 " .. (c.itemText or ""), 0.16)
 		line("自分の番に手札から使えます。使ったらなくなります。", 0.1, MUTED)
 	else
-		line((D.series[tostring(c.s)] or "") .. " ・ " .. ICON[c.el] .. C.EL[c.el].n .. "属性 ・ HP " .. c.hp, 0.07, MUTED)
+		line(ICON[c.el] .. C.EL[c.el].n .. "属性 ・ HP " .. c.hp, 0.07, MUTED)
 		if c.from then line("✨ " .. D.cards[c.from].name .. "に重ねて覚醒（ダメージとエネルギーは引きつぐ）", 0.09, GOLD) end
 		for _, a in ipairs(c.atks) do
 			line(costText(a.cost) .. "  " .. a.n .. "   " .. (a.d > 0 and a.d or ""), 0.09, WHITE, 26)
@@ -311,14 +311,16 @@ renderHome = function()
 	timerL = place(label(left, "", { TextColor3 = MUTED }, 22), 0.05, 0.66, 0.9, 0.08)
 	freeBtn = place(button(left, "", GOLD, function() openPackFlow("freePack") end, 28), 0.15, 0.77, 0.7, 0.16)
 	local right = panel(homePage, 0.44, 0, 0.56, 1)
-	place(label(right, "ショップ", { TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left }, 30), 0.04, 0.03, 0.5, 0.1)
-	local b1 = place(button(right, "🎴 通常パック　🪙" .. C.PRICE.normal, PURPLE, function() openPackFlow("buyPack", "normal") end, 24), 0.04, 0.15, 0.44, 0.15)
-	local b2 = place(button(right, "👑 プレミアム　🪙" .. C.PRICE.premium, RED, function() openPackFlow("buyPack", "premium") end, 24), 0.52, 0.15, 0.44, 0.15)
+	place(label(right, "ショップ", { TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left }, 30), 0.04, 0.02, 0.5, 0.08)
+	place(packImage(right, "normal"), 0.15, 0.1, 0.22, 0.38)
+	place(packImage(right, "premium"), 0.63, 0.1, 0.22, 0.38)
+	local b1 = place(button(right, "🎴 通常パック　🪙" .. C.PRICE.normal, PURPLE, function() openPackFlow("buyPack", "normal") end, 22), 0.04, 0.5, 0.44, 0.12)
+	local b2 = place(button(right, "👑 プレミアム　🪙" .. C.PRICE.premium, RED, function() openPackFlow("buyPack", "premium") end, 22), 0.52, 0.5, 0.44, 0.12)
 	setEnabled(b1, P.coins >= C.PRICE.normal); setEnabled(b2, P.coins >= C.PRICE.premium)
-	place(label(right, "プレミアムパックはレアが出やすい！ どちらも5枚入り（通常パックの5枚目はR以上）", { TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left }, 18), 0.04, 0.31, 0.92, 0.08)
+	place(label(right, "どちらも5枚入り。プレミアムパックはSR・SSRが2倍出やすい！", { TextColor3 = MUTED }, 18), 0.04, 0.63, 0.92, 0.07)
 	local st = P.stats or {}
-	place(label(right, string.format("図鑑 %d/%d ・ バトル勝利 %d ・ 開けたパック %d", kinds(), #D.list, st.wins or 0, st.packs or 0), { TextXAlignment = Enum.TextXAlignment.Left }, 20), 0.04, 0.41, 0.92, 0.08)
-	place(label(right, "あそびかた\n・無料パックは12時間ごとに1つ（最大2つ）\n・バトルでコインをゲット！ 勝利：初級30・中級50・上級80（その日はじめての勝利は+50）、負け・引き分け10\n・コインでパックを買って図鑑をうめよう\n・カードが20枚そろうと「おまかせデッキ」で戦えます", { TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top }, 18), 0.04, 0.52, 0.92, 0.45)
+	place(label(right, string.format("図鑑 %d/%d ・ バトル勝利 %d ・ 開けたパック %d", kinds(), #D.list, st.wins or 0, st.packs or 0), nil, 20), 0.04, 0.71, 0.92, 0.07)
+	place(label(right, "無料パックは12時間ごとに1つ（最大2つ）。バトルで勝つとコイン（初級30・中級50・上級80、その日はじめての勝利は+50）。カードが20枚そろうと「おまかせデッキ」で戦えます", { TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top }, 16), 0.04, 0.8, 0.92, 0.18)
 	refreshTop()
 	tickTimer()
 end

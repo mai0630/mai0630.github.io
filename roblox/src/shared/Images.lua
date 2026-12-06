@@ -76,6 +76,6 @@ return {
 		white_dragon = "rbxassetid://85986747250807",
 		wind_dragon = "rbxassetid://86109641055927",
 	},
-	pack = "rbxassetid://125336890220028",
-	pack2 = "rbxassetid://117784112373578",
+	pack = "rbxassetid://92635847490145",
+	pack2 = "rbxassetid://112985057167183",
 }
