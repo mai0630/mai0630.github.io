@@ -15,6 +15,7 @@
   <header>
     <div class="logo">幻獣覚醒<small>GENJUU KAKUSEI</small></div>
     <div class="res">
+      <div class="chip coinchip" title="コイン（ショップで使う）">🪙<span id="cntCoin">0</span></div>
       <div class="chip" title="通常パックチケット">🎴<span id="cntNormal">0</span></div>
       <div class="chip prem" title="プレミアムパックチケット">👑<span id="cntPrem">0</span></div>
       <div class="chip" title="砂時計（1つでパック時間を1時間短縮）">⏳<span id="cntHour">0</span></div>
@@ -66,6 +67,7 @@
       <ol class="muted" style="line-height:1.8;margin:6px 0 0;padding-left:20px">
         <li>パックは12時間ごとに1つ開けられます（最大2つまでたまる）。砂時計で時間を短縮できます。</li>
         <li>クエストを達成すると、パックチケット・砂時計・星のかけらがもらえます。</li>
+        <li>バトルをするとコインがもらえます（勝つとたくさん！）。コインはショップでパックや砂時計と交換できます。</li>
         <li>デッキは20枚（同じカードは2枚まで）。カードが足りないうちはレンタルデッキで遊べます。</li>
         <li>バトルでは幻獣にエネルギーをつけて技を出し、相手を倒すとポイント。先に3ポイント取った方の勝ち！（SSRを倒すと2ポイント）</li>
       </ol>
@@ -137,6 +139,32 @@
     <div id="battleArena" style="display:none"></div>
   </section>
 
+  <!-- SHOP -->
+  <section class="screen" id="s-shop">
+    <h2 class="title">ショップ</h2>
+    <div class="panel coinbar"><span>もっているコイン</span><b>🪙 <span id="shopCoin">0</span></b></div>
+    <div class="panel">
+      <b>おトク品（毎日0時に入れかわり）</b>
+      <div class="shopgrid" id="shopDaily"></div>
+    </div>
+    <div class="panel">
+      <b>パック・アイテム</b>
+      <div class="shopgrid" id="shopList"></div>
+    </div>
+    <div class="panel">
+      <b>カード交換所</b>
+      <div class="muted" style="margin:4px 0 8px">ほしいカードをコインで1枚もらえます。</div>
+      <div class="filters" id="exFilter"></div>
+      <div class="cardgrid" id="exGrid"></div>
+    </div>
+    <div class="panel">
+      <b>ダブったカードをコインにする</b>
+      <div class="muted" style="margin:4px 0 8px">3枚目からのカードをコインに変えます（デッキ用に2枚は残ります）。<br>N 5 ・ R 15 ・ SR 40 ・ SSR 100 コイン</div>
+      <div id="sellBox"></div>
+    </div>
+    <div class="panel muted">コインはバトルでもらえます。勝利：初級30・中級50・上級80（その日はじめての勝利は+50）、負け・引き分け：10。</div>
+  </section>
+
   <!-- QUEST -->
   <section class="screen" id="s-quest">
     <h2 class="title">クエスト</h2>
@@ -157,6 +185,7 @@
   <button data-go="book"><span>📖</span>図鑑</button>
   <button data-go="deck"><span>🃏</span>デッキ</button>
   <button data-go="battle"><span>⚔️</span>バトル</button>
+  <button data-go="shop"><span>🪙</span>ショップ</button>
   <button data-go="quest"><span>📜</span>クエスト<i class="dot" id="questDot" hidden></i></button>
 </div></nav>
 
