@@ -1644,7 +1644,7 @@ renderQuests = function()
 			local fill = place(make("Frame", { BackgroundColor3 = GOLD, BorderSizePixel = 0 }, bar), 0, 0, prog / q.g, 1)
 			corner(fill, 0.5)
 			place(label(row, prog .. "/" .. q.g, { TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left }, 16), 0.5, 0.5, 0.1, 0.3)
-			place(label(row, "ほうび：" .. C.rewardText(q.r), { TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left }, 18), 0.6, 0.1, 0.22, 0.8)
+			place(label(row, "報酬：" .. C.rewardText(q.r), { TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left }, 18), 0.6, 0.1, 0.22, 0.8)
 			if st == "ready" then
 				place(button(row, "受け取る", GOLD, function()
 					local res = call("claim", q.id)
