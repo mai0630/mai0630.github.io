@@ -1077,30 +1077,20 @@ local function oddsModal()
 end
 
 -- パックを開けたあとの5枚：1つの束（たば）にして3Dで見る。正面からは一番上の1枚だけ見える
--- 長押しして指を動かすと束ごとかたむいて、上・下・横から見られる。横から見ると、カードのふちが重なって見える
---（キラは虹色、SSRは金色、SRは銀色のふち）。中にキラ・SSRがあれば、束のまわりが光る
+-- 長押しして指を動かすと束ごとかたむいて、上・下・横から見られる。横から見ると、5枚のふちが重なって見えて
+-- キラ・SSRのカードだけ、ふちが虹色のホロに光る（正面からはわからない。かたむけたときのお楽しみ）
 -- タップで一番上のカードをめくって後ろへ
 DK.summary3d = function(ov, ids, isKira, isNew)
 	local area = place(make("Frame", { BackgroundTransparency = 1, ZIndex = 51 }, ov), 0.25, 0.12, 0.5, 0.62)
 	local fx = Images.fx or {}
 	local H = 10
 	local W = H * 0.72
-	local T, GAP = 0.28, 0.06 -- 1枚の厚み（見やすいように少し厚め）とすきま
+	local T, GAP = 0.14, 0.05 -- 1枚の厚みとすきま（横から見ると5枚のふちが見える）
 	local n = #ids
 	local nK, nS = 0, 0
 	for i, id in ipairs(ids) do
 		if isKira[i] then nK = nK + 1 end
 		if D.cards[id].r == "SSR" then nS = nS + 1 end
-	end
-	-- 束のまわりの光（キラがあれば虹色、SSRがあれば金色）
-	local aura
-	if nK > 0 or nS > 0 then
-		aura = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.7, 1), BackgroundColor3 = (nK > 0) and Color3.fromRGB(210, 180, 255) or Color3.fromRGB(255, 215, 110),
-			BackgroundTransparency = 0.4, BorderSizePixel = 0, ZIndex = 51 }, area)
-		corner(aura, 0.5)
-		make("UIGradient", { Transparency = nseq({ { 0, 1 }, { 0.5, 0.05 }, { 1, 1 } }) }, aura)
-		local sp = place(make("Frame", { BackgroundTransparency = 1, ZIndex = 53 }, area), 0.1, 0.05, 0.8, 0.9)
-		sparkles(sp, (nK > 0) and 10 or 6, (nK > 0) and WHITE or Color3.fromRGB(255, 235, 150))
 	end
 	local vp = make("ViewportFrame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 52,
 		Ambient = Color3.fromRGB(190, 190, 205), LightColor = Color3.fromRGB(255, 255, 255), LightDirection = Vector3.new(-0.35, -0.55, 1) }, area)
@@ -1110,9 +1100,19 @@ DK.summary3d = function(ov, ids, isKira, isNew)
 	for i, id in ipairs(ids) do
 		local c = D.cards[id]
 		local kira = isKira[i] and true or false
-		local edge = kira and Color3.fromRGB(235, 225, 255) or ((c.r == "SSR") and GOLD or ((c.r == "SR") and Color3.fromRGB(205, 215, 235) or Color3.fromRGB(70, 60, 110)))
+		local shiny = kira or c.r == "SSR"
+		local edge = shiny and WHITE or Color3.fromRGB(232, 234, 242) -- ふつうのカードは白っぽい銀のふち
 		local card = make("Part", { Anchored = true, Size = Vector3.new(W, H, T), Color = edge, Material = Enum.Material.SmoothPlastic }, vp)
 		make("Decal", { Face = Enum.NormalId.Front, Texture = Images.cards[id], ZIndex = 1 }, card)
+		-- キラ・SSR：カードのふち（横・上・下）が虹色のホロ。束を横から見ると、そのカードだけ光って見える
+		local sides = {}
+		if shiny then
+			for _, face in ipairs({ Enum.NormalId.Left, Enum.NormalId.Right, Enum.NormalId.Top, Enum.NormalId.Bottom }) do
+				if fx.holo then
+					table.insert(sides, make("Texture", { Face = face, Texture = fx.holo, ZIndex = 1, StudsPerTileU = 2.2, StudsPerTileV = 2.2, Transparency = 0.05 }, card))
+				end
+			end
+		end
 		local holo, glare
 		if fx.holo and (kira or c.r == "SSR") then
 			holo = make("Texture", { Face = Enum.NormalId.Front, Texture = fx.holo, ZIndex = 2, StudsPerTileU = W * 1.6, StudsPerTileV = W * 1.6,
@@ -1121,7 +1121,7 @@ DK.summary3d = function(ov, ids, isKira, isNew)
 		if fx.glare then
 			glare = make("Texture", { Face = Enum.NormalId.Front, Texture = fx.glare, ZIndex = 3, StudsPerTileU = W * 3, StudsPerTileV = W * 3, Transparency = (kira or c.r ~= "N") and 0.3 or 0.5 }, card)
 		end
-		layers[i] = { card = card, holo = holo, glare = glare, kira = kira, ssr = c.r == "SSR", z = (i - 1) * (T + GAP), i = i }
+		layers[i] = { card = card, holo = holo, glare = glare, sides = sides, shiny = shiny, kira = kira, ssr = c.r == "SSR", z = (i - 1) * (T + GAP), i = i }
 	end
 	local order = {} for i = 1, n do order[i] = i end -- order[1] が一番上（カメラに一番近い）
 	-- 一番上のカードの名前・NEW・何枚目か
@@ -1133,14 +1133,6 @@ DK.summary3d = function(ov, ids, isKira, isNew)
 		nameL.TextColor3 = isKira[i] and Color3.fromRGB(235, 220, 255) or ((c.r == "SSR") and GOLD or WHITE)
 	end
 	info()
-	-- 中に何が入っているか（ひと目でわかるバッジ）
-	local tags = {}
-	if nK > 0 then table.insert(tags, "🌈 キラ ×" .. nK) end
-	if nS > 0 then table.insert(tags, "👑 SSR ×" .. nS) end
-	if #tags > 0 then
-		local tg = place(label(ov, table.concat(tags, "　"), { BackgroundColor3 = (nK > 0) and PURPLE or Color3.fromRGB(150, 100, 20), ZIndex = 55, TextColor3 = WHITE }, 20), 0.77, 0.14, 0.2, 0.07)
-		corner(tg, 0.4); stroke(tg, GOLD, 2)
-	end
 	-- かたむき
 	local tx, ty, cx, cy, holding = 0, 0, 0, 0, false
 	local touch = make("TextButton", { Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 56 }, area)
@@ -1176,19 +1168,16 @@ DK.summary3d = function(ov, ids, isKira, isNew)
 			L.z = L.z + (((k - 1) * (T + GAP)) - L.z) * 0.25 -- めくったときは、すっと動く
 			local cf = rot * CFrame.new(Vector3.new(0, 0, L.z - depth / 2))
 			L.card.CFrame = cf
-			if L.kira then L.card.Color = Color3.fromHSV((t * 0.25 + i * 0.17) % 1, 0.45, 1)
-			elseif L.ssr then L.card.Color = GOLD:Lerp(WHITE, (math.sin(t * 3 + i) + 1) * 0.22) end
+			if L.shiny then
+				-- ふちの虹色が、かたむきに合わせて流れる
+				L.card.Color = Color3.fromHSV((t * 0.2 + cx * 0.6 + cy * 0.4 + i * 0.17) % 1, 0.35, 1)
+				for _, tex in ipairs(L.sides) do tex.OffsetStudsU = cx * 3 + t * 0.4; tex.OffsetStudsV = cy * 3 end
+			end
 			if L.glare then L.glare.OffsetStudsU = W * 0.2 + cx * W * 1.3; L.glare.OffsetStudsV = cy * W * 1.1 end
 			if L.holo then
 				L.holo.OffsetStudsU = cx * W * 0.9 + t * 0.25; L.holo.OffsetStudsV = cy * W * 0.7
 				if L.kira then L.holo.Transparency = 0.55 - 0.3 * math.min(1, math.abs(cx) + math.abs(cy)) end
 			end
-		end
-		if aura then
-			local pulse = (math.sin(t * 2.6) + 1) / 2
-			aura.BackgroundTransparency = 0.25 + (1 - pulse) * 0.45
-			aura.Size = UDim2.fromScale(0.66 + pulse * 0.08, 0.98 + pulse * 0.04)
-			if nK > 0 then aura.BackgroundColor3 = Color3.fromHSV((t * 0.15) % 1, 0.35, 1) end
 		end
 	end
 	place(label(ov, "👆 長押しして指を動かすと、束をいろんな角度から見られるよ ・ タップでめくる", { ZIndex = 52, TextColor3 = MUTED }, 16), 0.15, 0.795, 0.7, 0.035)
