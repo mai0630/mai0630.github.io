@@ -2037,16 +2037,23 @@ function DK.stage()
 	local img = Images.stages and Images.stages[key]
 	if img then
 		make("ImageLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Image = img, ScaleType = Enum.ScaleType.Crop, ZIndex = 20 }, arena)
-		make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(0, 0, 0), BackgroundTransparency = 0.4, BorderSizePixel = 0, ZIndex = 20 }, arena)
-		return
+		-- カードが見やすいように暗いかげ（明るいステージは少し濃く）
+		local bright = (key == "light" or key == "grass" or key == "water")
+		make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(0, 0, 0), BackgroundTransparency = bright and 0.45 or 0.55, BorderSizePixel = 0, ZIndex = 20 }, arena)
 	end
 	local pal = DK.STAGES[key] or DK.STAGES.dark
+	if not img then DK.stageBase(pal) end
+	DK.stageFx(key, pal)
+end
+function DK.stageBase(pal)
 	local bg = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE, BorderSizePixel = 0, ZIndex = 20 }, arena)
 	make("UIGradient", { Rotation = 90, Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, pal[1]), ColorSequenceKeypoint.new(0.6, pal[1]:Lerp(pal[2], 0.5)), ColorSequenceKeypoint.new(1, pal[2]) }) }, bg)
 	-- 地面のぼんやりした光
 	local floor = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.44, 0.5), Size = UDim2.fromScale(0.9, 0.7), BackgroundColor3 = pal[3], BackgroundTransparency = 0.82, BorderSizePixel = 0, ZIndex = 20 }, arena)
 	corner(floor, 0.5)
 	make("UIGradient", { Transparency = nseq({ { 0, 1 }, { 0.5, 0.2 }, { 1, 1 } }) }, floor)
+end
+function DK.stageFx(key, pal)
 	-- ただよう粒（火の粉・あわ・葉っぱの光・星など）
 	local dir = pal[4]
 	for k = 1, 22 do

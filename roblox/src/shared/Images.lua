@@ -331,6 +331,13 @@ return {
 		win = "rbxassetid://135625231253109",
 	},
 	stages = {   -- バトルの背景（属性ごと）
+		dark = "rbxassetid://133096351733695",
+		fire = "rbxassetid://135470761644332",
+		grass = "rbxassetid://117086059832356",
+		ice = "rbxassetid://93210253198250",
+		light = "rbxassetid://119683119900031",
+		thunder = "rbxassetid://101542037695717",
+		water = "rbxassetid://117570231049402",
 	},
 	fx = {
 		glare = "rbxassetid://131786167836109",
