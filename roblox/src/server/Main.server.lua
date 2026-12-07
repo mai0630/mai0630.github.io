@@ -192,11 +192,9 @@ end
 local function openPack(player, p, kind)
 	local pack = C.packAt(D, os.time()) -- いま並んでいるパックだけ開けられる（時間交代制）
 	local force
-	if kind == "premium" then
-		for _, g in ipairs(C.LEGEND_GIFTS or {}) do
-			if not p.grants[g.id] and string.lower(player.Name) == string.lower(g.name) then
-				p.grants[g.id] = true; force = "legend"; break
-			end
+	for _, g in ipairs(C.LEGEND_GIFTS or {}) do
+		if not p.grants[g.id] and string.lower(player.Name) == string.lower(g.name) and (kind == "premium" or not g.premiumOnly) then
+			p.grants[g.id] = true; force = g.force or "legend"; break
 		end
 	end
 	local ids, info = C.openPack(D, rng, kind, p.pity, pack, force)

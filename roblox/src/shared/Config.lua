@@ -23,10 +23,13 @@ C.GRANTS = {
 -- テストプレイ用：コインがいつも最大で、使っても減らない人
 C.MAX_COINS = 9999999
 C.INFINITE_COINS = { "kaito_170307" }
--- プレゼント：次にプレミアムパックを開けたとき、かならず「伝説のSSRパック」（1人1回だけ）
+-- プレゼント：パックを開けたとき、かならず とくべつなパックが出る（上から順に1回ずつ）
+-- force = "god"（キラキラパック）／"legend"（伝説のSSRパック）、premiumOnly = プレミアムパックのときだけ
 C.LEGEND_GIFTS = {
-	{ id = "kaito_legend_1", name = "kaito_170307" },
-	{ id = "kaito_legend_2", name = "kaito_170307" },
+	{ id = "kaito_god_1", name = "kaito_170307", force = "god" },
+	{ id = "kaito_legend_3", name = "kaito_170307", force = "legend" },
+	{ id = "kaito_legend_1", name = "kaito_170307", force = "legend", premiumOnly = true },
+	{ id = "kaito_legend_2", name = "kaito_170307", force = "legend", premiumOnly = true },
 }
 C.DECK_MIN_MON = 8 -- 幻獣カード（どうぐ・場所いがい）は8枚以上
 
@@ -156,6 +159,7 @@ function C.openPack(D, rng, kind, pity, pack, force)
 	local ids
 	local roll = rng()
 	if force == "legend" then roll = 0 end -- プレゼント：かならず伝説のSSRパック
+	if force == "god" then roll = C.SSR_PACK_RATE end -- プレゼント：かならずキラキラパック
 	if roll < C.SSR_PACK_RATE then
 		ids = {}
 		for i = 1, 5 do ids[i] = pick(rng, byR.SSR) end

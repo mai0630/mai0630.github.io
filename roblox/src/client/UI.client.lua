@@ -147,15 +147,16 @@ make("UIAspectRatioConstraint", { AspectRatio = ASPECT, AspectType = Enum.Aspect
 
 local topbar = place(make("Frame", { BackgroundTransparency = 1 }, stage), 0, 0, 1, 0.1)
 local title = place(label(topbar, "幻獣覚醒", { TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left }, 40), 0.02, 0.15, 0.3, 0.7)
-local coinChip = place(label(topbar, "💰 0", { BackgroundTransparency = 0.2, BackgroundColor3 = PANEL }, 26), 0.66, 0.2, 0.15, 0.6)
+local coinChip = place(label(topbar, "💰 0", { BackgroundTransparency = 0.2, BackgroundColor3 = PANEL }, 26), 0.77, 0.2, 0.16, 0.6)
 corner(coinChip, 0.5); stroke(coinChip, GOLD)
-local packChip = place(label(topbar, "🎁 無料 0", { BackgroundTransparency = 0.2, BackgroundColor3 = PANEL }, 26), 0.82, 0.2, 0.12, 0.6)
+-- 無料パックの数はホームのボタンに出ているので、上の札は出さない
+local packChip = place(label(topbar, "🎁 無料 0", { BackgroundTransparency = 0.2, BackgroundColor3 = PANEL, Visible = false }, 26), 0.82, 0.2, 0.12, 0.6)
 corner(packChip, 0.5); stroke(packChip)
 local soundBtn = place(make("TextButton", { Text = "🔊", TextScaled = true, Font = FONT, BackgroundTransparency = 1, TextColor3 = WHITE }, topbar), 0.95, 0.2, 0.04, 0.6)
 local soundModal -- 音の設定（下で中身を入れる）
 local function soundIcon() soundBtn.Text = (snd.bgmOn and snd.bgm > 0 or snd.seOn and snd.se > 0) and "🔊" or "🔇" end
 soundBtn.Activated:Connect(function() sfx("click"); soundModal() end)
-local passBtn = place(make("TextButton", { Text = "✨ パス", TextScaled = true, Font = FONT, BackgroundColor3 = Color3.fromRGB(120, 80, 20), TextColor3 = WHITE }, topbar), 0.52, 0.2, 0.12, 0.6)
+local passBtn = place(make("TextButton", { Text = "✨ パス", TextScaled = true, Font = FONT, BackgroundColor3 = Color3.fromRGB(120, 80, 20), TextColor3 = WHITE }, topbar), 0.63, 0.2, 0.12, 0.6)
 
 local content = place(make("Frame", { BackgroundTransparency = 1 }, stage), 0.02, 0.11, 0.96, 0.76)
 local nav = place(make("Frame", { BackgroundColor3 = PANEL }, stage), 0.15, 0.89, 0.7, 0.1)
@@ -732,10 +733,48 @@ DK.specialPack = function(ov, pk, res, hint)
 		if bg then bg.Offset = Vector2.new(math.sin(t * 1.5) * 0.5, 0) end
 		banner.TextTransparency = 0.1 * math.sin(t * 6)
 		if pk.Parent and root.Parent then -- パックが小きざみにふるえる（ドキドキ）
-			local shake = (t % 1.6 < 0.5) and (legend and 0.006 or 0.004) or 0
+			local shake = legend and 0.007 or ((t % 1.6 < 0.5) and 0.003 or 0)
 			pk.Position = px + UDim2.fromScale(math.sin(t * 60) * shake, math.cos(t * 47) * shake * 0.5)
 		end
 		if legend then rays.Size = UDim2.fromScale(1.1 + 0.08 * math.sin(t * 3), 1.1 + 0.08 * math.sin(t * 3)) end
+	end
+	-- 伝説パックだけの、もっとすごい演出（キラキラパックとの差）
+	if legend then
+		local dark = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(0, 0, 0), BackgroundTransparency = 0.35, BorderSizePixel = 0, ZIndex = 49 }, root)
+		local tint = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE, BackgroundTransparency = 0.85, BorderSizePixel = 0, ZIndex = 49 }, root)
+		local tg = make("UIGradient", { Color = RAINBOW, Rotation = 30 }, tint)
+		-- 虹色の衝撃波（輪が広がる）
+		local rings = {}
+		for k = 1, 3 do
+			local ring = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.fromScale(0.1, 0.1), BackgroundTransparency = 1, ZIndex = 50 }, root)
+			make("UIAspectRatioConstraint", { AspectRatio = 1 }, ring)
+			corner(ring, 0.5)
+			local st = make("UIStroke", { Thickness = 6, Color = WHITE }, ring)
+			make("UIGradient", { Color = RAINBOW }, st)
+			rings[k] = { f = ring, st = st }
+		end
+		-- 王冠と星がふってくる
+		local falls = {}
+		for k = 1, 10 do
+			local f = make("TextLabel", { BackgroundTransparency = 1, Text = (k % 3 == 0) and "👑" or "✨", TextScaled = true, Font = FONT, Size = UDim2.fromScale(0.04, 0.07), ZIndex = 56 }, root)
+			falls[k] = { f = f, x = (k - 0.5) / 10, sp = 0.15 + (k % 4) * 0.05, off = k * 0.37 }
+		end
+		fxReg[dark] = function(t)
+			tg.Offset = Vector2.new(math.sin(t * 1.2) * 0.5, 0)
+			tint.BackgroundTransparency = 0.82 + 0.08 * math.sin(t * 4)
+			for k, r in ipairs(rings) do
+				local u = ((t * 0.9) + k / 3) % 1
+				r.f.Size = UDim2.fromScale(0.1 + u * 1.2, 0.1 + u * 1.2)
+				r.st.Transparency = u
+			end
+			for _, fl in ipairs(falls) do
+				local y = ((t * fl.sp + fl.off) % 1.2) - 0.1
+				fl.f.Position = UDim2.fromScale(fl.x, y)
+				fl.f.Rotation = math.sin(t * 2 + fl.off) * 20
+			end
+		end
+		-- 開ける前に、まず大きなカットイン
+		DK.legendCut(ov)
 	end
 	flash(true); sfx(legend and "ssr" or "rare")
 	if legend then task.delay(0.4, function() if root.Parent then sfx("special") end end) end

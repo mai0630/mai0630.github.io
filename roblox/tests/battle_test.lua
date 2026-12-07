@@ -443,5 +443,9 @@ do
 	local all = true
 	for _, id in ipairs(ids) do if D.cards[id].r ~= "SSR" then all = false end end
 	check(all and info.legend, "forced legend pack")
+	local ids2, info2 = C.openPack(D, math.random, "normal", { sr = 0, ssr = 0 }, D.packs[1].id, "god")
+	local srUp = true
+	for _, id in ipairs(ids2) do if C.RORDER[D.cards[id].r] < 2 then srUp = false end end
+	check(srUp and info2.god and not info2.legend, "forced god pack")
 	print("legend gift OK")
 end
