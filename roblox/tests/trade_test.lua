@@ -143,7 +143,7 @@ check(pandaCard ~= nil, "panda card in book")
 if pandaCard then
 	M.click(pandaCard); noErr("detail")
 	check(has("うちキラ版 1枚"), "kira count in detail")
-	M.click(btn("⭐ お気に入りにする")); noErr("fav")
+	M.click(btn("⭐ お気に入り")); noErr("fav")
 	local list = as2("tradeList").players
 	check(list[1].fav == "panda" and list[1].favKira == true, "fav visible to others")
 	M.click(btn("とじる"))

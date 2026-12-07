@@ -120,8 +120,26 @@ assert(has("カード交換所") and has("天井"), "shop page")
 M.click(btn("N  💰60")); noErr("filter N")
 local exCards = M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text == "" and #M.find(c, function(x) return x.Text == "未所持" end) > 0 end)
 M.click(exCards[1]); noErr("exchange modal")
-M.click(btn("で交換する")); noErr("exchange")
+M.click(btn(" で交換")); noErr("exchange")
 assert(has("💰 140"), "coins after exchange")
+-- 詳しい画面：ひみつ と 覚醒の前後へのリンク
+do
+	local all = M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text == "" and #M.find(c, function(x) return x.Text == "未所持" end) > 0 end)
+	local found = false
+	for _, cb in ipairs(all) do
+		M.click(cb); noErr("detail ex")
+		local link = M.find(gui, function(c) return c.ClassName == "TextButton" and tostring(c.Text):find("タップで見る", 1, true) end)[1]
+		if link and has("ひみつ") then
+			M.click(link); noErr("evo link")
+			assert(has("タップで見る") and has(" で交換"), "evo target detail")
+			found = true
+		end
+		M.click(btn("やめる"))
+		if found then break end
+	end
+	assert(found, "evo link found")
+	print("detail lore+evo ok")
+end
 -- ダブりを用意して交換
 local srv = M.store
 M.click(btn("ホーム")); M.click(M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text == "💰 ショップ" end)[1])

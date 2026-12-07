@@ -162,7 +162,7 @@ M.store = store
 local RS = svc("ReplicatedStorage")
 local shared = newInst("Folder"); shared.Name = "Shared"; shared.Parent = RS
 local root = "roblox/src/"
-for _, n in ipairs({ "CardData", "Config", "Battle", "Images" }) do
+for _, n in ipairs({ "CardData", "Config", "Battle", "Images", "Lore" }) do
 	local ms = newInst("ModuleScript"); ms.Name = n; ms._file = root .. "shared/" .. n .. ".lua"; ms.Parent = shared
 end
 local cache = {}

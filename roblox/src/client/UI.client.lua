@@ -14,6 +14,7 @@ local D = require(Shared:WaitForChild("CardData"))
 local C = require(Shared:WaitForChild("Config"))
 local Battle = require(Shared:WaitForChild("Battle"))
 local Images = require(Shared:WaitForChild("Images"))
+D.lore = require(Shared:WaitForChild("Lore")) -- 幻獣の「ひみつ」
 local api = ReplicatedStorage:WaitForChild("Api")
 local battleAct = ReplicatedStorage:WaitForChild("BattleAct")
 local battleState = ReplicatedStorage:WaitForChild("BattleState")
@@ -486,60 +487,80 @@ local function showArt(id, kira)
 	end)
 end
 
-local function showDetail(id, kira, others)
+-- extra(pnl) を渡すと、下の段（持っている数・お気に入り・とじる）のかわりに好きなボタンを置ける（交換所など）
+local function showDetail(id, kira, others, extra)
 	local c = D.cards[id]
 	local ov = openOverlay()
-	local pnl = panel(ov, 0.12, 0.08, 0.76, 0.84); pnl.ZIndex = 51
+	local pnl = panel(ov, 0.06, 0.05, 0.88, 0.9); pnl.ZIndex = 51
 	if kira == nil and not others then kira = P and C.kiraOf(P, id) > 0 end
-	local cf = place(cardFrame(pnl, id, { kira = kira and true or false, mine = not others, noName = true }), 0.04, 0.06, cardW(0.88 * 0.84) / 0.76, 0.88)
+	local ch = 0.8
+	local cw = cardW(ch * 0.9) / 0.88
+	local cf = place(cardFrame(pnl, id, { kira = kira and true or false, mine = not others, noName = true }), 0.03, 0.04, cw, ch)
 	if Images.cards[id] then
 		local chip = place(label(cf, "🔍 大きく見る", { BackgroundColor3 = Color3.fromRGB(0, 0, 0), BackgroundTransparency = 0.3, ZIndex = 53 }, 16), 0.46, 0.89, 0.5, 0.08)
 		corner(chip, 0.4)
 		local zb = make("TextButton", { Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 53 }, cf)
 		zb.Activated:Connect(function() showArt(id, kira) end)
 	end
-	local tx = place(make("Frame", { BackgroundTransparency = 1 }, pnl), 0.47, 0.05, 0.5, 0.78)
-	make("UIListLayout", { Padding = UDim.new(0.02, 0), SortOrder = Enum.SortOrder.LayoutOrder }, tx)
+	local tx0 = 0.05 + cw
+	local tx = place(make("Frame", { BackgroundTransparency = 1 }, pnl), tx0, 0.04, 0.97 - tx0, 0.8)
+	make("UIListLayout", { Padding = UDim.new(0.012, 0), SortOrder = Enum.SortOrder.LayoutOrder }, tx)
 	local function line(text, h, color, max)
 		local l = label(tx, text, { Size = UDim2.fromScale(1, h), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = color or WHITE }, max or 22)
 		l.LayoutOrder = #tx:GetChildren()
 		return l
 	end
-	line(c.name .. "  [" .. c.r .. "]", 0.1, GOLD, 32)
+	-- 覚醒の前・後のカードへ飛べるボタン
+	local function evoLink(text, to)
+		local b = button(tx, text, Color3.fromRGB(70, 50, 120), function() showDetail(to, nil, others, extra and function(p2) extra(p2, to) end or nil) end, 18)
+		b.Size = UDim2.fromScale(1, 0.07); b.LayoutOrder = #tx:GetChildren(); b.ZIndex = 52
+		b.TextXAlignment = Enum.TextXAlignment.Left
+		return b
+	end
+	line(c.name .. "  [" .. c.r .. "]", 0.09, GOLD, 30)
 	if c.item then
-		line("どうぐカード", 0.06, MUTED)
+		line("どうぐカード", 0.055, MUTED)
 		line("🎒 " .. (c.itemText or ""), 0.16)
 		line("自分の番に手札から使えます。使ったらなくなります。", 0.1, MUTED)
 	elseif c.field then
-		line("場所カード", 0.06, MUTED)
+		line("場所カード", 0.055, MUTED)
 		line("🏞️ " .. (c.itemText or ""), 0.16)
 		line("自分の番に手札から出せます。場所は1つだけで、新しい場所を出すと入れかわります。", 0.12, MUTED)
 	else
-		line(ICON[c.el] .. C.EL[c.el].n .. "属性 ・ HP " .. c.hp, 0.07, MUTED)
-		if c.from then line("✨ " .. D.cards[c.from].name .. "に重ねて覚醒（ダメージとエネルギーは引きつぐ）", 0.09, GOLD) end
+		line(ICON[c.el] .. C.EL[c.el].n .. "属性 ・ HP " .. c.hp .. (c.from and " ・ 覚醒した幻獣" or " ・ 覚醒前の幻獣"), 0.055, MUTED)
+		if c.from then
+			evoLink("  ⬅ 覚醒前：" .. D.cards[c.from].name .. "（タップで見る）", c.from)
+			line("　" .. D.cards[c.from].name .. "に重ねて覚醒。ダメージとエネルギーは引きつぐ", 0.05, MUTED, 16)
+		else
+			for _, o in ipairs(D.list) do
+				if o.from == id then evoLink("  ✨ 覚醒すると：" .. o.name .. "（タップで見る）", o.id) end
+			end
+		end
 		for _, a in ipairs(c.atks) do
-			line(costText(a.cost) .. "  " .. a.n .. "   " .. (a.d > 0 and a.d or ""), 0.09, WHITE, 26)
-			if a.fx then line("　" .. string.format(C.FX[a.fx], a.v), 0.06, MUTED) end
+			line(costText(a.cost) .. "  " .. a.n .. "   " .. (a.d > 0 and a.d or ""), 0.075, WHITE, 24)
+			if a.fx then line("　" .. string.format(C.FX[a.fx], a.v), 0.05, MUTED, 18) end
 		end
 		local anyCost = false
 		for _, a in ipairs(c.atks) do for _, e in ipairs(a.cost) do if e == "any" then anyCost = true end end end
-		if anyCost then line("⚪ は、どの属性のエネルギーでもOK（" .. ICON[c.el] .. " は" .. C.EL[c.el].n .. "エネルギーだけ）", 0.06, MUTED, 16) end
+		if anyCost then line("⚪ は、どの属性のエネルギーでもOK（" .. ICON[c.el] .. " は" .. C.EL[c.el].n .. "エネルギーだけ）", 0.045, MUTED, 16) end
 		local w = C.weakOf(c.el)
-		line("弱点 " .. ICON[w] .. "+20 ・ にげる " .. (c.rt > 0 and string.rep("⚪", c.rt) or "なし") .. (c.r == "SSR" and " ・ 倒されると相手に2ポイント" or ""), 0.07, MUTED)
+		line("弱点 " .. ICON[w] .. "+20 ・ にげる " .. (c.rt > 0 and string.rep("⚪", c.rt) or "なし") .. (c.r == "SSR" and " ・ 倒されると相手に2ポイント" or ""), 0.055, MUTED)
 	end
-	line("「" .. (c.fl or "") .. "」", 0.12, MUTED, 18)
+	line("「" .. (c.fl or "") .. "」", 0.07, MUTED, 17)
+	if D.lore[id] then line("🤫 ひみつ：" .. D.lore[id], 0.09, Color3.fromRGB(255, 200, 230), 17) end
+	if extra then extra(pnl, id); return end
 	if not others and P and (P.cards[id] or 0) > 0 then
 		local k = C.kiraOf(P, id)
-		place(label(pnl, "持っている数 " .. P.cards[id] .. "枚" .. (k > 0 and ("（うちキラ版 " .. k .. "枚）") or ""), { TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 52 }, 18), 0.47, 0.8, 0.5, 0.05)
+		place(label(pnl, "持っている数 " .. P.cards[id] .. "枚" .. (k > 0 and ("（うちキラ版 " .. k .. "枚）") or ""), { TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 52 }, 18), tx0, 0.85, 0.25, 0.05)
 		local isFav = P.fav == id
-		local fb = place(button(pnl, isFav and "⭐ お気に入り中" or "⭐ お気に入りにする", isFav and GRAY or PURPLE, function()
+		local fb = place(button(pnl, isFav and "⭐ お気に入り中" or "⭐ お気に入り", isFav and GRAY or PURPLE, function()
 			if isFav then return end
 			local r = call("setFav", id)
 			if r and r.ok then sfx("get"); toast("⭐ " .. c.name .. " をお気に入りにしました（「みんな」で名前のとなりに飾られます）"); showDetail(id) end
-		end, 18), 0.47, 0.86, 0.23, 0.1)
+		end, 18), tx0 + 0.26, 0.86, 0.18, 0.1)
 		fb.ZIndex = 52
 	end
-	local close = place(button(pnl, "とじる", GOLD, closeOverlay), 0.72, 0.86, 0.24, 0.1)
+	local close = place(button(pnl, "とじる", GOLD, closeOverlay), 0.79, 0.86, 0.18, 0.1)
 	close.ZIndex = 52
 end
 
@@ -1007,25 +1028,23 @@ end
 -- ---------- ショップ（ダブり・交換所） ----------
 local exFilter = "SSR"
 local sellArmed = 0
-local function exchangeModal(id)
-	local c = D.cards[id]
-	local price = C.EXCH[c.r]
-	local ov = openOverlay()
-	local pnl = panel(ov, 0.25, 0.1, 0.5, 0.8); pnl.ZIndex = 51
-	local cf = place(cardFrame(pnl, id), 0.06, 0.08, cardW(0.84 * 0.8) / 0.5, 0.84); cf.ZIndex = 52
-	place(label(pnl, c.name .. " [" .. c.r .. "]", { TextColor3 = GOLD, ZIndex = 52 }, 30), 0.52, 0.1, 0.44, 0.12)
-	place(label(pnl, "持っている数：" .. owned(id) .. "枚\nもっているコイン：💰" .. P.coins, { ZIndex = 52, TextColor3 = MUTED }, 22), 0.52, 0.26, 0.44, 0.18)
-	if owned(id) >= 2 then place(label(pnl, "※もう2枚持っています（デッキには同じカードは2枚まで）", { ZIndex = 52, TextColor3 = MUTED }, 16), 0.52, 0.46, 0.44, 0.12) end
-	local b = place(button(pnl, "💰" .. price .. " で交換する", PURPLE, function()
-		local res = call("exchange", id)
-		if res and res.id then
-			closeOverlay(); refreshTop()
-			flash(c.r == "SSR"); sfx(c.r == "SSR" and "ssr" or "get"); toast(c.name .. " を手に入れた！")
-			renderShop()
-		end
-	end, 24), 0.52, 0.62, 0.44, 0.14); b.ZIndex = 52
-	setEnabled(b, P.coins >= price)
-	local x = place(button(pnl, "やめる", GOLD, closeOverlay, 22), 0.6, 0.8, 0.28, 0.12); x.ZIndex = 52
+local function exchangeModal(id0)
+	showDetail(id0, false, true, function(pnl, id)
+		local c = D.cards[id]
+		local price = C.EXCH[c.r]
+		local tx0 = 0.05 + cardW(0.8 * 0.9) / 0.88
+		place(label(pnl, "持っている数：" .. owned(id) .. "枚　💰" .. P.coins .. (owned(id) >= 2 and "\n※もう2枚持っています（デッキは2枚まで）" or ""), { ZIndex = 52, TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left }, 18), tx0, 0.85, 0.26, 0.1)
+		local b = place(button(pnl, "💰" .. price .. " で交換", PURPLE, function()
+			local res = call("exchange", id)
+			if res and res.id then
+				closeOverlay(); refreshTop()
+				flash(c.r == "SSR"); sfx(c.r == "SSR" and "ssr" or "get"); toast(c.name .. " を手に入れた！")
+				renderShop()
+			end
+		end, 22), tx0 + 0.27, 0.86, 0.2, 0.1); b.ZIndex = 52
+		setEnabled(b, P.coins >= price)
+		local x = place(button(pnl, "やめる", GOLD, closeOverlay, 22), 0.81, 0.86, 0.16, 0.1); x.ZIndex = 52
+	end)
 end
 renderShop = function()
 	clear(shopPage)
