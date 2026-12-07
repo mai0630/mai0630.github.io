@@ -330,6 +330,8 @@ return {
 		tear = "rbxassetid://91010809182454",
 		win = "rbxassetid://135625231253109",
 	},
+	stages = {   -- バトルの背景（属性ごと）
+	},
 	fx = {
 		glare = "rbxassetid://131786167836109",
 		holo = "rbxassetid://83570340417269",

@@ -205,7 +205,7 @@ local function playBattle(diffText, deckText)
 	M.click(btn(diffText))
 	M.click(btn("バトル開始")); noErr("start battle")
 	local arena
-	for _, f in ipairs(M.find(gui, function(c) return c.ZIndex == 20 and c.ClassName == "Frame" end)) do arena = f end
+	for _, f in ipairs(M.find(gui, function(c) return c.Name == "Arena" end)) do arena = f end
 	assert(arena and arena.Visible, "arena visible")
 	local function handCards()
 		local out = M.find(arena, function(c) return c.ClassName == "TextButton" and c.Parent == arena and (c.ZIndex or 0) > 22 and c:FindFirstChildOfClass("UIStroke") end)
@@ -295,7 +295,7 @@ local c0 = coinsNow()
 M.click(M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text == "⚔️ バトル" end)[1])
 M.click(btn("バトル開始")); noErr("start 3")
 for _ = 1, 4 do
-	local arena; for _, f in ipairs(M.find(gui, function(c) return c.ZIndex == 20 and c.ClassName == "Frame" end)) do arena = f end
+	local arena; for _, f in ipairs(M.find(gui, function(c) return c.Name == "Arena" end)) do arena = f end
 	for _, h in ipairs(M.find(arena, function(c) return c.ClassName == "TextButton" and c.Parent == arena and (c.ZIndex or 0) > 22 end)) do
 		local st = h:FindFirstChildOfClass("UIStroke"); if st and st.Thickness == 3.5 then useHand(h); break end
 	end

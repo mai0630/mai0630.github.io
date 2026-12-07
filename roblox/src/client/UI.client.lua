@@ -165,7 +165,7 @@ local function newPage(name) local f = make("Frame", { Size = UDim2.fromScale(1,
 local homePage, bookPage, battlePage, shopPage = newPage("home"), newPage("book"), newPage("battle"), newPage("shop")
 local questPage, deckPage, tradePage = newPage("quest"), newPage("deck"), newPage("trade")
 local overlay = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(8, 4, 22), BackgroundTransparency = 0.15, Visible = false, ZIndex = 50, Active = true }, stage)
-local arena = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false, ZIndex = 20 }, stage)
+local arena = make("Frame", { Name = "Arena", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false, ZIndex = 20 }, stage)
 local flashF = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE, BackgroundTransparency = 1, ZIndex = 90, Active = false }, gui)
 
 local function flash(gold)
@@ -2015,9 +2015,61 @@ local function finishBattle(out)
 	end, 26), pvp and 0.4 or 0.52, 0.7, 0.2, 0.11); b2.ZIndex = 51
 end
 
+-- バトルの背景（ステージ）。画像があれば使い、なければ属性の色のグラデーションと動く粒で作る
+DK.STAGES = {
+	fire = { Color3.fromRGB(40, 6, 10), Color3.fromRGB(150, 45, 20), Color3.fromRGB(255, 150, 60), -1 },
+	water = { Color3.fromRGB(4, 16, 48), Color3.fromRGB(20, 90, 140), Color3.fromRGB(150, 230, 255), -1 },
+	grass = { Color3.fromRGB(6, 26, 14), Color3.fromRGB(40, 110, 50), Color3.fromRGB(200, 255, 140), -0.4 },
+	thunder = { Color3.fromRGB(14, 10, 40), Color3.fromRGB(70, 60, 120), Color3.fromRGB(255, 230, 90), 0.6 },
+	light = { Color3.fromRGB(20, 22, 60), Color3.fromRGB(120, 110, 160), Color3.fromRGB(255, 245, 200), -0.3 },
+	dark = { Color3.fromRGB(6, 4, 18), Color3.fromRGB(50, 20, 80), Color3.fromRGB(200, 170, 255), -0.15 },
+	ice = { Color3.fromRGB(10, 20, 50), Color3.fromRGB(90, 140, 190), Color3.fromRGB(240, 250, 255), 0.5 },
+}
+function DK.stage()
+	if not B.stageKey then
+		local keys = {}
+		for k in pairs(Images.stages or {}) do table.insert(keys, k) end
+		if #keys == 0 then for k in pairs(DK.STAGES) do table.insert(keys, k) end end
+		table.sort(keys)
+		B.stageKey = keys[math.random(#keys)]
+	end
+	local key = B.stageKey
+	local img = Images.stages and Images.stages[key]
+	if img then
+		make("ImageLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Image = img, ScaleType = Enum.ScaleType.Crop, ZIndex = 20 }, arena)
+		make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(0, 0, 0), BackgroundTransparency = 0.4, BorderSizePixel = 0, ZIndex = 20 }, arena)
+		return
+	end
+	local pal = DK.STAGES[key] or DK.STAGES.dark
+	local bg = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE, BorderSizePixel = 0, ZIndex = 20 }, arena)
+	make("UIGradient", { Rotation = 90, Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, pal[1]), ColorSequenceKeypoint.new(0.6, pal[1]:Lerp(pal[2], 0.5)), ColorSequenceKeypoint.new(1, pal[2]) }) }, bg)
+	-- 地面のぼんやりした光
+	local floor = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.44, 0.5), Size = UDim2.fromScale(0.9, 0.7), BackgroundColor3 = pal[3], BackgroundTransparency = 0.82, BorderSizePixel = 0, ZIndex = 20 }, arena)
+	corner(floor, 0.5)
+	make("UIGradient", { Transparency = nseq({ { 0, 1 }, { 0.5, 0.2 }, { 1, 1 } }) }, floor)
+	-- ただよう粒（火の粉・あわ・葉っぱの光・星など）
+	local dir = pal[4]
+	for k = 1, 22 do
+		local sz = 0.004 + (k % 4) * 0.002
+		local dot = make("Frame", { BackgroundColor3 = pal[3], BorderSizePixel = 0, Size = UDim2.new(sz, 0, sz * 1.7, 0), ZIndex = 20 }, arena)
+		corner(dot, 1)
+		local x0, sp, ph = (k * 0.137) % 1, 0.03 + (k % 5) * 0.012, k * 0.71
+		fxReg[dot] = function(t)
+			local u = (t * sp + ph) % 1
+			local y = (dir < 0) and (1.05 - u * 1.1) or (dir > 0 and (-0.05 + u * 1.1) or 0.5)
+			dot.Position = UDim2.fromScale(x0 + 0.02 * math.sin(t * 0.8 + ph), y)
+			dot.BackgroundTransparency = 0.35 + 0.5 * math.abs(math.sin(t * 1.3 + ph))
+		end
+	end
+	if key == "thunder" then
+		local fl = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = pal[3], BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 20 }, arena)
+		fxReg[fl] = function(t) local u = t % 6; fl.BackgroundTransparency = (u < 0.08 or (u > 0.16 and u < 0.22)) and 0.8 or 1 end
+	end
+end
 renderBattle = function()
 	if not B then return end
 	clear(arena); monWidgets = {}; timerL = nil
+	DK.stage()
 	if B.pvp and B.phase ~= "over" then
 		timerL = place(label(arena, "", { ZIndex = 22, TextXAlignment = Enum.TextXAlignment.Right }, 18), 0.7, 0.02, 0.29, 0.05)
 		updTimer()
@@ -2081,15 +2133,15 @@ renderBattle = function()
 		local atks = D.cards[me.active.id].atks
 		for i, a in ipairs(atks) do
 			local txt = costText(a.cost) .. "  " .. a.n .. "  " .. ((a.d > 0) and tostring(a.d) or "") .. (a.fx and ("\n" .. string.format(C.FX[a.fx], a.v)) or "")
-			local ab = place(button(arena, txt, PURPLE, function() send("attack", i) end, 20), rx, 0.36 + (i - 1) * 0.125, rw, 0.115)
+			local ab = place(button(arena, txt, PURPLE, function() send("attack", i) end, 20), rx, 0.2 + (i - 1) * 0.125, rw, 0.115)
 			ab.ZIndex = 22
 			setEnabled(ab, myTurn and Battle.canPay(me.active.en, a.cost))
 		end
-		place(label(arena, "⚪ ＝ どの属性のエネルギーでもOK　" .. ICON[D.cards[me.active.id].el] .. " ＝ " .. C.EL[D.cards[me.active.id].el].n .. "エネルギーだけ", { ZIndex = 22, TextColor3 = MUTED }, 15), rx, 0.715, rw, 0.035)
+		place(label(arena, "⚪ ＝ どの属性のエネルギーでもOK　" .. ICON[D.cards[me.active.id].el] .. " ＝ " .. C.EL[D.cards[me.active.id].el].n .. "エネルギーだけ", { ZIndex = 22, TextColor3 = MUTED }, 15), rx, 0.555, rw, 0.035)
 		local rt = Battle.rtCost(B, "me")
 		local rb = place(button(arena, "にげる " .. ((rt > 0) and string.rep("⚪", rt) or "（0）"), PANEL, function()
 			B.mode = "retreat"; B.log = "交代するベンチの幻獣を選んでね"; renderBattle()
-		end, 18), rx, 0.62, rw * 0.48, 0.09); rb.ZIndex = 22
+		end, 18), rx, 0.46, rw * 0.48, 0.09); rb.ZIndex = 22
 		stroke(rb)
 		setEnabled(rb, myTurn and #me.bench > 0 and not me.retreated and #me.active.en >= rt)
 		local eb = place(button(arena, "ターン終了", GOLD, function()
@@ -2107,7 +2159,7 @@ renderBattle = function()
 			place(label(pnl, (#left > 0) and ("⚠️ " .. table.concat(left, "\n⚠️ ")) or "相手の番になります", { TextColor3 = (#left > 0) and Color3.fromRGB(255, 190, 140) or MUTED, ZIndex = 52 }, 20), 0.05, 0.3, 0.9, 0.3)
 			local yb = place(button(pnl, "はい、終わる", GOLD, function() closeOverlay(); send("end") end, 24), 0.05, 0.66, 0.44, 0.24); yb.ZIndex = 52
 			local nb = place(button(pnl, "いいえ", GRAY, closeOverlay, 24), 0.51, 0.66, 0.44, 0.24); nb.ZIndex = 52
-		end, 22), rx + rw * 0.52, 0.62, rw * 0.48, 0.09)
+		end, 22), rx + rw * 0.52, 0.46, rw * 0.48, 0.09)
 		eb.ZIndex = 22
 		setEnabled(eb, myTurn)
 	end

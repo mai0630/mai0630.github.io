@@ -71,7 +71,7 @@ print("gift ok")
 
 -- ===== 対人戦 =====
 local function arena()
-	local a; for _, f in ipairs(M.find(gui, function(c) return c.ZIndex == 20 and c.ClassName == "Frame" end)) do a = f end
+	local a; for _, f in ipairs(M.find(gui, function(c) return c.Name == "Arena" end)) do a = f end
 	return a
 end
 local function strokeOf(b) return b:FindFirstChildOfClass("UIStroke") end

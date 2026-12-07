@@ -39,7 +39,7 @@ def save_map(m):
 
 
 def write_images_lua(m):
-    full = {k: v for k, v in m.items() if not k.startswith(('pack', 'sfx_', 'fit_', 'title', 'tex_'))}
+    full = {k: v for k, v in m.items() if not k.startswith(('pack', 'sfx_', 'fit_', 'title', 'tex_', 'stage_'))}
     cards = {k: m.get('fit_' + k, v) for k, v in full.items()}   # 横長の絵はキャラ全体が入る版を使う
     lines = ['-- 画像のアセットID（tools/roblox_cloud.py upload が自動で書きこみます）', 'return {', '\tcards = {']
     for k in sorted(cards):
@@ -59,6 +59,10 @@ def write_images_lua(m):
     lines.append('\tsounds = {')
     for k in sorted(x for x in m if x.startswith('sfx_')):
         lines.append(f'\t\t{k[4:]} = "rbxassetid://{m[k]}",')
+    lines.append('\t},')
+    lines.append('\tstages = {   -- バトルの背景（属性ごと）')
+    for k in sorted(x for x in m if x.startswith('stage_')):
+        lines.append(f'\t\t{k[6:]} = "rbxassetid://{m[k]}",')
     lines.append('\t},')
     lines.append('\tfx = {')
     for k in sorted(x for x in m if x.startswith('tex_')):
@@ -85,6 +89,10 @@ def sources():
     for fn in sorted(os.listdir(fdir)) if os.path.isdir(fdir) else []:
         if fn.endswith('.jpg'):
             out.append(('fit_' + fn[:-4], os.path.join(fdir, fn)))
+    gdir = os.path.join(ROOT, 'assets', 'stages')                                 # バトルの背景（fire.jpg など属性の名前）
+    for fn in sorted(os.listdir(gdir)) if os.path.isdir(gdir) else []:
+        if fn.endswith(('.jpg', '.png')):
+            out.append(('stage_' + fn[:-4], os.path.join(gdir, fn)))
     for k in ('holo', 'glare'):
         out.append(('tex_' + k, os.path.join(ROOT, 'assets', 'fx', k + '.png')))     # 3Dカードの光
     out.append(('title', os.path.join(ROOT, 'assets', 'store', 'thumb_1920x1080.jpg')))  # タイトル画面
