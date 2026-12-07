@@ -551,6 +551,9 @@ return {
 		i_cocoa = "rbxassetid://112278436912153",
 		i_crown = "rbxassetid://83755876567027",
 		i_crystal = "rbxassetid://86362973720143",
+		i_feather = "rbxassetid://120136647918361",
+		i_horn = "rbxassetid://116547717612521",
+		i_hourglass = "rbxassetid://108787583092094",
 	},
 	sounds = {
 		bgm_battle = "rbxassetid://85314270996860",
