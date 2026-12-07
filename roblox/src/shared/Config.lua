@@ -26,6 +26,8 @@ C.INFINITE_COINS = { "kaito_170307" }
 -- プレゼント：パックを開けたとき、かならず とくべつなパックが出る（上から順に1回ずつ）
 -- force = "god"（キラキラパック）／"legend"（伝説のSSRパック）、premiumOnly = プレミアムパックのときだけ
 C.LEGEND_GIFTS = {
+	{ id = "kaito_god_3", name = "kaito_170307", force = "god" },
+	{ id = "kaito_legend_5", name = "kaito_170307", force = "legend" },
 	{ id = "kaito_god_2", name = "kaito_170307", force = "god" },
 	{ id = "kaito_legend_4", name = "kaito_170307", force = "legend" },
 	{ id = "kaito_god_1", name = "kaito_170307", force = "god" },
