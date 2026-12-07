@@ -1109,31 +1109,52 @@ DK.packStack = function(ov, ids, isKira)
 	local cam = make("Camera", { FieldOfView = 30 }, vp)
 	vp.CurrentCamera = cam
 	local layers = {}
+	-- 1枚のカード＝角の丸い板：まん中の板・上下の板・四すみの円柱を組み合わせる
+	-- 正面の絵は、角の丸い透明つきの絵（Images.round）を、うすい見えない板にはる
+	local R = W * 0.07 -- 角の丸さ（画面のカードと同じ）
+	local function piece(vp0, size, col, shape)
+		local p = make("Part", { Anchored = true, Size = size, Color = col, Material = Enum.Material.SmoothPlastic }, vp0)
+		if shape then p.Shape = shape end
+		return p
+	end
 	for i, id in ipairs(ids) do
 		local c = D.cards[id]
 		local kira = isKira[i] and true or false
 		local shiny = kira or c.r == "SSR"
 		local edge = shiny and WHITE or Color3.fromRGB(232, 234, 242) -- ふつうのカードは白っぽい銀のふち
-		local card = make("Part", { Anchored = true, Size = Vector3.new(W, H, T), Color = edge, Material = Enum.Material.SmoothPlastic }, vp)
-		make("Decal", { Face = Enum.NormalId.Front, Texture = Images.cards[id], ZIndex = 1 }, card)
-		-- キラ・SSR：カードのふち（横・上・下）が虹色のホロ。束を横から見ると、そのカードだけ光って見える
-		local sides = {}
-		if shiny then
-			for _, face in ipairs({ Enum.NormalId.Left, Enum.NormalId.Right, Enum.NormalId.Top, Enum.NormalId.Bottom }) do
-				if fx.holo then
-					table.insert(sides, make("Texture", { Face = face, Texture = fx.holo, ZIndex = 1, StudsPerTileU = 2.2, StudsPerTileV = 2.2, Transparency = 0.05 }, card))
-				end
+		local rimg = Images.round and Images.round[id]
+		local L = { shiny = shiny, kira = kira, ssr = c.r == "SSR", z = (i - 1) * (T + GAP), i = i, pieces = {}, sides = {} }
+		local function side(part, faces)
+			if not (shiny and fx.holo) then return end
+			for _, face in ipairs(faces) do
+				table.insert(L.sides, make("Texture", { Face = face, Texture = fx.holo, ZIndex = 1, StudsPerTileU = 2.2, StudsPerTileV = 2.2, Transparency = 0.05 }, part))
 			end
 		end
-		local holo, glare
-		if fx.holo and (kira or c.r == "SSR") then
-			holo = make("Texture", { Face = Enum.NormalId.Front, Texture = fx.holo, ZIndex = 2, StudsPerTileU = W * 1.6, StudsPerTileV = W * 1.6,
-				Transparency = kira and 0.5 or 0.82, Color3 = kira and WHITE or Color3.fromRGB(255, 215, 120) }, card)
+		if rimg then
+			local mid = piece(vp, Vector3.new(W, H - 2 * R, T), edge)
+			side(mid, { Enum.NormalId.Left, Enum.NormalId.Right })
+			table.insert(L.pieces, { p = mid, off = CFrame.new() })
+			for _, sy in ipairs({ 1, -1 }) do
+				local band = piece(vp, Vector3.new(W - 2 * R, R, T), edge)
+				side(band, { sy > 0 and Enum.NormalId.Top or Enum.NormalId.Bottom })
+				table.insert(L.pieces, { p = band, off = CFrame.new(0, sy * (H / 2 - R / 2), 0) })
+				for _, sx in ipairs({ 1, -1 }) do
+					-- 円柱は長さが X 方向なので、Y のまわりに 90° 回して Z（厚み）方向にする
+					local cyl = piece(vp, Vector3.new(T, 2 * R, 2 * R), edge, Enum.PartType.Cylinder)
+					table.insert(L.pieces, { p = cyl, off = CFrame.new(sx * (W / 2 - R), sy * (H / 2 - R), 0) * CFrame.Angles(0, math.pi / 2, 0) })
+				end
+			end
+			local face = make("Part", { Anchored = true, Size = Vector3.new(W, H, 0.02), Transparency = 1, CanCollide = false }, vp)
+			make("Decal", { Face = Enum.NormalId.Front, Texture = rimg, ZIndex = 1 }, face)
+			table.insert(L.pieces, { p = face, off = CFrame.new(0, 0, -(T / 2 + 0.012)), face = true })
+		else
+			-- 角の丸い絵がまだないときは、四角い板
+			local card = piece(vp, Vector3.new(W, H, T), edge)
+			make("Decal", { Face = Enum.NormalId.Front, Texture = Images.cards[id], ZIndex = 1 }, card)
+			side(card, { Enum.NormalId.Left, Enum.NormalId.Right, Enum.NormalId.Top, Enum.NormalId.Bottom })
+			table.insert(L.pieces, { p = card, off = CFrame.new() })
 		end
-		if fx.glare then
-			glare = make("Texture", { Face = Enum.NormalId.Front, Texture = fx.glare, ZIndex = 3, StudsPerTileU = W * 3, StudsPerTileV = W * 3, Transparency = (kira or c.r ~= "N") and 0.3 or 0.5 }, card)
-		end
-		layers[i] = { card = card, holo = holo, glare = glare, sides = sides, shiny = shiny, kira = kira, ssr = c.r == "SSR", z = (i - 1) * (T + GAP), i = i }
+		layers[i] = L
 	end
 	local order = {} for i = 1, n do order[i] = i end -- order[1] が一番上（カメラに一番近い）
 	-- かたむき
@@ -1183,17 +1204,12 @@ DK.packStack = function(ov, ids, isKira)
 			local L = layers[i]
 			L.z = L.z + (((k - 1) * (T + GAP)) - L.z) * 0.25 -- めくったときは、すっと動く
 			local cf = rot * CFrame.new(Vector3.new(0, 0, L.z - depth / 2))
-			L.card.CFrame = cf
-			if L.shiny then
-				-- ふちの虹色が、かたむきに合わせて流れる
-				L.card.Color = Color3.fromHSV((t * 0.2 + cx * 0.6 + cy * 0.4 + i * 0.17) % 1, 0.35, 1)
-				for _, tex in ipairs(L.sides) do tex.OffsetStudsU = cx * 3 + t * 0.4; tex.OffsetStudsV = cy * 3 end
+			local col = L.shiny and Color3.fromHSV((t * 0.2 + cx * 0.6 + cy * 0.4 + i * 0.17) % 1, 0.35, 1) -- ふちの虹色が、かたむきに合わせて流れる
+			for _, pc in ipairs(L.pieces) do
+				pc.p.CFrame = cf * pc.off
+				if col and not pc.face then pc.p.Color = col end
 			end
-			if L.glare then L.glare.OffsetStudsU = W * 0.2 + cx * W * 1.3; L.glare.OffsetStudsV = cy * W * 1.1 end
-			if L.holo then
-				L.holo.OffsetStudsU = cx * W * 0.9 + t * 0.25; L.holo.OffsetStudsV = cy * W * 0.7
-				if L.kira then L.holo.Transparency = 0.55 - 0.3 * math.min(1, math.abs(cx) + math.abs(cy)) end
-			end
+			for _, tex in ipairs(L.sides) do tex.OffsetStudsU = cx * 3 + t * 0.4; tex.OffsetStudsV = cy * 3 end
 		end
 	end
 	local hint = place(label(ov, "👆 長押しして指を動かすと、束を横からのぞけるよ。キラやSSRが入っていると、ふちが虹色に光る！", { ZIndex = 52, TextStrokeTransparency = 0.3 }, 22), 0.1, 0.8, 0.8, 0.06)
