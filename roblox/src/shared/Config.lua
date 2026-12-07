@@ -110,7 +110,36 @@ C.KIRA_RATE = { normal = 0.05, premium = 0.10 } -- キラ版が出る確率（1�
 C.GOD_RATE = 0.001 -- 5枚すべてSR以上の「キラキラパック」
 C.SSR_PACK_RATE = 0.0001 -- 5枚すべてSSRの「伝説のSSRパック」（1万パックに1回）
 C.SELL = { N = 5, R = 15, SR = 40, SSR = 100 }      -- ダブり（3枚目から）をコインに
-C.EXCH = { N = 60, R = 150, SR = 400, SSR = 1000 }  -- カード交換所
+C.EXCH = { N = 60, R = 150, SR = 500, SSR = 2000 }  -- カード交換所（SSRは高め）
+-- 交換所は時間交代制：EXCH_SEC ごとに6枚が入れかわる（みんな同じ6枚）。1枚ずつ、その回に1回だけ交換できる
+-- 1・2枚目 N、3・4枚目 R、5枚目 SR（たまにR）、6枚目 SR（ときどきSSR！）
+C.EXCH_SEC = 3 * 3600
+C.EXCH_SLOTS = { { N = 1 }, { N = 1 }, { R = 1 }, { R = 1 }, { SR = 0.8, R = 0.2 }, { SSR = 0.25, SR = 0.75 } }
+function C.exchangeAt(D, t)
+	local slot = math.floor(t / C.EXCH_SEC)
+	local seed = (slot * 7919 + 104729) % 2147483647
+	local function rnd() seed = (seed * 16807) % 2147483647; return seed / 2147483647 end
+	for _ = 1, 4 do rnd() end
+	local byR = {}
+	for _, c in ipairs(D.list) do byR[c.r] = byR[c.r] or {}; table.insert(byR[c.r], c.id) end
+	local ids, used = {}, {}
+	for _, w in ipairs(C.EXCH_SLOTS) do
+		local u, r = rnd(), nil
+		for _, rr in ipairs({ "SSR", "SR", "R", "N" }) do
+			if w[rr] then
+				if u < w[rr] then r = rr; break end
+				u = u - w[rr]
+			end
+		end
+		r = r or "N"
+		local pool = byR[r] or {}
+		local id
+		for _ = 1, 20 do id = pool[math.floor(rnd() * #pool) + 1]; if not used[id] then break end end
+		used[id] = true
+		table.insert(ids, id)
+	end
+	return ids, slot, C.EXCH_SEC - (t % C.EXCH_SEC)
+end
 
 -- pity = { sr = SR以上が出ていないパック数, ssr = SSRが出ていないパック数 }（書きかえる）
 -- 返り値：カードIDの配列, 情報 { god = true / pity = "SR" / "SSR" }

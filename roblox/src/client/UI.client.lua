@@ -1358,7 +1358,6 @@ renderBook = function()
 end
 
 -- ---------- ショップ（ダブり・交換所） ----------
-local exFilter = "SSR"
 local sellArmed = 0
 local function exchangeModal(id0)
 	showDetail(id0, false, true, function(pnl, id)
@@ -1369,12 +1368,15 @@ local function exchangeModal(id0)
 		local b = place(button(pnl, "💰" .. price .. " で交換", PURPLE, function()
 			local res = call("exchange", id)
 			if res and res.id then
+				if P.exch then P.exch.bought = P.exch.bought or {}; P.exch.bought[id] = true end
 				closeOverlay(); refreshTop()
 				flash(c.r == "SSR"); sfx(c.r == "SSR" and "ssr" or "get"); toast(c.name .. " を手に入れた！")
 				renderShop()
 			end
 		end, 22), 0.59, 0.86, 0.2, 0.1); b.ZIndex = 52 -- 右はしからならべる（画面の形で重ならないように）
-		setEnabled(b, P.coins >= price)
+		local done = P.exch and P.exch.bought and P.exch.bought[id]
+		if done then b.Text = "交換ずみ" end
+		setEnabled(b, P.coins >= price and not done)
 		local x = place(button(pnl, "やめる", GOLD, closeOverlay, 22), 0.81, 0.86, 0.16, 0.1); x.ZIndex = 52
 	end)
 end
@@ -1405,32 +1407,43 @@ renderShop = function()
 	local pt = P.pity or {}
 	place(label(l, string.format("天井\nSR以上が出ないまま%dパック目は SR 確定（あと%d）\nSSRが出ないまま%dパック目は SSR 確定（あと%d）\nまれに5枚ぜんぶSR以上の「キラキラパック」も！",
 		C.PITY_SR, C.PITY_SR - (pt.sr or 0), C.PITY_SSR, C.PITY_SSR - (pt.ssr or 0)), { TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top }, 17), 0.06, 0.66, 0.9, 0.32)
-	-- 交換所
+	-- 交換所：時間で6枚が入れかわる（ほしいカードが出るかは運しだい）
 	local r = panel(shopPage, 0.36, 0, 0.64, 1)
-	place(label(r, "カード交換所", { TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left }, 28), 0.03, 0.03, 0.3, 0.09)
-	for i, rr in ipairs({ "SSR", "SR", "R", "N" }) do
-		local b = place(button(r, rr .. "  💰" .. C.EXCH[rr], (exFilter == rr) and PURPLE or PANEL, function() exFilter = rr; renderShop() end, 16), 0.34 + (i - 1) * 0.165, 0.03, 0.155, 0.08)
-		stroke(b)
-	end
-	local sf = place(make("ScrollingFrame", { BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 6, AutomaticCanvasSize = Enum.AutomaticSize.Y,
-		CanvasSize = UDim2.new(0, 0, 0, 0), ScrollingDirection = Enum.ScrollingDirection.Y }, r), 0.02, 0.14, 0.96, 0.84)
-	local grid = make("UIGridLayout", { SortOrder = Enum.SortOrder.LayoutOrder, CellPadding = UDim2.fromOffset(8, 8) }, sf)
-	local function fit()
-		local w = sf.AbsoluteSize.X - 14
-		local cw = math.floor((w - 8 * 5) / 6)
-		grid.CellSize = UDim2.fromOffset(cw, math.floor(cw / 0.72))
-	end
-	fit()
-	sf:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
-	for _, c in ipairs(D.list) do
-		if c.r == exFilter then
-			local cf = cardFrame(sf, c.id, { button = true })
-			cf.LayoutOrder = owned(c.id) * 1000 + c.order -- 持っていないカードを先に
-			local tag = place(label(cf, (owned(c.id) > 0) and ("所持" .. owned(c.id)) or "未所持", { BackgroundColor3 = (owned(c.id) > 0) and Color3.fromRGB(0, 0, 0) or RED, BackgroundTransparency = 0.2 }, 14), 0.5, 0.68, 0.46, 0.1)
-			corner(tag, 0.4)
-			cf.Activated:Connect(function() exchangeModal(c.id) end)
+	place(label(r, "カード交換所", { TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left }, 28), 0.03, 0.03, 0.4, 0.09)
+	local ex = P.exch or { ids = {}, left = 0, bought = {} }
+	local tl = place(label(r, "", { TextColor3 = WHITE, TextXAlignment = Enum.TextXAlignment.Right }, 20), 0.45, 0.04, 0.52, 0.07)
+	local refreshing = false
+	fxReg[tl] = function()
+		local left = math.max(0, math.floor((ex.left or 0) - (os.clock() - gotAt)))
+		tl.Text = string.format("⏰ あと %d:%02d:%02d で入れかわり", math.floor(left / 3600), math.floor(left % 3600 / 60), left % 60)
+		if left <= 0 and not refreshing and os.clock() - gotAt > 5 then
+			refreshing = true
+			task.spawn(function() call("get"); if tl.Parent and current == "shop" then renderShop() end end)
 		end
 	end
+	place(label(r, "3時間ごとに6枚が入れかわるよ。ほしいカードが出るかは運しだい！ 6枚目には、ときどきSSRが出ることも…（1枚ずつ、1回だけ交換できます）",
+		{ TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true }, 16), 0.03, 0.12, 0.94, 0.1)
+	local n = #ex.ids
+	local gap = 0.015
+	local cw = (0.94 - gap * (n - 1)) / math.max(1, n)
+	for i, id in ipairs(ex.ids) do
+		local c = D.cards[id]
+		local x = 0.03 + (i - 1) * (cw + gap)
+		local cf = place(cardFrame(r, id, { button = true }), x, 0.26, cw, 0.5)
+		local done = ex.bought and ex.bought[id]
+		local tagT = done and "交換ずみ" or ((owned(id) > 0) and ("所持" .. owned(id)) or "未所持")
+		local tag = place(label(cf, tagT, { BackgroundColor3 = done and GRAY or ((owned(id) > 0) and Color3.fromRGB(0, 0, 0) or RED), BackgroundTransparency = 0.2 }, 14), 0.5, 0.68, 0.46, 0.1)
+		corner(tag, 0.4)
+		if done then cf.BackgroundTransparency = 0.5 end
+		local pr = place(label(r, "💰" .. C.EXCH[c.r], { TextColor3 = (c.r == "SSR" or c.r == "SR") and GOLD or WHITE }, 20), x, 0.775, cw, 0.06)
+		pr.TextStrokeTransparency = 0.4
+		if c.r == "SSR" then
+			local hot = place(label(r, "✨SSR出現中！", { TextColor3 = GOLD, TextStrokeTransparency = 0.2 }, 16), x - 0.02, 0.84, cw + 0.04, 0.05)
+			fxReg[hot] = function(t) hot.TextTransparency = 0.25 + 0.25 * math.sin(t * 5) end
+		end
+		cf.Activated:Connect(function() exchangeModal(id) end)
+	end
+	if n == 0 then place(label(r, "読みこみ中…", { TextColor3 = MUTED }, 20), 0.03, 0.4, 0.94, 0.1) end
 end
 
 -- ---------- クエスト ----------

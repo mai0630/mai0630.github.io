@@ -155,7 +155,9 @@ local function view(p)
 	local nextIn = 0
 	if c < C.PACK_MAX then nextIn = C.PACK_INTERVAL - ((os.time() - p.packBase) % C.PACK_INTERVAL) end
 	local packNow, packNext, packLeft = C.packAt(D, os.time())
-	return { packNow = packNow, packNext = packNext, packLeft = packLeft, cards = p.cards, coins = p.coins, charges = c, nextIn = nextIn, stats = p.stats, now = os.time(), pity = p.pity,
+	local exIds, exSlot, exLeft = C.exchangeAt(D, os.time())
+	local bought = (type(p.exch) == "table" and p.exch.slot == exSlot) and p.exch.bought or {}
+	return { exch = { ids = exIds, left = exLeft, bought = bought }, packNow = packNow, packNext = packNext, packLeft = packLeft, cards = p.cards, coins = p.coins, charges = c, nextIn = nextIn, stats = p.stats, now = os.time(), pity = p.pity,
 		daily = p.daily, claimed = p.claimed, tickets = p.tickets, decks = decksOf(p), tradeMode = p.tradeMode, passes = passOf[p] or {}, kira = p.kira, fav = p.fav, snd = p.snd }
 end
 
@@ -257,9 +259,14 @@ end
 function actions.exchange(player, p, id)
 	local c = D.cards[id]
 	if type(id) ~= "string" or not c then return { err = "?" } end
+	local ids, slot = C.exchangeAt(D, os.time())
+	if not table.find(ids, id) then return { err = "このカードはいま交換所に出ていません（入れかわりました）" } end
+	if type(p.exch) ~= "table" or p.exch.slot ~= slot then p.exch = { slot = slot, bought = {} } end
+	if p.exch.bought[id] then return { err = "このカードは、今回はもう交換しました" } end
 	local price = C.EXCH[c.r]
 	if p.coins < price then return { err = "コインが足りません" } end
 	p.coins = p.coins - price
+	p.exch.bought[id] = true
 	p.cards[id] = (p.cards[id] or 0) + 1
 	dirty[player] = true
 	return { id = id }

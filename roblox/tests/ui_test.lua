@@ -161,24 +161,45 @@ M.click(btn("とじる"))
 -- ショップ
 M.click(M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text == "💰 ショップ" end)[1]); noErr("shop")
 assert(has("カード交換所") and has("天井"), "shop page")
-M.click(btn("N  💰60")); noErr("filter N")
-local exCards = M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text == "" and #M.find(c, function(x) return x.Text == "未所持" end) > 0 end)
-M.click(exCards[1]); noErr("exchange modal")
+game:GetService("RunService").Heartbeat:Fire(0.016)
+assert(has("入れかわり") and has("💰60"), "exchange lineup with timer")
+local function exBtns() return M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text == "" and #M.find(c, function(x) return x.Text == "未所持" or x.Text == "交換ずみ" or tostring(x.Text):sub(1, 6) == "所持" end) > 0 end) end
+local exCards = exBtns()
+assert(#exCards == 6, "6 cards in the exchange " .. #exCards)
+M.click(exCards[1]); noErr("exchange modal") -- 1枚目は N（💰60）
 M.click(btn(" で交換")); noErr("exchange")
 assert(has("💰 40"), "coins after exchange")
--- 詳しい画面：ひみつ と 覚醒の前後へのリンク
+assert(has("交換ずみ"), "bought once per rotation")
+M.click(exBtns()[1]); assert(has("交換ずみ") and not btn(" で交換"), "cannot buy twice"); M.click(btn("やめる"))
+-- サーバーも、いま出ていないカードは交換させない
 do
-	local all = M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text == "" and #M.find(c, function(x) return x.Text == "未所持" end) > 0 end)
+	local Cf = require(game:GetService("ReplicatedStorage"):FindFirstChild("Shared"):FindFirstChild("Config"))
+	local Dd = require(game:GetService("ReplicatedStorage"):FindFirstChild("Shared"):FindFirstChild("CardData"))
+	local ids = Cf.exchangeAt(Dd, os.time())
+	local ids2 = Cf.exchangeAt(Dd, os.time() + Cf.EXCH_SEC)
+	local same = 0
+	for k = 1, 6 do if ids[k] == ids2[k] then same = same + 1 end end
+	assert(same < 6, "lineup changes next rotation")
+	assert(Dd.cards[ids[1]].r == "N" and Dd.cards[ids[3]].r == "R", "slot rarities")
+	local ssr = 0
+	for k = 0, 399 do local x = Cf.exchangeAt(Dd, k * Cf.EXCH_SEC); if Dd.cards[x[6]].r == "SSR" then ssr = ssr + 1 end end
+	print("exchange SSR rotations /400", ssr)
+	assert(ssr > 60 and ssr < 140, "SSR sometimes")
+end
+-- 詳しい画面：ひみつ と 覚醒の前後へのリンク（図鑑で）
+do
+	M.click(M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text == "📖 図鑑" end)[1])
+	local all = M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text == "" and #c.Activated.fns > 0 and c.ZIndex ~= 60 end)
 	local found = false
 	for _, cb in ipairs(all) do
 		M.click(cb); noErr("detail ex")
 		local link = M.find(gui, function(c) return c.ClassName == "TextButton" and tostring(c.Text):find("タップで見る", 1, true) end)[1]
 		if link and has("ひみつ") then
 			M.click(link); noErr("evo link")
-			assert(has("タップで見る") and has(" で交換"), "evo target detail")
+			assert(has("タップで見る"), "evo target detail")
 			found = true
 		end
-		M.click(btn("やめる"))
+		if btn("とじる") then M.click(btn("とじる")) end
 		if found then break end
 	end
 	assert(found, "evo link found")
