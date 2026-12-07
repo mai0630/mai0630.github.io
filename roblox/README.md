@@ -56,6 +56,14 @@ lua5.1 roblox/tests/pvp_gift_test.lua
 4. ゲームの設定で「Studio からの API サービスへのアクセス」をオンにする（DataStore のテスト用）
 5. 誰でも遊べるようにするには、公開設定と年齢区分のアンケートに答える
 
+## 音のデータの許可
+
+音を新しくアップロードしたら、ゲームで使えるように許可を付ける（APIキーに Asset Permissions の write が必要）：
+
+```
+python3 roblox/tools/roblox_cloud.py grant --universe 10781739115
+```
+
 ## 公開
 ```
 python3 roblox/tools/roblox_cloud.py upload  --user <ユーザーID>
