@@ -154,7 +154,8 @@ local function view(p)
 	local c = charges(p)
 	local nextIn = 0
 	if c < C.PACK_MAX then nextIn = C.PACK_INTERVAL - ((os.time() - p.packBase) % C.PACK_INTERVAL) end
-	return { cards = p.cards, coins = p.coins, charges = c, nextIn = nextIn, stats = p.stats, now = os.time(), pity = p.pity,
+	local packNow, packNext, packLeft = C.packAt(D, os.time())
+	return { packNow = packNow, packNext = packNext, packLeft = packLeft, cards = p.cards, coins = p.coins, charges = c, nextIn = nextIn, stats = p.stats, now = os.time(), pity = p.pity,
 		daily = p.daily, claimed = p.claimed, tickets = p.tickets, decks = decksOf(p), tradeMode = p.tradeMode, passes = passOf[p] or {}, kira = p.kira, fav = p.fav, snd = p.snd }
 end
 
@@ -181,8 +182,8 @@ local function addCards(p, ids, kiras)
 	return isNew, isKira
 end
 
-local function openPack(player, p, kind, pack)
-	if not C.validPack(D, pack) then pack = nil end
+local function openPack(player, p, kind)
+	local pack = C.packAt(D, os.time()) -- いま並んでいるパックだけ開けられる（時間交代制）
 	local ids, info = C.openPack(D, rng, kind, p.pity, pack)
 	local isNew, isKira = addCards(p, ids, info.kira)
 	p.stats.packs = (p.stats.packs or 0) + 1
@@ -210,7 +211,7 @@ end
 function actions.ticketPack(player, p, pack)
 	if (p.tickets.prem or 0) < 1 then return { err = "プレミアムパック券がありません" } end
 	p.tickets.prem = p.tickets.prem - 1
-	return openPack(player, p, "premium", C.validPack(D, pack) and pack or "base")
+	return openPack(player, p, "premium")
 end
 
 function actions.saveDeck(player, p, deck, slot)
@@ -233,7 +234,7 @@ function actions.freePack(player, p, pack)
 	if c < 1 then return { err = "パックはまだ回復中です" } end
 	if c >= C.PACK_MAX then p.packBase = os.time() - C.PACK_INTERVAL * (C.PACK_MAX - 1)
 	else p.packBase = p.packBase + C.PACK_INTERVAL end
-	return openPack(player, p, "normal", C.validPack(D, pack) and pack or "base")
+	return openPack(player, p, "normal")
 end
 
 function actions.buyPack(player, p, kind, pack)
@@ -241,7 +242,7 @@ function actions.buyPack(player, p, kind, pack)
 	if not price then return { err = "?" } end
 	if p.coins < price then return { err = "コインが足りません" } end
 	p.coins = p.coins - price
-	return openPack(player, p, kind, C.validPack(D, pack) and pack or "base")
+	return openPack(player, p, kind)
 end
 
 function actions.sellDupes(player, p)

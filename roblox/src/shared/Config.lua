@@ -78,6 +78,15 @@ function C.validPack(D, pack)
 	return false
 end
 
+-- パックは時間交代制：D.packs の順に ROTATE_SEC ずつ交代してくり返す
+-- 返り値：いまのパックID, つぎのパックID, 交代までののこり秒
+C.ROTATE_SEC = 3 * 3600
+function C.packAt(D, t)
+	local n = #D.packs
+	local i = math.floor(t / C.ROTATE_SEC) % n + 1
+	return D.packs[i].id, D.packs[i % n + 1].id, C.ROTATE_SEC - (t % C.ROTATE_SEC)
+end
+
 function C.drawPack(D, rng, kind, pack)
 	local byR = C.packPool(D, kind, pack)
 	local out = {}

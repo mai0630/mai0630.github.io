@@ -215,6 +215,11 @@ for _ = 1, 3000 do
 	local ids, info = C.openPack(D, rng, "normal", { sr = 9, ssr = 49 }, "tsuki")
 	for _, id in ipairs(ids) do check(D.cards[id].pk == "tsuki", "tsuki pity " .. id) end
 end
+do -- 時間交代：3時間ごとに base → tsuki → base …
+	local a, b, l = C.packAt(D, 0); check(a == "base" and b == "tsuki" and l == 10800, "packAt 0")
+	a, b, l = C.packAt(D, 10800 + 60); check(a == "tsuki" and b == "base" and l == 10740, "packAt 1")
+	a = C.packAt(D, 21600); check(a == "base", "packAt 2")
+end
 check(C.validPack(D, "tsuki") and C.validPack(D, "base") and not C.validPack(D, "xx"), "validPack")
 check(not C.isBasic(D, "f_fullmoon") and not C.isMon(D, "f_fullmoon"), "field is not a monster")
 

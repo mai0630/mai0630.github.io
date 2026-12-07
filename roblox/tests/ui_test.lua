@@ -6,6 +6,10 @@ math.randomseed(tonumber(arg and arg[1]) or 7)
 local function fail(msg) print("FAIL: " .. msg); for _, e in ipairs(M.errors) do print("  err: " .. e) end os.exit(1) end
 local function noErr(where) if #M.errors > 0 then fail("errors at " .. where) end end
 
+-- 時計を止める：はじめは「月影と雷鳴パック」の時間（3時間ごとに交代）
+local realTime, timeOff = os.time, 0
+local T0 = 10800 * 160001 -- 奇数番目の枠 = 2つ目のパック
+os.time = function(t) if t then return realTime(t) end return T0 + timeOff end
 local Cfg = require(game:GetService("ReplicatedStorage"):FindFirstChild("Shared"):FindFirstChild("Config"))
 Cfg.PASSES[1].id = 111; Cfg.PASSES[2].id = 222
 _G.GENJU_TEST = _G.GENJU_TEST or {}
@@ -99,11 +103,13 @@ end
 openFlow("無料パックを開ける")
 openFlow("無料パックを開ける")
 assert(has("パック回復中"), "no more free packs")
+assert(has("いまは「月影と雷鳴パック」の時間") and has("で「はじまりのパック」に交代"), "rotation banner")
 openFlow("月影と雷鳴パック　💰")
 assert(has("💰 200"), "coins after buy")
-M.click(btn("はじまりのパック")); noErr("pick base pack")
-M.click(btn("📊 確率")); noErr("odds"); assert(has("月影と雷鳴パック：SSR 3種"), "odds text"); M.click(btn("とじる"))
-assert(has("はじまりのパック　💰"), "base pack selected")
+M.click(btn("📊 確率")); noErr("odds"); assert(has("月影と雷鳴パック：SSR 3種") and has("3 時間ごと"), "odds text"); M.click(btn("とじる"))
+timeOff = 10800 -- 3時間たつと「はじまりのパック」に交代
+openFlow("月影と雷鳴パック　💰") -- 古い画面のボタンでも、サーバーはいまのパックを開ける
+assert(has("いまは「はじまりのパック」の時間") and has("はじまりのパック　💰"), "rotated to base pack")
 -- 図鑑
 M.click(M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text == "📖 図鑑" end)[1]); noErr("book")
 assert(has("図鑑　"), "book title")
@@ -122,7 +128,7 @@ M.click(btn("N  💰60")); noErr("filter N")
 local exCards = M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text == "" and #M.find(c, function(x) return x.Text == "未所持" end) > 0 end)
 M.click(exCards[1]); noErr("exchange modal")
 M.click(btn(" で交換")); noErr("exchange")
-assert(has("💰 140"), "coins after exchange")
+assert(has("💰 40"), "coins after exchange")
 -- 詳しい画面：ひみつ と 覚醒の前後へのリンク
 do
 	local all = M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text == "" and #M.find(c, function(x) return x.Text == "未所持" end) > 0 end)

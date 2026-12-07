@@ -975,12 +975,9 @@ local function revealPack(res, again)
 	skip.ZIndex = 61
 end
 
-local selPack = D.packs[#D.packs].id -- いちばん新しいパックを最初に選んでおく
 openPackFlow = function(action, kind)
 	local res
-	if action == "freePack" then res = call(action, selPack)
-	elseif action == "buyPack" then res = call(action, kind, selPack)
-	else res = call(action, selPack) end
+	if action == "buyPack" then res = call(action, kind) else res = call(action) end
 	if not res or not res.ids then return end
 	refreshTop()
 	local again
@@ -1053,7 +1050,8 @@ local function oddsModal()
 		table.insert(lines, string.format("　%s：SSR %d種・SR %d種・R %d種・N %d種（同じレア度の中ではどれも同じ確率）", k.n, cnt.SSR, cnt.SR, cnt.R, cnt.N))
 	end
 	table.insert(lines, "【プレミアムパック】1枚ごとに " .. rates("premium"))
-	table.insert(lines, "　すべてのパックのカードが出ます")
+	table.insert(lines, "　いま並んでいるパックのカードだけが出ます")
+	table.insert(lines, string.format("【時間交代】パックは %d 時間ごとに %s の順で交代し、くり返します", C.ROTATE_SEC / 3600, (function() local t = {} for _, k in ipairs(D.packs) do table.insert(t, k.n) end return table.concat(t, " → ") end)()))
 	table.insert(lines, string.format("【キラ版】1枚ごとに、通常パック %d%%・プレミアムパック %d%% でキラ版になります（強さは同じ）", C.KIRA_RATE.normal * 100, C.KIRA_RATE.premium * 100))
 	table.insert(lines, string.format("【キラキラパック】%.1f%% で、5枚すべてが SR 以上になります", C.GOD_RATE * 100))
 	table.insert(lines, string.format("【天井】SR 以上が出ないまま %d パック目は SR 確定、SSR が出ないまま %d パック目は SSR 確定", C.PITY_SR, C.PITY_SSR))
@@ -1064,14 +1062,14 @@ local function oddsModal()
 end
 
 -- ---------- ホーム ----------
-local timerL, freeBtn, tickTimer
+local timerL, freeBtn, tickTimer, rotL
 renderHome = function()
 	clear(homePage)
+	local selPack = P.packNow or D.packs[1].id
 	local left = panel(homePage, 0, 0, 0.42, 1)
-	for i, k in ipairs(D.packs) do
-		local b = place(button(left, k.n, (selPack == k.id) and PURPLE or PANEL, function() selPack = k.id; renderHome() end, 18), 0.03 + (i - 1) * 0.48, 0.02, 0.46, 0.08)
-		stroke(b, (selPack == k.id) and GOLD or LINE, (selPack == k.id) and 2 or 1)
-	end
+	local ban = panel(left, 0.03, 0.02, 0.94, 0.09); ban.BackgroundColor3 = PURPLE; stroke(ban, GOLD, 2)
+	place(label(ban, "⏰ いまは「" .. packName(selPack) .. "」の時間！", { TextColor3 = GOLD }, 20), 0.02, 0.02, 0.96, 0.52)
+	rotL = place(label(ban, "", { TextColor3 = WHITE }, 15), 0.02, 0.52, 0.96, 0.44)
 	local pk = place(packImage(left, "normal", selPack), 0.27, 0.12, 0.46, 0.52)
 	timerL = place(label(left, "", { TextColor3 = MUTED }, 22), 0.05, 0.66, 0.9, 0.08)
 	freeBtn = place(button(left, "", GOLD, function() openPackFlow("freePack") end, 28), 0.15, 0.77, 0.7, 0.16)
@@ -1099,12 +1097,20 @@ renderHome = function()
 	place(label(right, string.format("天井：SR以上確定まであと%dパック ・ SSR確定まであと%dパック", C.PITY_SR - (pt.sr or 0), C.PITY_SSR - (pt.ssr or 0)), { TextColor3 = GOLD }, 18), 0.04, 0.63, 0.92, 0.07)
 	local st = P.stats or {}
 	place(label(right, string.format("図鑑 %d/%d ・ バトル勝利 %d ・ 開けたパック %d", kinds(), #D.list, st.wins or 0, st.packs or 0), nil, 20), 0.04, 0.71, 0.92, 0.07)
-	place(label(right, "左上でパックを選べます。プレミアムパックは、えらんだパックのカードがSR以上出やすくなります。無料パックは12時間ごとに1つ（最大2つ）。バトルで勝つとコイン（初級30・中級50・上級80、その日はじめての勝利は+50）。カードが20枚そろうと「おまかせデッキ」で戦えます", { TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top }, 16), 0.04, 0.8, 0.92, 0.18)
+	place(label(right, "パックは3時間ごとに交代します（待てばまた回ってきます）。プレミアムパックは、いまのパックのカードがSR以上出やすくなります。無料パックは12時間ごとに1つ（最大2つ）。バトルで勝つとコイン（初級30・中級50・上級80、その日はじめての勝利は+50）。カードが20枚そろうと「おまかせデッキ」で戦えます", { TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top }, 16), 0.04, 0.8, 0.92, 0.18)
 	refreshTop()
 	tickTimer()
 end
 tickTimer = function()
 	if not timerL or not timerL.Parent then return end
+	local pl = math.max(0, math.floor((P.packLeft or 0) - (os.clock() - gotAt)))
+	if rotL and P.packNext then
+		rotL.Text = string.format("あと %d:%02d:%02d で「%s」に交代", math.floor(pl / 3600), math.floor(pl % 3600 / 60), pl % 60, packName(P.packNext))
+	end
+	if P.packLeft and pl <= 0 and os.clock() - gotAt > 5 then
+		task.spawn(function() call("get"); refreshTop(); if timerL and timerL.Parent then renderHome() end end)
+		return
+	end
 	local left = math.max(0, math.floor(P.nextIn - (os.clock() - gotAt)))
 	if P.charges >= C.PACK_MAX then timerL.Text = "無料パックが満タンです！"
 	else timerL.Text = string.format("次の無料パックまで %d:%02d:%02d", math.floor(left / 3600), math.floor(left % 3600 / 60), left % 60) end
