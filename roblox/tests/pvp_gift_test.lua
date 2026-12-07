@@ -115,7 +115,7 @@ local function playPvp()
 				local atks = M.find(a, function(c) return c.ClassName == "TextButton" and c:GetAttribute("color") and c:GetAttribute("color").r == 112 and not c:GetAttribute("off") end)
 				if #atks > 0 then M.click(atks[#atks]); did = true end
 			end
-			if not did and btn("ターン終了") then M.click(btn("ターン終了")); did = true end
+			if not did and btn("ターン終了") then M.click(btn("ターン終了")); M.click(btn("はい、終わる")); did = true end
 			if not did and btn("キャンセル") then M.click(btn("キャンセル")) end
 			if not did then M.advance(100); _G.GENJU_TEST.pvpTick() end
 		end

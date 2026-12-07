@@ -262,7 +262,7 @@ local function playBattle(diffText, deckText)
 		end
 		if not did then
 			local e = btn("ターン終了")
-			if e then M.click(e); did = true end
+			if e then M.click(e); M.click(btn("はい、終わる")); did = true end
 		end
 		if not did then
 			local cancel = btn("キャンセル")

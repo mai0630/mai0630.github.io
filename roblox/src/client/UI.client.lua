@@ -2092,7 +2092,22 @@ renderBattle = function()
 		end, 18), rx, 0.62, rw * 0.48, 0.09); rb.ZIndex = 22
 		stroke(rb)
 		setEnabled(rb, myTurn and #me.bench > 0 and not me.retreated and #me.active.en >= rt)
-		local eb = place(button(arena, "ターン終了", GOLD, function() send("end") end, 22), rx + rw * 0.52, 0.62, rw * 0.48, 0.09)
+		local eb = place(button(arena, "ターン終了", GOLD, function()
+			-- まちがって押さないように「はい／いいえ」で確かめる
+			local ov = openOverlay()
+			local pnl = panel(ov, 0.3, 0.28, 0.4, 0.42); pnl.ZIndex = 51
+			place(label(pnl, "ターンを終わりますか？", { TextColor3 = GOLD, ZIndex = 52 }, 34), 0.05, 0.08, 0.9, 0.2)
+			local left = {}
+			if me.energy then table.insert(left, "エネルギーをまだつけていないよ") end
+			if me.active then
+				for _, a in ipairs(D.cards[me.active.id].atks) do
+					if Battle.canPay(me.active.en, a.cost) then table.insert(left, "技「" .. a.n .. "」が使えるよ"); break end
+				end
+			end
+			place(label(pnl, (#left > 0) and ("⚠️ " .. table.concat(left, "\n⚠️ ")) or "相手の番になります", { TextColor3 = (#left > 0) and Color3.fromRGB(255, 190, 140) or MUTED, ZIndex = 52 }, 20), 0.05, 0.3, 0.9, 0.3)
+			local yb = place(button(pnl, "はい、終わる", GOLD, function() closeOverlay(); send("end") end, 24), 0.05, 0.66, 0.44, 0.24); yb.ZIndex = 52
+			local nb = place(button(pnl, "いいえ", GRAY, closeOverlay, 24), 0.51, 0.66, 0.44, 0.24); nb.ZIndex = 52
+		end, 22), rx + rw * 0.52, 0.62, rw * 0.48, 0.09)
 		eb.ZIndex = 22
 		setEnabled(eb, myTurn)
 	end
