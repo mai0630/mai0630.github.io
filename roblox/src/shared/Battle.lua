@@ -489,7 +489,7 @@ doAttack = function(B, who, i)
 	end
 	local gained, names = 0, {}
 	for _, m in ipairs(kos) do
-		gained = gained + ((card(m.id).r == "SSR") and 2 or 1)
+		gained = gained + 1 -- どの幻獣も1体で1ポイント（SSR・覚醒も同じ）
 		table.insert(names, card(m.id).name)
 		if who == "me" then B.kos = B.kos + 1 end
 		if o.active == m then o.active = nil else table.remove(o.bench, indexOf(o.bench, m)) end

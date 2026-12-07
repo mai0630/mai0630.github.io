@@ -10,7 +10,7 @@ C.PRICE = { normal = 100, premium = 300 }
 C.RT_MAX = 1 -- 交代に使うエネルギーの上限
 C.COIN_WIN = { easy = 30, mid = 50, hard = 80, legend = 150 }
 -- 中級〜伝説級のCPUの力：ときどき、エネルギーを1ターンに2つつけられる（勝率のめやす：初級80%台・中級50%・上級30%台・伝説級10%）
-C.CPU_EXTRA_EN = { mid = 0.1, hard = 0.55, legend = 0.8 } -- エネルギーをもう1つつける確率
+C.CPU_EXTRA_EN = { mid = 0.1, hard = 0.55, legend = 0.65 } -- エネルギーをもう1つつける確率
 C.COIN_FIRST_WIN = 50       -- その日はじめての勝利ボーナス
 C.COIN_LOSE = 10
 C.DECK_SIZE = 20

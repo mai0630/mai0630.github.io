@@ -551,7 +551,7 @@ local function showDetail(id, kira, others, extra)
 		for _, a in ipairs(c.atks) do for _, e in ipairs(a.cost) do if e == "any" then anyCost = true end end end
 		if anyCost then line("⚪ は、どの属性のエネルギーでもOK（" .. ICON[c.el] .. " は" .. C.EL[c.el].n .. "エネルギーだけ）", 0.045, MUTED, 16) end
 		local w = C.weakOf(c.el)
-		line("弱点 " .. ICON[w] .. "+20 ・ 交代 " .. (c.rt > 0 and string.rep("⚪", math.min(C.RT_MAX or 1, c.rt)) or "なし") .. (c.r == "SSR" and " ・ 倒されると相手に2ポイント" or ""), 0.055, MUTED)
+		line("弱点 " .. ICON[w] .. "+20 ・ 交代 " .. (c.rt > 0 and string.rep("⚪", math.min(C.RT_MAX or 1, c.rt)) or "なし"), 0.055, MUTED)
 	end
 	line("「" .. (c.fl or "") .. "」", 0.07, MUTED, 17)
 	if D.lore[id] then line("🤫 ひみつ：" .. D.lore[id], 0.09, Color3.fromRGB(255, 200, 230), 17) end
@@ -1864,7 +1864,7 @@ renderBattleSetup = function()
 		stroke(b, (diff == k or k == "legend") and GOLD or LINE, 2)
 		if locked then setEnabled(b, false); if diff == k then diff = "hard" end end
 	end
-	place(label(r, "ルール：エネルギーをつけて技で攻撃！ 相手を倒すと1ポイント（SSRは2）。先に3ポイントで勝ち。弱点を突くと+20", { TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left }, 16), 0.05, 0.64, 0.9, 0.14)
+	place(label(r, "ルール：エネルギーをつけて技で攻撃！ 相手を1体倒すと1ポイント。先に3ポイントで勝ち。弱点を突くと+20", { TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left }, 16), 0.05, 0.64, 0.9, 0.14)
 	place(button(r, "⚔️ バトル開始", GOLD, function() startBattle() end, 30), 0.2, 0.8, 0.6, 0.16)
 end
 
