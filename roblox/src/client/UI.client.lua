@@ -495,7 +495,7 @@ local function showDetail(id, kira, others, extra)
 	if kira == nil and not others then kira = P and C.kiraOf(P, id) > 0 end
 	local ch = 0.8
 	local cw = cardW(ch * 0.9) / 0.88
-	local cf = place(cardFrame(pnl, id, { kira = kira and true or false, mine = not others, noName = true, noHp = true }), 0.03, 0.04, cw, ch)
+	local cf = place(cardFrame(pnl, id, { kira = kira and true or false, mine = not others, noText = true }), 0.03, 0.04, cw, ch)
 	if Images.cards[id] then
 		local chip = place(label(cf, "🔍 大きく見る", { BackgroundColor3 = Color3.fromRGB(0, 0, 0), BackgroundTransparency = 0.3, ZIndex = 53 }, 16), 0.46, 0.89, 0.5, 0.08)
 		corner(chip, 0.4)
