@@ -207,6 +207,7 @@ local function playBattle(diffText, deckText)
 	local arena
 	for _, f in ipairs(M.find(gui, function(c) return c.Name == "Arena" end)) do arena = f end
 	assert(arena and arena.Visible, "arena visible")
+	assert(#M.find(gui, function(c) return c.Text == "― STAGE ―" end) > 0, "stage intro shown")
 	local function handCards()
 		local out = M.find(arena, function(c) return c.ClassName == "TextButton" and c.Parent == arena and (c.ZIndex or 0) > 22 and c:FindFirstChildOfClass("UIStroke") end)
 		table.sort(out, function(a, b) return a.ZIndex < b.ZIndex end)

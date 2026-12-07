@@ -52,6 +52,7 @@ local Inst = {}
 local methods = {}
 function methods:Destroy() self.Parent = nil; self._destroyed = true end
 function methods:GetChildren() local o = {} for _, c in ipairs(self._children) do table.insert(o, c) end return o end
+function methods:GetDescendants() local o = {} local function r(n) for _, c in ipairs(n._children) do table.insert(o, c); r(c) end end r(self) return o end
 function methods:IsA(cls)
 	if cls == "UIBase" then return self.ClassName:sub(1, 2) == "UI" end
 	return self.ClassName == cls

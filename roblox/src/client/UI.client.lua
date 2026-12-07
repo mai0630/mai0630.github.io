@@ -2032,6 +2032,7 @@ function DK.stage()
 		if #keys == 0 then for k in pairs(DK.STAGES) do table.insert(keys, k) end end
 		table.sort(keys)
 		B.stageKey = keys[math.random(#keys)]
+		task.spawn(DK.intro)
 	end
 	local key = B.stageKey
 	local img = Images.stages and Images.stages[key]
@@ -2044,6 +2045,51 @@ function DK.stage()
 	local pal = DK.STAGES[key] or DK.STAGES.dark
 	if not img then DK.stageBase(pal) end
 	DK.stageFx(key, pal)
+end
+DK.STAGE_NAMES = { fire = "🔥 灼熱の火山", water = "💧 蒼き滝の湖", grass = "🌿 花かおる草原", thunder = "⚡ 雷雲の高原",
+	light = "✨ 天空の聖域", dark = "🌙 月夜の森", ice = "❄️ オーロラの氷洞" }
+-- バトルが始まるときの演出：ステージ名がドーンと出る
+function DK.intro()
+	if not B or not B.stageKey then return end
+	local key = B.stageKey
+	local pal = DK.STAGES[key] or DK.STAGES.dark
+	local root = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(0, 0, 0), BackgroundTransparency = 0.25, ZIndex = 85, Active = true, ClipsDescendants = true }, gui)
+	-- ななめの光の帯が左右から
+	local function band(y, fromLeft, col)
+		local b = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(1.6, 0.012), Position = UDim2.fromScale(fromLeft and -0.8 or 1.8, y), Rotation = -6,
+			BackgroundColor3 = col, BorderSizePixel = 0, ZIndex = 86 }, root)
+		make("UIGradient", { Transparency = nseq({ { 0, 1 }, { 0.5, 0 }, { 1, 1 } }) }, b)
+		TweenService:Create(b, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = UDim2.fromScale(0.5, y) }):Play()
+		return b
+	end
+	band(0.3, true, GOLD); band(0.7, false, pal[3])
+	local mid = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(1.6, 0), Position = UDim2.fromScale(0.5, 0.5), Rotation = -6,
+		BackgroundColor3 = pal[2], BorderSizePixel = 0, ZIndex = 86 }, root)
+	make("UIGradient", { Color = ColorSequence.new(pal[1], pal[2]:Lerp(WHITE, 0.15)), Transparency = nseq({ { 0, 0.6 }, { 0.5, 0.1 }, { 1, 0.6 } }) }, mid)
+	TweenService:Create(mid, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Size = UDim2.fromScale(1.6, 0.34) }):Play()
+	local top = place(label(root, "― STAGE ―", { ZIndex = 88, TextColor3 = GOLD, TextStrokeTransparency = 0.2, TextTransparency = 1 }, 30), 0.2, 0.33, 0.6, 0.07)
+	local name = place(label(root, DK.STAGE_NAMES[key] or key, { ZIndex = 88, TextStrokeTransparency = 0, TextTransparency = 1 }, 90), 0.1, 0.4, 0.8, 0.16)
+	local sc = make("UIScale", { Scale = 2.4 }, name)
+	local opp = B.cpu and B.cpu.name and ("VS " .. ((not B.pvp and B.d and D.diffs[B.d]) and (D.diffs[B.d].n .. " ") or "") .. B.cpu.name) or ""
+	local vs = place(label(root, opp, { ZIndex = 88, TextColor3 = WHITE, TextStrokeTransparency = 0.2, TextTransparency = 1 }, 30), 0.2, 0.57, 0.6, 0.07)
+	sfx("special")
+	task.wait(0.3)
+	top.TextTransparency = 0; name.TextTransparency = 0
+	TweenService:Create(sc, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	task.wait(0.35)
+	vs.TextTransparency = 0
+	task.wait(1.0)
+	name.Text = "バトル開始！"; top.TextTransparency = 1; vs.TextTransparency = 1
+	sc.Scale = 1.6
+	TweenService:Create(sc, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	task.wait(0.6)
+	TweenService:Create(root, TweenInfo.new(0.3), { BackgroundTransparency = 1 }):Play()
+	for _, d in ipairs(root:GetDescendants()) do
+		if d:IsA("TextLabel") then TweenService:Create(d, TweenInfo.new(0.3), { TextTransparency = 1 }):Play()
+		elseif d:IsA("Frame") then TweenService:Create(d, TweenInfo.new(0.3), { BackgroundTransparency = 1 }):Play() end
+	end
+	task.wait(0.3)
+	root:Destroy()
 end
 function DK.stageBase(pal)
 	local bg = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE, BorderSizePixel = 0, ZIndex = 20 }, arena)
@@ -2067,10 +2113,6 @@ function DK.stageFx(key, pal)
 			dot.Position = UDim2.fromScale(x0 + 0.02 * math.sin(t * 0.8 + ph), y)
 			dot.BackgroundTransparency = 0.35 + 0.5 * math.abs(math.sin(t * 1.3 + ph))
 		end
-	end
-	if key == "thunder" then
-		local fl = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = pal[3], BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 20 }, arena)
-		fxReg[fl] = function(t) local u = t % 6; fl.BackgroundTransparency = (u < 0.08 or (u > 0.16 and u < 0.22)) and 0.8 or 1 end
 	end
 end
 renderBattle = function()
