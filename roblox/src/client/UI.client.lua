@@ -907,7 +907,8 @@ local function revealPack(res, again)
 		local big = place(label(root, "SSR", { ZIndex = 74, TextColor3 = GOLD, TextStrokeTransparency = 0, TextTransparency = 1 }, 160), 0.48, 0.22, 0.5, 0.34)
 		make("UIGradient", { Color = GOLDSEQ, Rotation = 90 }, big)
 		local sc = make("UIScale", { Scale = 3 }, big)
-		local sub = place(label(root, "✨ " .. c.name .. " が 現れた！", { ZIndex = 74, TextStrokeTransparency = 0, TextTransparency = 1 }, 40), 0.48, 0.58, 0.5, 0.12)
+		-- 「○○が現れた！」は大きく、うしろの帯と同じ角度でななめに
+		local sub = place(label(root, "✨ " .. c.name .. " が 現れた！", { ZIndex = 74, TextStrokeTransparency = 0, TextStrokeColor3 = Color3.fromRGB(40, 20, 0), TextTransparency = 1, Rotation = -8 }, 72), 0.43, 0.55, 0.56, 0.17)
 		sfx("special")
 		task.wait(0.25)
 		big.TextTransparency = 0
