@@ -610,14 +610,26 @@ end
 -- ---------- パック開封 ----------
 local openPackFlow
 local PACK_IMG = { base = "pack", tsuki = "pack3" }
-local PACK_ASPECT = { pack = 0.876, pack2 = 0.743, pack3 = 0.679 } -- パックの絵の よこ÷たて
+local PREM_IMG = { base = "pack2", tsuki = "pack4" } -- プレミアムパックの絵（パックごと）
+local PACK_ASPECT = { pack = 0.743, pack2 = 0.876, pack3 = 0.679 } -- パックの絵の よこ÷たて
 local function packName(pack)
 	for _, k in ipairs(D.packs) do if k.id == pack then return k.n end end
 	return "幻獣覚醒パック"
 end
 local function packImage(parent, kind, pack)
-	local id = (kind == "premium") and Images.pack2 or Images[PACK_IMG[pack or "base"] or "pack"]
-	if id then return make("ImageLabel", { BackgroundTransparency = 1, Image = id, ScaleType = Enum.ScaleType.Fit }, parent) end
+	local pid = Images[PREM_IMG[pack or "base"] or "pack2"]
+	local id = (kind == "premium") and pid or Images[PACK_IMG[pack or "base"] or "pack"]
+	if kind == "premium" and not id then id = Images[PACK_IMG[pack or "base"] or "pack"] end
+	if id then
+		local im = make("ImageLabel", { BackgroundTransparency = 1, Image = id, ScaleType = Enum.ScaleType.Fit }, parent)
+		if kind == "premium" and not pid then
+			-- プレミアム用の絵がまだないパック：通常の絵に金のリボンをつける
+			local rb = make("TextLabel", { Text = "👑 PREMIUM", TextScaled = true, Font = FONT, TextColor3 = Color3.fromRGB(70, 40, 0), BackgroundColor3 = GOLD,
+				Size = UDim2.fromScale(0.9, 0.11), Position = UDim2.fromScale(0.05, 0.03), ZIndex = (im.ZIndex or 1) + 1 }, im)
+			corner(rb, 0.3); make("UIGradient", { Color = GOLDSEQ, Rotation = 90 }, rb)
+		end
+		return im
+	end
 	local f = make("Frame", { BackgroundColor3 = (kind == "premium") and Color3.fromRGB(160, 40, 90) or PURPLE }, parent)
 	corner(f, 0.08); stroke(f, GOLD, 3)
 	place(label(f, (kind == "premium") and "👑\nプレミアム\nパック" or "🎴\n" .. packName(pack), nil, 40), 0.05, 0.1, 0.9, 0.8)
@@ -658,7 +670,8 @@ local function revealPack(res, again)
 	local ov = openOverlay()
 	local ids, isNew, isKira = res.ids, res.isNew, res.kira or {}
 	-- 1) パックの上のラインを指でなぞって開ける
-	local imgKey = (res.kind == "premium") and "pack2" or PACK_IMG[res.pack or "base"] or "pack"
+	local imgKey = PACK_IMG[res.pack or "base"] or "pack"
+	if res.kind == "premium" and Images[PREM_IMG[res.pack or "base"] or "pack2"] then imgKey = PREM_IMG[res.pack or "base"] end
 	local TOP = 0.12 -- 切り取る部分（上 12%）
 	local pk = make("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.1), Size = UDim2.fromScale(0.3, 0.64), ZIndex = 51 }, ov)
 	make("UIAspectRatioConstraint", { AspectRatio = PACK_ASPECT[imgKey] or 0.8, AspectType = Enum.AspectType.FitWithinMaxSize }, pk)
@@ -936,7 +949,7 @@ openPackFlow = function(action, kind)
 	local res
 	if action == "freePack" then res = call(action, selPack)
 	elseif action == "buyPack" then res = call(action, kind, selPack)
-	else res = call(action, kind) end
+	else res = call(action, selPack) end
 	if not res or not res.ids then return end
 	refreshTop()
 	local again
@@ -1043,7 +1056,7 @@ renderHome = function()
 	local ob = place(button(right, "📊 確率", PANEL, oddsModal, 18), 0.36, 0.02, 0.2, 0.07)
 	stroke(ob)
 	place(packImage(right, "normal", selPack), 0.15, 0.1, 0.22, 0.38)
-	place(packImage(right, "premium"), 0.63, 0.1, 0.22, 0.38)
+	place(packImage(right, "premium", selPack), 0.63, 0.1, 0.22, 0.38)
 	local b1 = place(button(right, "🎴 " .. packName(selPack) .. "　💰" .. C.PRICE.normal, PURPLE, function() openPackFlow("buyPack", "normal") end, 22), 0.04, 0.5, 0.44, 0.12)
 	local b2 = place(button(right, "👑 プレミアム　💰" .. C.PRICE.premium, RED, function() openPackFlow("buyPack", "premium") end, 22), 0.52, 0.5, 0.44, 0.12)
 	setEnabled(b1, P.coins >= C.PRICE.normal); setEnabled(b2, P.coins >= C.PRICE.premium)
@@ -1054,7 +1067,7 @@ renderHome = function()
 	place(label(right, string.format("天井：SR以上確定まであと%dパック ・ SSR確定まであと%dパック", C.PITY_SR - (pt.sr or 0), C.PITY_SSR - (pt.ssr or 0)), { TextColor3 = GOLD }, 18), 0.04, 0.63, 0.92, 0.07)
 	local st = P.stats or {}
 	place(label(right, string.format("図鑑 %d/%d ・ バトル勝利 %d ・ 開けたパック %d", kinds(), #D.list, st.wins or 0, st.packs or 0), nil, 20), 0.04, 0.71, 0.92, 0.07)
-	place(label(right, "左上でパックを選べます。プレミアムパックはどのパックのカードも出ます。無料パックは12時間ごとに1つ（最大2つ）。バトルで勝つとコイン（初級30・中級50・上級80、その日はじめての勝利は+50）。カードが20枚そろうと「おまかせデッキ」で戦えます", { TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top }, 16), 0.04, 0.8, 0.92, 0.18)
+	place(label(right, "左上でパックを選べます。プレミアムパックは、えらんだパックのカードがSR以上出やすくなります。無料パックは12時間ごとに1つ（最大2つ）。バトルで勝つとコイン（初級30・中級50・上級80、その日はじめての勝利は+50）。カードが20枚そろうと「おまかせデッキ」で戦えます", { TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top }, 16), 0.04, 0.8, 0.92, 0.18)
 	refreshTop()
 	tickTimer()
 end
@@ -1720,7 +1733,12 @@ renderTrade = function()
 			make("UIAspectRatioConstraint", { AspectRatio = 0.72 }, fc)
 			fc.Activated:Connect(function() showDetail(pl.fav, pl.favKira and true or false, true) end)
 		end
-		place(label(l, pl.name .. (pl.marks or "") .. "\n図鑑 " .. (pl.kinds or 0) .. "/" .. #D.list .. "　🌈" .. (pl.kiras or 0), { TextXAlignment = Enum.TextXAlignment.Left }, 18), 0.08, y, 0.29, 0.12)
+		-- 名前は「表示名＋マーク」「@ユーザー名」「図鑑」の3行に分けて、変なところで折り返さないように
+		local disp, uname = tostring(pl.name):match("^(.-)%(@(.+)%)$")
+		disp = disp or pl.name
+		local nmL = place(label(l, disp .. (pl.marks or ""), { TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = false, TextTruncate = Enum.TextTruncate.AtEnd }, 20), 0.08, y + 0.005, 0.29, 0.045)
+		if uname then place(label(l, "@" .. uname, { TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = MUTED, TextWrapped = false, TextTruncate = Enum.TextTruncate.AtEnd }, 14), 0.08, y + 0.05, 0.29, 0.03) end
+		place(label(l, "図鑑 " .. (pl.kinds or 0) .. "/" .. #D.list .. "　🌈" .. (pl.kiras or 0), { TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = GOLD }, 15), 0.08, y + 0.082, 0.29, 0.035)
 		place(button(l, "📖 見る", PANEL, function() peekBook(pl.uid, pl.name) end, 16), 0.37, y + 0.01, 0.12, 0.1)
 		if pl.open and not pl.busy then
 			place(button(l, "🤝 トレード", PURPLE, function()

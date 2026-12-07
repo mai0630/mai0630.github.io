@@ -210,6 +210,7 @@ for _ = 1, 3000 do
 	for _, id in ipairs(ids) do seen[D.cards[id].pk] = true end
 end
 check(seen.base and seen.tsuki, "premium has both packs")
+for _ = 1, 500 do for _, id in ipairs((C.openPack(D, rng, "premium", {}, "tsuki"))) do check(D.cards[id].pk == "tsuki", "tsuki premium " .. id) end end
 for _ = 1, 3000 do
 	local ids, info = C.openPack(D, rng, "normal", { sr = 9, ssr = 49 }, "tsuki")
 	for _, id in ipairs(ids) do check(D.cards[id].pk == "tsuki", "tsuki pity " .. id) end

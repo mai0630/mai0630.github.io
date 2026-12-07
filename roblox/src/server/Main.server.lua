@@ -182,7 +182,7 @@ local function addCards(p, ids, kiras)
 end
 
 local function openPack(player, p, kind, pack)
-	if kind == "premium" or not C.validPack(D, pack) then pack = nil end
+	if not C.validPack(D, pack) then pack = nil end
 	local ids, info = C.openPack(D, rng, kind, p.pity, pack)
 	local isNew, isKira = addCards(p, ids, info.kira)
 	p.stats.packs = (p.stats.packs or 0) + 1
@@ -207,10 +207,10 @@ function actions.claim(player, p, qid)
 	return { reward = q.r }
 end
 
-function actions.ticketPack(player, p)
+function actions.ticketPack(player, p, pack)
 	if (p.tickets.prem or 0) < 1 then return { err = "プレミアムパック券がありません" } end
 	p.tickets.prem = p.tickets.prem - 1
-	return openPack(player, p, "premium")
+	return openPack(player, p, "premium", C.validPack(D, pack) and pack or "base")
 end
 
 function actions.saveDeck(player, p, deck, slot)

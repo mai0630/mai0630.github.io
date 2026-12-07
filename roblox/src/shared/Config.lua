@@ -65,7 +65,7 @@ end
 function C.packPool(D, kind, pack)
 	local byR = {}
 	for _, c in ipairs(D.list) do
-		if kind == "premium" or not pack or c.pk == pack then
+		if not pack or c.pk == pack then
 			byR[c.r] = byR[c.r] or {}
 			table.insert(byR[c.r], c.id)
 		end

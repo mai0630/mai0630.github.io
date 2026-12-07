@@ -343,8 +343,9 @@ return {
 		glare = "rbxassetid://131786167836109",
 		holo = "rbxassetid://83570340417269",
 	},
-	pack = "rbxassetid://92635847490145",
-	pack2 = "rbxassetid://112985057167183",
+	pack = "rbxassetid://112985057167183",
+	pack2 = "rbxassetid://92635847490145",
 	pack3 = "rbxassetid://115169146903863",
+	pack4 = nil,
 	title = "rbxassetid://100374981351913",
 }

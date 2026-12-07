@@ -68,7 +68,7 @@ def write_images_lua(m):
     for k in sorted(x for x in m if x.startswith('tex_')):
         lines.append(f'\t\t{k[4:]} = "rbxassetid://{m[k]}",')
     lines.append('\t},')
-    for k in ('pack', 'pack2', 'pack3', 'title'):
+    for k in ('pack', 'pack2', 'pack3', 'pack4', 'title'):
         lines.append(f'\t{k} = ' + (f'"rbxassetid://{m[k]}",' if k in m else 'nil,'))
     lines.append('}')
     with open(os.path.join(ROOT, 'src', 'shared', 'Images.lua'), 'w', encoding='utf-8') as f:
@@ -96,8 +96,11 @@ def sources():
     for k in ('holo', 'glare'):
         out.append(('tex_' + k, os.path.join(ROOT, 'assets', 'fx', k + '.png')))     # 3Dカードの光
     out.append(('title', os.path.join(ROOT, 'assets', 'store', 'thumb_1920x1080.jpg')))  # タイトル画面
-    out.append(('pack', os.path.join(REPO, 'genju', 'img', 'pack2.webp')))        # 通常パック
-    out.append(('pack2', os.path.join(ROOT, 'assets', 'premium_pack.png')))       # プレミアムパック
+    out.append(('pack', os.path.join(ROOT, 'assets', 'premium_pack.png')))        # はじまりのパック（通常）
+    out.append(('pack2', os.path.join(REPO, 'genju', 'img', 'pack2.webp')))       # はじまりのパック（プレミアム）
+    p4 = os.path.join(ROOT, 'assets', 'pack_tsuki_premium.png')
+    if os.path.exists(p4):
+        out.append(('pack4', p4))                                                 # 月影と雷鳴パック（プレミアム）
     out.append(('pack3', os.path.join(ROOT, 'assets', 'pack_tsuki.png')))         # 月影と雷鳴パック
     sdir = os.path.join(ROOT, 'assets', 'sfx')
     for fn in sorted(os.listdir(sdir)):
