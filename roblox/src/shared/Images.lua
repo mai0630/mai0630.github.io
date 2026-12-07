@@ -339,6 +339,14 @@ return {
 		thunder = "rbxassetid://101542037695717",
 		water = "rbxassetid://117570231049402",
 	},
+	opening = {   -- オープニングの紙芝居
+		op1 = "rbxassetid://126748820927768",
+		op2 = "rbxassetid://99588898540747",
+		op3 = "rbxassetid://129080911450026",
+		op4 = "rbxassetid://107255838137390",
+		op5 = "rbxassetid://104053170042570",
+		op6 = "rbxassetid://113935866223977",
+	},
 	fx = {
 		glare = "rbxassetid://131786167836109",
 		holo = "rbxassetid://83570340417269",

@@ -2503,6 +2503,116 @@ startBattle = function()
 	renderBattle()
 end
 
+-- ---------- オープニング（紙芝居アニメ） ----------
+-- 絵をゆっくりズーム・パンさせて、文字と光を重ねる。タップで次へ、「スキップ」で終わり
+DK.OP = {
+	{ k = "op1", t = "ここは、幻獣たちが くらす世界", dur = 4.5, z0 = 1.05, z1 = 1.15, x0 = 0.02, x1 = -0.02 },
+	{ k = "op2", t = "月の光の下で、幻獣たちは しずかに ねむる…", dur = 4.8, z0 = 1.15, z1 = 1.05, x0 = -0.03, x1 = 0.02, spark = Color3.fromRGB(200, 180, 255) },
+	{ k = "op3", t = "ある夜、空から ふしぎなカードが ふってきた", dur = 4.6, z0 = 1.02, z1 = 1.16, y0 = 0.03, y1 = -0.02, spark = Color3.fromRGB(255, 235, 170), se = "rare" },
+	{ k = "op4", t = "カードにやどる 幻獣の力が めざめる！", dur = 4.2, z0 = 1.18, z1 = 1.06, bgm = "battle", se = "special" },
+	{ k = "op5", t = "ぶつかりあう 必殺技！", dur = 3.6, z0 = 1.04, z1 = 1.14, boom = true },
+	{ k = "op6", logo = true, dur = 7, z0 = 1.14, z1 = 1.03, y0 = 0.03, y1 = 0, bgm = "home", spark = Color3.fromRGB(255, 255, 255) },
+}
+function DK.opening(onDone)
+	local imgs = Images.opening or {}
+	local list = {}
+	for _, sc in ipairs(DK.OP) do if imgs[sc.k] then table.insert(list, sc) end end
+	if #list == 0 then if onDone then onDone() end return end
+	local root = make("TextButton", { Text = "", AutoButtonColor = false, Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(0, 0, 0), BorderSizePixel = 0, ZIndex = 96, ClipsDescendants = true }, gui)
+	root.Name = "Opening"
+	local st = { i = 0, skip = false, next = false, done = false }
+	local function finish()
+		if st.done then return end
+		st.done = true
+		TweenService:Create(root, TweenInfo.new(0.5), { BackgroundTransparency = 1 }):Play()
+		for _, d in ipairs(root:GetDescendants()) do
+			if d:IsA("ImageLabel") then TweenService:Create(d, TweenInfo.new(0.5), { ImageTransparency = 1 }):Play()
+			elseif d:IsA("TextLabel") or d:IsA("TextButton") then TweenService:Create(d, TweenInfo.new(0.5), { TextTransparency = 1, BackgroundTransparency = 1 }):Play() end
+		end
+		task.delay(0.55, function() root:Destroy(); if onDone then onDone() end end)
+	end
+	local skipB = make("TextButton", { Text = "スキップ ▶", Font = FONT, TextScaled = true, TextColor3 = WHITE, BackgroundColor3 = Color3.fromRGB(0, 0, 0), BackgroundTransparency = 0.4,
+		Position = UDim2.fromScale(0.84, 0.03), Size = UDim2.fromScale(0.14, 0.07), ZIndex = 99 }, root)
+	corner(skipB, 0.4); maxText(skipB, 24)
+	skipB.Activated:Connect(function() st.skip = true; finish() end)
+	root.Activated:Connect(function() st.next = true end)
+	local white = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE, BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 98 }, root)
+	task.spawn(function()
+		local prev
+		for n, sc in ipairs(list) do
+			if st.skip then return end
+			st.next = false
+			if sc.bgm then setBgm(sc.bgm) end
+			-- 絵（ゆっくりズームしながら動く）
+			local f = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 96 + 0 }, root)
+			local im = make("ImageLabel", { BackgroundTransparency = 1, Image = imgs[sc.k], ScaleType = Enum.ScaleType.Crop, ImageTransparency = 1, ZIndex = 96,
+				AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(1, 1), Position = UDim2.fromScale(0.5 + (sc.x0 or 0), 0.5 + (sc.y0 or 0)) }, f)
+			local us = make("UIScale", { Scale = sc.z0 }, im)
+			TweenService:Create(im, TweenInfo.new(0.7), { ImageTransparency = 0 }):Play()
+			TweenService:Create(us, TweenInfo.new(sc.dur + 0.8, Enum.EasingStyle.Sine), { Scale = sc.z1 }):Play()
+			TweenService:Create(im, TweenInfo.new(sc.dur + 0.8, Enum.EasingStyle.Sine), { Position = UDim2.fromScale(0.5 + (sc.x1 or 0), 0.5 + (sc.y1 or 0)) }):Play()
+			if prev then local p0 = prev; task.delay(0.8, function() p0:Destroy() end) end
+			prev = f
+			if sc.spark then local sp = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 97 }, f); sparkles(sp, 16, sc.spark) end
+			if sc.se then sfx(sc.se) end
+			-- 下のほうを少し暗くして文字を読みやすく
+			local sh = make("Frame", { Size = UDim2.fromScale(1, 0.32), Position = UDim2.fromScale(0, 0.68), BackgroundColor3 = Color3.fromRGB(0, 0, 0), BorderSizePixel = 0, ZIndex = 97 }, f)
+			make("UIGradient", { Rotation = 90, Transparency = nseq({ { 0, 1 }, { 1, 0.35 } }) }, sh)
+			if sc.t then
+				local cap = make("TextLabel", { BackgroundTransparency = 1, Text = sc.t, Font = FONT, TextScaled = true, TextColor3 = WHITE, TextTransparency = 1, TextStrokeTransparency = 1,
+					TextStrokeColor3 = Color3.fromRGB(40, 20, 80), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.86), Size = UDim2.fromScale(0.8, 0.08), ZIndex = 98 }, f)
+				maxText(cap, 46)
+				task.delay(0.5, function()
+					if cap.Parent then
+						TweenService:Create(cap, TweenInfo.new(0.7), { TextTransparency = 0, TextStrokeTransparency = 0.2, Position = UDim2.fromScale(0.5, 0.84) }):Play()
+					end
+				end)
+			end
+			if sc.boom then -- 必殺技：白く光って、画面がゆれる
+				sfx("bighit")
+				task.delay(0.25, function()
+					white.BackgroundTransparency = 0
+					TweenService:Create(white, TweenInfo.new(0.7), { BackgroundTransparency = 1 }):Play()
+					for k = 1, 10 do
+						if not im.Parent then break end
+						f.Position = UDim2.fromScale((math.random() - 0.5) * 0.03 * (1 - k / 10), (math.random() - 0.5) * 0.03 * (1 - k / 10))
+						task.wait(0.05)
+					end
+					if f.Parent then f.Position = UDim2.fromScale(0, 0) end
+				end)
+			end
+			if sc.logo then -- 最後：ロゴがどーんと出る
+				local lg = make("TextLabel", { BackgroundTransparency = 1, Text = "幻獣覚醒", Font = FONT, TextScaled = true, TextColor3 = GOLD, TextStrokeTransparency = 0, TextStrokeColor3 = Color3.fromRGB(70, 30, 0),
+					AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.2), Size = UDim2.fromScale(0.6, 0.18), TextTransparency = 1, ZIndex = 98 }, f)
+				make("UIGradient", { Color = GOLDSEQ, Rotation = 90 }, lg)
+				local ls = make("UIScale", { Scale = 2.2 }, lg)
+				local sub = make("TextLabel", { BackgroundTransparency = 1, Text = "GENJUU  KAKUSEI", Font = FONT, TextScaled = true, TextColor3 = WHITE, TextTransparency = 1, TextStrokeTransparency = 1,
+					AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.31), Size = UDim2.fromScale(0.3, 0.045), ZIndex = 98 }, f)
+				local go2 = make("TextLabel", { BackgroundTransparency = 1, Text = "▶ タップして はじめよう", Font = FONT, TextScaled = true, TextColor3 = WHITE, TextTransparency = 1, TextStrokeTransparency = 0.3,
+					AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.87), Size = UDim2.fromScale(0.5, 0.065), ZIndex = 98 }, f)
+				task.delay(0.6, function()
+					if not lg.Parent then return end
+					sfx("start")
+					white.BackgroundTransparency = 0.2
+					TweenService:Create(white, TweenInfo.new(0.8), { BackgroundTransparency = 1 }):Play()
+					TweenService:Create(lg, TweenInfo.new(0.5), { TextTransparency = 0 }):Play()
+					TweenService:Create(ls, TweenInfo.new(0.6, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+					TweenService:Create(sub, TweenInfo.new(1), { TextTransparency = 0, TextStrokeTransparency = 0.4 }):Play()
+					task.wait(1.2)
+					if go2.Parent then fxReg[go2] = function(t) go2.TextTransparency = 0.15 + 0.35 * (0.5 + 0.5 * math.sin(t * 3)) end end
+				end)
+			end
+			-- 時間がたつか、タップで次へ（最後の絵はタップか時間で終わり）
+			local t0 = os.clock()
+			repeat task.wait(0.05) until st.skip or st.done or (st.next and os.clock() - t0 > 0.6) or os.clock() - t0 > sc.dur
+			if st.skip or st.done then return end
+			if n == #list then finish() end
+		end
+	end)
+	return root
+end
+if _G.GENJU_TEST then _G.GENJU_TEST.opening = DK.opening end
+
 -- ---------- はじまり ----------
 -- タイトル画面（メインの絵とロゴ）
 local titleF = make("TextButton", { Text = "", AutoButtonColor = false, Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(6, 3, 18), BorderSizePixel = 0, ZIndex = 85 }, gui)
@@ -2531,13 +2641,27 @@ go("home")
 local titleReady = false
 tapL.Text = "▶ タップしてスタート"
 titleReady = true
-titleF.Activated:Connect(function()
+function DK.titleStart()
 	if not titleReady then return end
 	titleReady = false
+	if DK.wantOp or (P.stats and (P.stats.packs or 0) == 0 and Images.opening and next(Images.opening)) then
+		-- はじめての人（と「オープニングを見る」を押した人）は、オープニングから
+		DK.wantOp = false
+		titleF:Destroy()
+		DK.opening(function() setBgm("home") end)
+		return
+	end
 	sfx("start"); flash(true)
 	task.delay(2.2, function() setBgm("home") end) -- ジャーン！のあとに曲が始まる
 	titleF:Destroy()
-end)
+end
+titleF.Activated:Connect(DK.titleStart)
+if Images.opening and next(Images.opening) then
+	local ob = make("TextButton", { Text = "🎬 オープニングを見る", Font = FONT, TextScaled = true, TextColor3 = WHITE, BackgroundColor3 = Color3.fromRGB(0, 0, 0), BackgroundTransparency = 0.45,
+		Position = UDim2.fromScale(0.78, 0.03), Size = UDim2.fromScale(0.2, 0.065), ZIndex = 86 }, titleF)
+	corner(ob, 0.4); maxText(ob, 22)
+	ob.Activated:Connect(function() if titleReady then DK.wantOp = true; DK.titleStart() end end)
+end
 if first and P.stats and (P.stats.packs or 0) == 0 then
 	local ov = openOverlay()
 	place(label(ov, "ようこそ、幻獣テイマー！", { TextColor3 = GOLD, ZIndex = 51 }, 50), 0.15, 0.18, 0.7, 0.14)

@@ -27,9 +27,13 @@ local function btn(p) return M.button(gui, p) end
 assert(has("タップしてスタート"), "title")
 local titleBtn = M.find(gui, function(c) return c.ClassName == "TextButton" and c.ZIndex == 85 end)[1]
 assert(titleBtn, "title button")
+assert(has("オープニングを見る"), "opening button on title")
 M.click(titleBtn); noErr("title")
 assert(not has("タップしてスタート"), "title closed")
-M.runDelayed()
+-- はじめての人はオープニング（紙芝居）から。スキップできる
+assert(has("幻獣たちが くらす世界") and has("スキップ"), "opening first scene")
+M.click(btn("スキップ")); M.runDelayed(); noErr("opening skip")
+assert(not has("スキップ ▶"), "opening closed")
 assert(_G.GENJU_TEST.bgm() == "home", "home bgm")
 
 -- 絵を大きく見る（キラ版）
