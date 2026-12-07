@@ -102,18 +102,19 @@ local function openFlow(startText)
 	end
 	noErr("reveal")
 	assert(has("ゲットしたカード"), "summary shown")
-	-- 5枚の3D表示：光る演出が動いて、なぞるとかたむき、タップで説明
-	if has("5枚まとめて") then
+	-- 5枚の束（3D）：光る演出が動いて、なぞるとかたむき、タップでめくる、大きく見る
+	if has("束をいろんな角度") then
 		SUM3D = (SUM3D or 0) + 1
 		game:GetService("RunService").Heartbeat:Fire(0.016); noErr("summary3d frame")
 		local vps = M.find(gui, function(c) return c.ClassName == "ViewportFrame" end)
-		assert(#vps > 0, "summary viewport")
 		local parts = M.find(vps[#vps], function(c) return c.ClassName == "Part" end)
-		assert(#parts == 10, "5 cards + 5 backs: " .. #parts)
-		local tapsB = M.find(gui, function(c) return c.ClassName == "TextButton" and c.ZIndex == 54 end)
-		assert(#tapsB == 5, "5 tap areas")
-		M.swipe(tapsB[2], 300); game:GetService("RunService").Heartbeat:Fire(0.016); noErr("summary tilt")
-		M.advance(1); M.click(tapsB[3]); noErr("summary tap")
+		assert(#parts == 5, "5 cards in the stack: " .. #parts)
+		assert(has("1 / 5"), "top card info")
+		local touch = M.find(gui, function(c) return c.ClassName == "TextButton" and c.ZIndex == 56 end)[1]
+		M.swipe(touch, 300); game:GetService("RunService").Heartbeat:Fire(0.016); noErr("summary tilt")
+		M.advance(1); M.click(touch); noErr("flip top")
+		assert(has("2 / 5"), "flipped to next card")
+		M.click(btn("🔍 大きく見る")); noErr("big art")
 		assert(has("指でなぞると かたむくよ"), "big art from summary")
 		local big = M.find(gui, function(c) return c.ClassName == "TextButton" and c.ZIndex == 73 end)
 		M.click(big[#big]); noErr("close big art")

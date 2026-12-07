@@ -766,9 +766,9 @@ local function revealPack(res, again)
 				end
 			end
 		end
-		local b1 = place(button(ov, "とじる", GOLD, function() closeOverlay(); go(current) end), 0.52, 0.76, 0.16, 0.1); b1.ZIndex = 51
+		local b1 = place(button(ov, "とじる", GOLD, function() closeOverlay(); go(current) end), 0.52, 0.85, 0.16, 0.1); b1.ZIndex = 51
 		if again then
-			local b2 = place(button(ov, again.text, PURPLE, function() closeOverlay(); again.fn() end), 0.3, 0.76, 0.2, 0.1); b2.ZIndex = 51
+			local b2 = place(button(ov, again.text, PURPLE, function() closeOverlay(); again.fn() end), 0.3, 0.85, 0.2, 0.1); b2.ZIndex = 51
 		end
 	end
 	local burst
@@ -1076,125 +1076,124 @@ local function oddsModal()
 	close.ZIndex = 52
 end
 
--- パックを開けたあとの5枚：3Dでならべて、長押しして指を動かすと5枚まとめてかたむく
--- キラ版・SSRは光る（キラは虹色のふち、SSRは金色のふち）。タップでカードの説明
+-- パックを開けたあとの5枚：1つの束（たば）にして3Dで見る。正面からは一番上の1枚だけ見える
+-- 長押しして指を動かすと束ごとかたむいて、上・下・横から見られる。横から見ると、カードのふちが重なって見える
+--（キラは虹色、SSRは金色、SRは銀色のふち）。中にキラ・SSRがあれば、束のまわりが光る
+-- タップで一番上のカードをめくって後ろへ。「🔍 大きく見る」で一番上のカードを大きく
 DK.summary3d = function(ov, ids, isKira, isNew)
-	local AX, AY, AW, AH = 0.03, 0.13, 0.94, 0.6 -- 5枚をならべる場所
-	local area = place(make("Frame", { BackgroundTransparency = 1, ZIndex = 51 }, ov), AX, AY, AW, AH)
+	local area = place(make("Frame", { BackgroundTransparency = 1, ZIndex = 51 }, ov), 0.25, 0.12, 0.5, 0.62)
 	local fx = Images.fx or {}
-	local H, GAP = 10, 0.9
+	local H = 10
 	local W = H * 0.72
+	local T, GAP = 0.28, 0.06 -- 1枚の厚み（見やすいように少し厚め）とすきま
 	local n = #ids
-	local total = W * n + GAP * (n - 1)
-	-- 後ろの光（キラ・SSRだけ）
-	local glows, sparks, taps, parts = {}, {}, {}, {}
+	local nK, nS = 0, 0
 	for i, id in ipairs(ids) do
-		local c = D.cards[id]
-		local kira = isKira[i] and true or false
-		if kira or c.r == "SSR" then
-			local g = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = kira and Color3.fromRGB(210, 180, 255) or Color3.fromRGB(255, 215, 110), BackgroundTransparency = 0.5, BorderSizePixel = 0, ZIndex = 51 }, area)
-			corner(g, 0.3)
-			make("UIGradient", { Transparency = nseq({ { 0, 1 }, { 0.5, 0.1 }, { 1, 1 } }), Rotation = 90 }, g)
-			glows[i] = g
-		end
+		if isKira[i] then nK = nK + 1 end
+		if D.cards[id].r == "SSR" then nS = nS + 1 end
+	end
+	-- 束のまわりの光（キラがあれば虹色、SSRがあれば金色）
+	local aura
+	if nK > 0 or nS > 0 then
+		aura = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.7, 1), BackgroundColor3 = (nK > 0) and Color3.fromRGB(210, 180, 255) or Color3.fromRGB(255, 215, 110),
+			BackgroundTransparency = 0.4, BorderSizePixel = 0, ZIndex = 51 }, area)
+		corner(aura, 0.5)
+		make("UIGradient", { Transparency = nseq({ { 0, 1 }, { 0.5, 0.05 }, { 1, 1 } }) }, aura)
+		local sp = place(make("Frame", { BackgroundTransparency = 1, ZIndex = 53 }, area), 0.1, 0.05, 0.8, 0.9)
+		sparkles(sp, (nK > 0) and 10 or 6, (nK > 0) and WHITE or Color3.fromRGB(255, 235, 150))
 	end
 	local vp = make("ViewportFrame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 52,
-		Ambient = Color3.fromRGB(205, 205, 215), LightColor = Color3.fromRGB(255, 255, 255), LightDirection = Vector3.new(-0.35, -0.55, 1) }, area)
+		Ambient = Color3.fromRGB(190, 190, 205), LightColor = Color3.fromRGB(255, 255, 255), LightDirection = Vector3.new(-0.35, -0.55, 1) }, area)
 	local cam = make("Camera", { FieldOfView = 30 }, vp)
 	vp.CurrentCamera = cam
+	local layers = {}
 	for i, id in ipairs(ids) do
 		local c = D.cards[id]
 		local kira = isKira[i] and true or false
-		local edge = kira and Color3.fromRGB(235, 225, 255) or RCOLOR[c.r]
-		local back = make("Part", { Anchored = true, Size = Vector3.new(W + 0.4, H + 0.4, 0.12), Color = edge, Material = Enum.Material.SmoothPlastic }, vp)
-		local card = make("Part", { Anchored = true, Size = Vector3.new(W, H, 0.2), Color = Color3.fromRGB(20, 14, 40), Material = Enum.Material.SmoothPlastic }, vp)
+		local edge = kira and Color3.fromRGB(235, 225, 255) or ((c.r == "SSR") and GOLD or ((c.r == "SR") and Color3.fromRGB(205, 215, 235) or Color3.fromRGB(70, 60, 110)))
+		local card = make("Part", { Anchored = true, Size = Vector3.new(W, H, T), Color = edge, Material = Enum.Material.SmoothPlastic }, vp)
 		make("Decal", { Face = Enum.NormalId.Front, Texture = Images.cards[id], ZIndex = 1 }, card)
 		local holo, glare
 		if fx.holo and (kira or c.r == "SSR") then
 			holo = make("Texture", { Face = Enum.NormalId.Front, Texture = fx.holo, ZIndex = 2, StudsPerTileU = W * 1.6, StudsPerTileV = W * 1.6,
 				Transparency = kira and 0.5 or 0.82, Color3 = kira and WHITE or Color3.fromRGB(255, 215, 120) }, card)
 		end
-		if fx.glare and (kira or c.r == "SSR" or c.r == "SR") then
-			glare = make("Texture", { Face = Enum.NormalId.Front, Texture = fx.glare, ZIndex = 3, StudsPerTileU = W * 3, StudsPerTileV = W * 3, Transparency = kira and 0.25 or 0.4 }, card)
+		if fx.glare then
+			glare = make("Texture", { Face = Enum.NormalId.Front, Texture = fx.glare, ZIndex = 3, StudsPerTileU = W * 3, StudsPerTileV = W * 3, Transparency = (kira or c.r ~= "N") and 0.3 or 0.5 }, card)
 		end
-		-- カメラから見て左から右へ（カメラは +Z を向いているので、画面の右は -X）
-		local x = -((i - 1) * (W + GAP) - (total - W) / 2)
-		parts[i] = { card = card, back = back, holo = holo, glare = glare, x = x, kira = kira, ssr = c.r == "SSR" }
-		-- タップ用（見えないボタン）と、星のまたたき
-		local tb = make("TextButton", { Text = "", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 54 }, area)
-		taps[i] = tb
-		if kira or c.r == "SSR" then
-			local sp = make("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 53 }, area)
-			sparkles(sp, kira and 6 or 4, kira and WHITE or Color3.fromRGB(255, 235, 150))
-			sparks[i] = sp
-		end
-		if isNew[i] then
-			local nl = make("TextLabel", { Text = "NEW", BackgroundColor3 = RED, TextColor3 = WHITE, Font = FONT, TextScaled = true, AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 55 }, area)
-			corner(nl, 0.4)
-			parts[i].newL = nl
-		end
+		layers[i] = { card = card, holo = holo, glare = glare, kira = kira, ssr = c.r == "SSR", z = (i - 1) * (T + GAP), i = i }
 	end
-	-- かたむき：長押しして指を動かすと、5枚まとめて
+	local order = {} for i = 1, n do order[i] = i end -- order[1] が一番上（カメラに一番近い）
+	-- 一番上のカードの名前・NEW・何枚目か
+	local nameL = place(label(ov, "", { ZIndex = 54, TextColor3 = GOLD, TextStrokeTransparency = 0.2 }, 24), 0.25, 0.745, 0.5, 0.05)
+	local function info()
+		local i = order[1]
+		local c = D.cards[ids[i]]
+		nameL.Text = string.format("%d / %d  %s%s%s", i, n, isKira[i] and "🌈 " or "", c.name, isNew[i] and "  🆕" or "")
+		nameL.TextColor3 = isKira[i] and Color3.fromRGB(235, 220, 255) or ((c.r == "SSR") and GOLD or WHITE)
+	end
+	info()
+	-- 中に何が入っているか（ひと目でわかるバッジ）
+	local tags = {}
+	if nK > 0 then table.insert(tags, "🌈 キラ ×" .. nK) end
+	if nS > 0 then table.insert(tags, "👑 SSR ×" .. nS) end
+	if #tags > 0 then
+		local tg = place(label(ov, table.concat(tags, "　"), { BackgroundColor3 = (nK > 0) and PURPLE or Color3.fromRGB(150, 100, 20), ZIndex = 55, TextColor3 = WHITE }, 20), 0.77, 0.14, 0.2, 0.07)
+		corner(tg, 0.4); stroke(tg, GOLD, 2)
+	end
+	-- かたむき
 	local tx, ty, cx, cy, holding = 0, 0, 0, 0, false
-	local drags = {}
-	local function hook(btn)
-		local d = dragOn(btn, {
-			start = function() holding = true end,
-			move = function(dx, dy)
-				local wpx = math.max(200, area.AbsoluteSize.X * 0.2)
-				tx = math.max(-1, math.min(1, dx / wpx)); ty = math.max(-1, math.min(1, dy / wpx))
-			end,
-			stop = function() holding = false; tx, ty = 0, 0 end,
-		})
-		table.insert(drags, d)
-		return d
-	end
-	local bg = make("TextButton", { Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 51 }, area)
-	hook(bg)
-	for i, tb in ipairs(taps) do
-		local d = hook(tb)
-		tb.Activated:Connect(function()
-			for _, x in ipairs(drags) do if x.recent() then return end end
-			showArt(ids[i], isKira[i] and true or false) -- 大きく3Dで見る（もどると5枚の画面のまま）
-		end)
-	end
+	local touch = make("TextButton", { Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 56 }, area)
+	local drag = dragOn(touch, {
+		start = function() holding = true end,
+		move = function(dx, dy)
+			local wpx = math.max(160, area.AbsoluteSize.X * 0.35)
+			tx = math.max(-1, math.min(1, dx / wpx)); ty = math.max(-1, math.min(1, dy / wpx))
+		end,
+		stop = function() holding = false; tx, ty = 0, 0 end,
+	})
+	-- タップ：一番上をめくって一番下へ
+	touch.Activated:Connect(function()
+		if drag.recent() then return end
+		sfx("flip")
+		table.insert(order, table.remove(order, 1))
+		info()
+	end)
+	local zb = place(button(ov, "🔍 大きく見る", PANEL, function() showArt(ids[order[1]], isKira[order[1]] and true or false) end, 18), 0.77, 0.6, 0.2, 0.08)
+	zb.ZIndex = 55; stroke(zb, GOLD, 2)
 	local tan15 = math.tan(math.rad(15))
 	fxReg[vp] = function(t)
 		local asz = area.AbsoluteSize
-		local aspect = (asz.Y > 0) and (asz.X / asz.Y) or 2.5
-		local dist = math.max((H / 2 + 1.2) / tan15, (total / 2 + 1) / (tan15 * aspect))
+		local aspect = (asz.Y > 0) and (asz.X / asz.Y) or 0.8
+		local dist = math.max((H / 2 + 1.6) / tan15, (W / 2 + 1.6) / (tan15 * aspect))
 		cam.CFrame = CFrame.new(Vector3.new(0, 0, -dist), Vector3.new(0, 0, 0))
 		local gx, gy = tx, ty
-		if not holding then gx, gy = math.sin(t * 0.8) * 0.12, math.cos(t * 0.6) * 0.08 end -- さわっていない時はゆらゆら
+		if not holding then gx, gy = math.sin(t * 0.8) * 0.18, math.cos(t * 0.6) * 0.12 end -- さわっていない時はゆらゆら
 		cx = cx + (gx - cx) * 0.15; cy = cy + (gy - cy) * 0.15
-		local halfW = dist * tan15 * aspect -- 画面の半分の幅（スタッド）
-		for i, p in ipairs(parts) do
-			local wob = holding and 0 or math.sin(t * 1.1 + i) * 0.04
-			local cf = CFrame.new(Vector3.new(p.x, 0, 0)) * CFrame.Angles(-cy * 0.5, cx * 0.6 + wob, 0)
-			p.card.CFrame = cf
-			p.back.CFrame = cf * CFrame.new(Vector3.new(0, 0, 0.1))
-			if p.kira then p.back.Color = Color3.fromHSV((t * 0.2 + i * 0.13 + cx * 0.3) % 1, 0.4, 1)
-			elseif p.ssr then p.back.Color = GOLD:Lerp(WHITE, (math.sin(t * 3 + i) + 1) * 0.25) end
-			if p.glare then p.glare.OffsetStudsU = W * 0.2 + cx * W * 1.3; p.glare.OffsetStudsV = cy * W * 1.1 end
-			if p.holo then
-				p.holo.OffsetStudsU = cx * W * 0.9 + t * 0.25; p.holo.OffsetStudsV = cy * W * 0.7
-				if p.kira then p.holo.Transparency = 0.55 - 0.3 * math.min(1, math.abs(cx) + math.abs(cy)) end
+		-- 束ぜんたいをまとめて回す（束のまん中を中心に）
+		local depth = (n - 1) * (T + GAP)
+		local rot = CFrame.Angles(-cy * 0.9, cx * 1.0, 0)
+		for k, i in ipairs(order) do
+			local L = layers[i]
+			L.z = L.z + (((k - 1) * (T + GAP)) - L.z) * 0.25 -- めくったときは、すっと動く
+			local cf = rot * CFrame.new(Vector3.new(0, 0, L.z - depth / 2))
+			L.card.CFrame = cf
+			if L.kira then L.card.Color = Color3.fromHSV((t * 0.25 + i * 0.17) % 1, 0.45, 1)
+			elseif L.ssr then L.card.Color = GOLD:Lerp(WHITE, (math.sin(t * 3 + i) + 1) * 0.22) end
+			if L.glare then L.glare.OffsetStudsU = W * 0.2 + cx * W * 1.3; L.glare.OffsetStudsV = cy * W * 1.1 end
+			if L.holo then
+				L.holo.OffsetStudsU = cx * W * 0.9 + t * 0.25; L.holo.OffsetStudsV = cy * W * 0.7
+				if L.kira then L.holo.Transparency = 0.55 - 0.3 * math.min(1, math.abs(cx) + math.abs(cy)) end
 			end
-			-- 画面の上の位置（タップ・光・NEW をカードに合わせる）
-			local u = 0.5 - p.x / (2 * halfW)
-			local cw = W / (2 * halfW)
-			local ch = H / (2 * dist * tan15)
-			taps[i].Position = UDim2.fromScale(u, 0.5); taps[i].Size = UDim2.fromScale(cw, ch)
-			if glows[i] then
-				local pulse = (math.sin(t * 3 + i) + 1) / 2
-				glows[i].Position = UDim2.fromScale(u, 0.5); glows[i].Size = UDim2.fromScale(cw * (1.25 + pulse * 0.12), ch * 1.12)
-				glows[i].BackgroundTransparency = 0.35 + (1 - pulse) * 0.4
-			end
-			if sparks[i] then sparks[i].Position = UDim2.fromScale(u, 0.47); sparks[i].Size = UDim2.fromScale(cw, ch * 0.9) end
-			if p.newL then p.newL.Position = UDim2.fromScale(u + cw * 0.3, 0.5 - ch * 0.5); p.newL.Size = UDim2.fromScale(cw * 0.4, 0.08) end
+		end
+		if aura then
+			local pulse = (math.sin(t * 2.6) + 1) / 2
+			aura.BackgroundTransparency = 0.25 + (1 - pulse) * 0.45
+			aura.Size = UDim2.fromScale(0.66 + pulse * 0.08, 0.98 + pulse * 0.04)
+			if nK > 0 then aura.BackgroundColor3 = Color3.fromHSV((t * 0.15) % 1, 0.35, 1) end
 		end
 	end
-	place(label(ov, "👆 長押しして指を動かすと、5枚まとめて かたむくよ ・ タップで大きく見る", { ZIndex = 52, TextColor3 = MUTED }, 16), 0.2, 0.72, 0.6, 0.035)
+	place(label(ov, "👆 長押しして指を動かすと、束をいろんな角度から見られるよ ・ タップでめくる", { ZIndex = 52, TextColor3 = MUTED }, 16), 0.15, 0.795, 0.7, 0.035)
 end
 
 -- ---------- ホーム ----------
