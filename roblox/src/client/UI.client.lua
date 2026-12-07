@@ -1079,7 +1079,7 @@ end
 -- パックを開けたあとの5枚：1つの束（たば）にして3Dで見る。正面からは一番上の1枚だけ見える
 -- 長押しして指を動かすと束ごとかたむいて、上・下・横から見られる。横から見ると、カードのふちが重なって見える
 --（キラは虹色、SSRは金色、SRは銀色のふち）。中にキラ・SSRがあれば、束のまわりが光る
--- タップで一番上のカードをめくって後ろへ。「🔍 大きく見る」で一番上のカードを大きく
+-- タップで一番上のカードをめくって後ろへ
 DK.summary3d = function(ov, ids, isKira, isNew)
 	local area = place(make("Frame", { BackgroundTransparency = 1, ZIndex = 51 }, ov), 0.25, 0.12, 0.5, 0.62)
 	local fx = Images.fx or {}
@@ -1159,8 +1159,6 @@ DK.summary3d = function(ov, ids, isKira, isNew)
 		table.insert(order, table.remove(order, 1))
 		info()
 	end)
-	local zb = place(button(ov, "🔍 大きく見る", PANEL, function() showArt(ids[order[1]], isKira[order[1]] and true or false) end, 18), 0.77, 0.6, 0.2, 0.08)
-	zb.ZIndex = 55; stroke(zb, GOLD, 2)
 	local tan15 = math.tan(math.rad(15))
 	fxReg[vp] = function(t)
 		local asz = area.AbsoluteSize

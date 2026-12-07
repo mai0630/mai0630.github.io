@@ -114,11 +114,7 @@ local function openFlow(startText)
 		M.swipe(touch, 300); game:GetService("RunService").Heartbeat:Fire(0.016); noErr("summary tilt")
 		M.advance(1); M.click(touch); noErr("flip top")
 		assert(has("2 / 5"), "flipped to next card")
-		M.click(btn("🔍 大きく見る")); noErr("big art")
-		assert(has("指でなぞると かたむくよ"), "big art from summary")
-		local big = M.find(gui, function(c) return c.ClassName == "TextButton" and c.ZIndex == 73 end)
-		M.click(big[#big]); noErr("close big art")
-		assert(has("ゲットしたカード"), "summary still there")
+		assert(not btn("🔍 大きく見る"), "no zoom button")
 	end
 	M.click(btn("とじる"))
 end
