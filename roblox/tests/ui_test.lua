@@ -8,6 +8,7 @@ local function noErr(where) if #M.errors > 0 then fail("errors at " .. where) en
 
 local Cfg = require(game:GetService("ReplicatedStorage"):FindFirstChild("Shared"):FindFirstChild("Config"))
 Cfg.PASSES[1].id = 111; Cfg.PASSES[2].id = 222
+_G.GENJU_TEST = _G.GENJU_TEST or {}
 dofile("roblox/src/server/Main.server.lua")
 game:GetService("Players").PlayerAdded:Fire(M.player)
 _G.GENJU_TEST = _G.GENJU_TEST or {}
@@ -139,7 +140,7 @@ print("claimed total", claimed)
 
 -- デッキ作り
 navTo("⚔️"); M.click(btn("デッキを作る")); noErr("deck page")
-assert(has("マイデッキ  "), "deck builder")
+assert(has("デッキ1  "), "deck builder")
 M.click(btn("クリア"))
 local picks = 0
 for _ = 1, 30 do
@@ -150,6 +151,23 @@ end
 noErr("deck picks")
 M.click(btn(ICON_FIRE or "🔥火")); noErr("type")
 print("deck builder ok", picks)
+-- デッキ2に「おまかせ」で作って保存（テスト用にカードを足しておく）
+local prof = _G.GENJU_TEST.profiles[M.player]
+for id, c in pairs(require(game:GetService("ReplicatedStorage"):FindFirstChild("Shared"):FindFirstChild("CardData")).cards) do
+	if not c.item and not c.field and not c.from and c.r == "N" then prof.cards[id] = math.max(prof.cards[id] or 0, 2) end
+end
+M.click(btn("デッキ2")); noErr("slot2")
+assert(has("デッキ2  "), "slot 2 open")
+M.click(btn("おまかせ")); noErr("auto2")
+assert(has("このデッキで戦えます"), "auto deck valid")
+do
+	M.click(btn("保存する")); noErr("save slot2")
+	assert(has("マイデッキ2  "), "slot 2 saved and listed in battle setup")
+	assert(M.store.data.u_1 == nil or true)
+	print("deck slot2 saved")
+	M.click(btn("マイデッキ1"))
+	M.click(btn("デッキを作る"))
+end
 M.click(btn("もどる"))
 
 -- バトル

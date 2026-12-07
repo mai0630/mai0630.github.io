@@ -616,6 +616,7 @@ cpuTurn = function(B)
 		end
 	end
 	-- エネルギー：大技がまだ打てないならバトル場、打てるならベンチ
+	-- （むずかしさで「うっかり」が入る：初級はよく、中級はときどき、ちがう幻獣につけてしまう）
 	if c.energy then
 		local atks = card(act.id).atks
 		local target = act
@@ -627,6 +628,7 @@ cpuTurn = function(B)
 			end)
 			target = list[1]
 		end
+		if #c.bench > 0 and B.rng() < (C.CPU_MISS[B.d] or 0) then target = c.bench[math.floor(B.rng() * #c.bench) + 1] end
 		table.insert(target.en, c.energy); c.energy = nil
 		log(B, "相手は" .. card(target.id).name .. "にエネルギーをつけた"); step(B, 0.7)
 	end
@@ -647,7 +649,7 @@ cpuTurn = function(B)
 		end
 		table.sort(usable, function(p, q) return score(p) > score(q) end)
 		local pick = usable[1]
-		if B.d == "easy" and B.rng() < 0.35 then pick = usable[#usable] end
+		if B.rng() < (C.CPU_MISS[B.d] or 0) then pick = usable[#usable] end -- うっかり弱い技
 		return doAttack(B, "cpu", pick.i)
 	end
 	B.busy = false

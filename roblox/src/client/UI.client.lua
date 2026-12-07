@@ -1122,17 +1122,24 @@ end
 
 -- ---------- デッキ作り ----------
 local diff, deckSel = "easy", nil
-local function myDeckNow()
-	if P.deck and P.deck.saved and not C.deckProblem(D, P.deck, P.cards) then return P.deck, true end
-	return C.autoDeck(D, P.cards), false
+-- マイデッキ（3つまで）。1番は、まだ作っていなければ「おまかせ」で戦える
+local function myDeckNow(slot)
+	slot = slot or 1
+	local d = P.decks and P.decks["s" .. slot]
+	if d and d.saved and not C.deckProblem(D, d, P.cards) then return d, true end
+	if slot == 1 then return C.autoDeck(D, P.cards), false end
+	return nil, false
 end
+local DK = { slot = 1 } -- デッキ画面で作っている番号など
+function DK.slotOf(key) return (key == "my") and 1 or tonumber(tostring(key or ""):match("^my(%d)$")) end
+function DK.icons(d) local t = {} for _, el in ipairs(d and d.types or {}) do table.insert(t, ICON[el]) end return table.concat(t) end
 local edit -- 作っているデッキ { cards, types }
 local deckFilter = "all"
 local function deckCount() local n = 0 for _, k in pairs(edit.cards) do n = n + k end return n end
 renderDeck = function()
 	clear(deckPage)
 	if not edit then
-		local base = myDeckNow()
+		local base = myDeckNow(DK.slot)
 		edit = { cards = {}, types = {} }
 		if base then
 			for id, k in pairs(base.cards) do edit.cards[id] = k end
@@ -1181,8 +1188,17 @@ renderDeck = function()
 	-- 右：デッキ
 	local r = panel(deckPage, 0.64, 0, 0.36, 1)
 	local n = deckCount()
-	place(label(r, "マイデッキ  " .. n .. " / " .. C.DECK_SIZE, { TextColor3 = (n == C.DECK_SIZE) and GOLD or WHITE, TextXAlignment = Enum.TextXAlignment.Left }, 26), 0.05, 0.02, 0.9, 0.08)
-	place(label(r, "エネルギーのタイプ（2つまで）", { TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left }, 16), 0.05, 0.1, 0.9, 0.05)
+	-- デッキ1〜3の切りかえ
+	for k = 1, 3 do
+		local d, sv = myDeckNow(k)
+		local tb = place(button(r, "デッキ" .. k .. (sv and (" " .. DK.icons(d)) or ""), (DK.slot == k) and PURPLE or PANEL, function()
+			if DK.slot == k then return end
+			DK.slot = k; edit = nil; renderDeck()
+		end, 16), 0.05 + (k - 1) * 0.31, 0.01, 0.29, 0.06)
+		stroke(tb, (DK.slot == k) and GOLD or LINE, (DK.slot == k) and 2 or 1)
+	end
+	place(label(r, "デッキ" .. DK.slot .. "  " .. n .. " / " .. C.DECK_SIZE, { TextColor3 = (n == C.DECK_SIZE) and GOLD or WHITE, TextXAlignment = Enum.TextXAlignment.Left }, 24), 0.05, 0.075, 0.9, 0.05)
+	place(label(r, "エネルギーのタイプ（2つまで）", { TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left }, 16), 0.05, 0.125, 0.9, 0.035)
 	for i, el in ipairs(C.ELEMENTS) do
 		local on = table.find(edit.types, el) ~= nil
 		local b = place(button(r, ICON[el] .. C.EL[el].n, on and PURPLE or PANEL, function()
@@ -1221,8 +1237,8 @@ renderDeck = function()
 	place(button(r, "クリア", PANEL, function() edit = { cards = {}, types = {} }; renderDeck() end, 18), 0.36, 0.8, 0.28, 0.08)
 	place(button(r, "もどる", PANEL, function() edit = nil; go("battle") end, 18), 0.67, 0.8, 0.28, 0.08)
 	local sv = place(button(r, "💾 保存する", GOLD, function()
-		local res = call("saveDeck", { cards = edit.cards, types = edit.types })
-		if res and res.ok then toast("デッキを保存しました！"); edit = nil; deckSel = "my"; go("battle") end
+		local res = call("saveDeck", { cards = edit.cards, types = edit.types }, DK.slot)
+		if res and res.ok then toast("デッキ" .. DK.slot .. "を保存しました！"); edit = nil; deckSel = "my" .. DK.slot; go("battle") end
 	end, 22), 0.05, 0.89, 0.9, 0.09)
 	setEnabled(sv, why == nil)
 end
@@ -1230,8 +1246,10 @@ end
 -- ---------- トレード・対戦・プレゼント ----------
 local giftsArrived
 local function myDeckKey()
-	if deckSel and deckSel ~= "my" and D.rental[deckSel] then return deckSel end
-	return myDeckNow() and "my" or "blaze"
+	if deckSel and D.rental[deckSel] then return deckSel end
+	local sl = DK.slotOf(deckSel)
+	if sl and myDeckNow(sl) then return "my" .. sl end
+	return myDeckNow(1) and "my1" or "blaze"
 end
 local tradeWin = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(18, 11, 46), BorderSizePixel = 0, Visible = false, ZIndex = 45, Active = true }, stage)
 local reqBar = place(make("Frame", { BackgroundColor3 = PANEL, Visible = false, ZIndex = 96 }, stage), 0.22, 0.12, 0.56, 0.16)
@@ -1614,20 +1632,28 @@ local RENTAL_ORDER = { "blaze", "storm", "night" }
 local startBattle
 renderBattleSetup = function()
 	clear(battlePage)
-	local myDeck, saved = myDeckNow()
-	if not deckSel or (deckSel == "my" and not myDeck) then deckSel = myDeck and "my" or "blaze" end
+	if deckSel == "my" then deckSel = "my1" end
+	local sl = DK.slotOf(deckSel)
+	if not deckSel or (sl and not myDeckNow(sl)) then deckSel = myDeckNow(1) and "my1" or "blaze" end
 	local l = panel(battlePage, 0, 0, 0.49, 1)
 	place(label(l, "使うデッキ", { TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left }, 28), 0.05, 0.03, 0.9, 0.1)
-	local y = 0.15
+	local y = 0.14
 	local function deckBtn(key, text)
-		local b = place(button(l, text, (deckSel == key) and PURPLE or PANEL, function() deckSel = key; renderBattleSetup() end, 20), 0.05, y, 0.9, 0.14)
+		local b = place(button(l, text, (deckSel == key) and PURPLE or PANEL, function() deckSel = key; renderBattleSetup() end, 18), 0.05, y, 0.9, 0.1)
 		stroke(b, (deckSel == key) and GOLD or LINE, 2)
-		y = y + 0.16
+		y = y + 0.112
 		return b
 	end
-	local mb = deckBtn("my", myDeck and (saved and "🃏 マイデッキ（自分で組んだデッキ）" or "🃏 マイデッキ（おまかせ20枚）") or "🃏 マイデッキ（カードが20枚そろうと使えます）")
-	if not myDeck then setEnabled(mb, false) end
-	place(button(l, "✏️ デッキを作る", GOLD, function() go("deck") end, 20), 0.55, 0.03, 0.4, 0.09)
+	for k = 1, 3 do
+		local d, saved = myDeckNow(k)
+		local text
+		if saved then text = "🃏 マイデッキ" .. k .. "  " .. DK.icons(d)
+		elseif d then text = "🃏 マイデッキ" .. k .. "（おまかせ20枚）"
+		else text = "🃏 マイデッキ" .. k .. "（まだ作っていません）" end
+		local mb = deckBtn("my" .. k, text)
+		if not d then setEnabled(mb, false) end
+	end
+	place(button(l, "✏️ デッキを作る", GOLD, function() DK.slot = DK.slotOf(deckSel) or 1; edit = nil; go("deck") end, 20), 0.55, 0.03, 0.4, 0.09)
 	for _, k in ipairs(RENTAL_ORDER) do deckBtn(k, "レンタル：" .. D.rental[k].n) end
 	place(label(l, "カードが足りないうちはレンタルデッキで遊べます", { TextColor3 = MUTED }, 16), 0.05, y, 0.9, 0.08)
 	local r = panel(battlePage, 0.51, 0, 0.49, 1)
@@ -1677,13 +1703,48 @@ local function monWidget(m, side, where, x, y, h)
 	corner(hpL, 0.4)
 	local bar = place(make("Frame", { BackgroundColor3 = Color3.fromRGB(20, 14, 40), BorderSizePixel = 0 }, f), 0.05, 0.74, 0.9, 0.04)
 	local fill = place(make("Frame", { BackgroundColor3 = (ratio <= 0.3) and RED or ((ratio <= 0.6) and GOLD or Color3.fromRGB(110, 220, 120)), BorderSizePixel = 0 }, bar), 0, 0, ratio, 1)
-	if #m.en > 0 then
-		local row = place(make("Frame", { BackgroundTransparency = 1 }, f), 0.04, 0.14, 0.92, 0.12)
-		make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0.02, 0) }, row)
-		for _, e in ipairs(m.en) do
-			local dot = make("TextLabel", { Size = UDim2.fromScale(0.17, 1), BackgroundColor3 = elColor(e), Text = ICON[e], TextScaled = true, Font = FONT }, row)
-			make("UIAspectRatioConstraint", { AspectRatio = 1 }, dot)
-			corner(dot, 0.5)
+	-- ついているエネルギー（種類ごとにまとめて「⚡×2」のように、下の帯に大きく）
+	local counts, order = {}, {}
+	for _, e in ipairs(m.en) do
+		if not counts[e] then counts[e] = 0; table.insert(order, e) end
+		counts[e] = counts[e] + 1
+	end
+	local strip = place(make("Frame", { BackgroundColor3 = Color3.fromRGB(0, 0, 0), BackgroundTransparency = 0.3, BorderSizePixel = 0, ZIndex = 4 }, f), 0.03, 0.58, 0.94, 0.15)
+	corner(strip, 0.3)
+	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0.03, 0) }, strip)
+	if #order == 0 then
+		local nl = make("TextLabel", { BackgroundTransparency = 1, Text = "エネルギーなし", TextScaled = true, Font = FONT, TextColor3 = MUTED, Size = UDim2.fromScale(0.9, 0.6), ZIndex = 5 }, strip)
+		make("UITextSizeConstraint", { MaxTextSize = 14 }, nl)
+	end
+	for _, e in ipairs(order) do
+		local chip = make("TextLabel", { Size = UDim2.fromScale(counts[e] > 1 and 0.42 or 0.26, 0.86), BackgroundColor3 = elColor(e), Text = ICON[e] .. (counts[e] > 1 and ("×" .. counts[e]) or ""),
+			TextScaled = true, Font = FONT, TextColor3 = WHITE, TextStrokeTransparency = 0.3, ZIndex = 5 }, strip)
+		corner(chip, 0.5)
+		make("UIStroke", { Color = WHITE, Thickness = 1, Transparency = 0.3 }, chip)
+	end
+	-- 次の技まで、あと何のエネルギーがいるか（自分の幻獣だけ）
+	if side == "me" then
+		local need
+		for _, a in ipairs(D.cards[m.id].atks) do
+			if not Battle.canPay(m.en, a.cost) then
+				local pool = {}
+				for _, e in ipairs(m.en) do table.insert(pool, e) end
+				local miss, anyN = {}, 0
+				for _, cst in ipairs(a.cost) do
+					if cst == "any" then anyN = anyN + 1
+					else
+						local k = table.find(pool, cst)
+						if k then table.remove(pool, k) else table.insert(miss, ICON[cst]) end
+					end
+				end
+				for _ = 1, math.max(0, anyN - #pool) do table.insert(miss, ICON.any) end
+				need = "あと " .. table.concat(miss)
+				break
+			end
+		end
+		if need then
+			local nl = place(label(f, need, { BackgroundColor3 = Color3.fromRGB(30, 20, 60), BackgroundTransparency = 0.15, TextColor3 = GOLD, ZIndex = 5 }, 14), 0.04, 0.15, 0.92, 0.11)
+			corner(nl, 0.4)
 		end
 	end
 	if B.koUids and B.koUids[m.uid] then
@@ -2130,7 +2191,7 @@ battleState.OnClientEvent:Connect(function(snap)
 end)
 
 startBattle = function()
-	local key = (deckSel == "my" and myDeckNow()) and "my" or (D.rental[deckSel] and deckSel or "blaze")
+	local key = myDeckKey()
 	local res = call("battleStart", diff, key)
 	if not res or not res.snap then return end
 	acting = false

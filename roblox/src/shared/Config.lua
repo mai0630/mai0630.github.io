@@ -3,6 +3,7 @@
 local C = {}
 
 C.PACK_INTERVAL = 12 * 3600 -- 無料パックの回復時間（秒）
+C.CPU_MISS = { easy = 0.45, mid = 0.25, hard = 0.12 } -- CPUの「うっかり」（エネルギーをちがう幻獣につける・弱い技を使う）
 C.PACK_MAX = 2              -- 無料パックは最大2つまでたまる
 C.START_COINS = 300         -- はじめてのプレゼント
 C.PRICE = { normal = 100, premium = 300 }

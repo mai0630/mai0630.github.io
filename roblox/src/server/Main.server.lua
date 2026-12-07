@@ -135,12 +135,19 @@ end
 
 -- クライアントに渡す情報
 local passOf = setmetatable({}, { __mode = "k" }) -- [プロフィール] = { kira = true, ... }（保存しない。入るたびに確かめる）
+-- マイデッキは3つまで保存できる（キーは "s1"〜"s3"。すきまのある配列はRobloxで送るとこわれるので文字のキー）
+local function decksOf(p)
+	if type(p.decks) ~= "table" then p.decks = {} end
+	if p.deck and not p.decks.s1 then p.decks.s1 = p.deck end -- 前のデータ（1つだけ）を1番に
+	p.deck = nil
+	return p.decks
+end
 local function view(p)
 	local c = charges(p)
 	local nextIn = 0
 	if c < C.PACK_MAX then nextIn = C.PACK_INTERVAL - ((os.time() - p.packBase) % C.PACK_INTERVAL) end
 	return { cards = p.cards, coins = p.coins, charges = c, nextIn = nextIn, stats = p.stats, now = os.time(), pity = p.pity,
-		daily = p.daily, claimed = p.claimed, tickets = p.tickets, deck = p.deck, tradeMode = p.tradeMode, passes = passOf[p] or {}, kira = p.kira, fav = p.fav, snd = p.snd }
+		daily = p.daily, claimed = p.claimed, tickets = p.tickets, decks = decksOf(p), tradeMode = p.tradeMode, passes = passOf[p] or {}, kira = p.kira, fav = p.fav, snd = p.snd }
 end
 
 -- 日がかわったらデイリーをリセットし、ログイン日数を数える
@@ -198,15 +205,17 @@ function actions.ticketPack(player, p)
 	return openPack(player, p, "premium")
 end
 
-function actions.saveDeck(player, p, deck)
+function actions.saveDeck(player, p, deck, slot)
 	if type(deck) ~= "table" then return { err = "?" } end
+	slot = tonumber(slot) or 1
+	if slot ~= 1 and slot ~= 2 and slot ~= 3 then return { err = "?" } end
 	local clean = { cards = {}, types = {} }
 	if type(deck.cards) == "table" then for id, k in pairs(deck.cards) do if type(id) == "string" then clean.cards[id] = k end end end
 	if type(deck.types) == "table" then for i = 1, math.min(2, #deck.types) do clean.types[i] = deck.types[i] end end
 	local why = C.deckProblem(D, clean, p.cards)
 	if why then return { err = why } end
 	clean.saved = true
-	p.deck = clean
+	decksOf(p)["s" .. slot] = clean
 	dirty[player] = true
 	return { ok = true }
 end
@@ -333,9 +342,12 @@ end
 
 -- デッキはサーバーが持っているデータから決める。deckKey = "my"（マイデッキ）か レンタルデッキの名前
 local function resolveDeck(p, deckKey)
-	if deckKey == "my" then
-		if p.deck and C.deckProblem(D, p.deck, p.cards) == nil then return p.deck end
-		return C.autoDeck(D, p.cards)
+	local slot = (deckKey == "my") and 1 or tonumber(tostring(deckKey):match("^my(%d)$"))
+	if slot then
+		local d = decksOf(p)["s" .. slot]
+		if d and C.deckProblem(D, d, p.cards) == nil then return d end
+		if slot == 1 then return C.autoDeck(D, p.cards) end
+		return nil
 	end
 	local r = D.rental[deckKey] or D.rental.blaze
 	return { cards = r.cards, types = r.types }
@@ -492,7 +504,7 @@ local function pvpTick()
 	end
 end
 task.spawn(function() while true do task.wait(1); pcall(pvpTick) end end)
-if _G.GENJU_TEST then _G.GENJU_TEST.pvpTick = pvpTick end
+if _G.GENJU_TEST then _G.GENJU_TEST.pvpTick = pvpTick; _G.GENJU_TEST.profiles = profiles end
 
 local function startPvp(a, b2, deckA, deckB)
 	local pa, pb = profiles[a], profiles[b2]
@@ -732,7 +744,7 @@ function actions.tradeCancel(player, p)
 end
 
 -- ---------- 対戦の申し込み（同じサーバーの人と） ----------
-local DECK_KEYS = { my = true, blaze = true, storm = true, night = true }
+local DECK_KEYS = { my = true, my1 = true, my2 = true, my3 = true, blaze = true, storm = true, night = true }
 function actions.pvpRequest(player, p, uid, deckKey)
 	local target = findPlayer(tonumber(uid))
 	if not target or target == player or not profiles[target] then return { err = "その人は見つかりません" } end
