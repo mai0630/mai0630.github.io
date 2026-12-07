@@ -415,6 +415,26 @@ local after = goldStrokes()
 assert(after > before, "gold frames " .. before .. " -> " .. after)
 -- 光る演出が毎フレーム動いてもエラーにならない
 game:GetService("RunService").Heartbeat:Fire(0.016); noErr("heartbeat")
+-- 10パックまとめて買う
+do
+	for _, pr in pairs(_G.GENJU_TEST.profiles) do pr.coins = 5000 end
+	_G.GENJU_TEST.call("get")
+	M.click(M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text == "🏠 ホーム" end)[1]); noErr("home for 10")
+	local b10 = M.find(gui, function(c) return c.ClassName == "TextButton" and tostring(c.Text):find("🎴×10", 1, true) end)[1]
+	assert(b10, "10 pack button")
+	M.advance(30); M.click(b10); noErr("buy 10")
+	local tapLayer = M.find(gui, function(c) return c.ClassName == "TextButton" and c.ZIndex == 60 and c.Text == "" end)[1]
+	assert(tapLayer, "pack 1 shown")
+	M.click(btn("スキップ")); noErr("skip pack 1")
+	assert(btn("次のパックへ（2/10）") and btn("のこりをまとめて見る"), "series buttons")
+	M.click(btn("次のパックへ（2/10）")); noErr("pack 2")
+	M.click(btn("スキップ")); noErr("skip pack 2")
+	M.click(btn("のこりをまとめて見る")); noErr("bulk")
+	assert(has("のこり 8パック（40枚）"), "bulk view")
+	for _, pr in pairs(_G.GENJU_TEST.profiles) do assert(pr.coins == 5000 - Cfg.PRICE.normal * 10, "paid 10 packs " .. pr.coins) end
+	M.click(btn("とじる")); noErr("bulk close")
+	print("10 packs ok")
+end
 game:GetService("Players").PlayerRemoving:Fire(M.player)
 local saved = M.store.data.u_1
 for k, v in pairs(M.store.data) do print("key", k, v.coins, v.stats and v.stats.battles) end
@@ -443,5 +463,13 @@ do
 	M.advance(1); M.click(tapLayer); noErr("reveal last")
 	assert(has("HP 80") or has("HP "), "showcase second")
 	print("pack showcase ok")
+end
+-- とくべつなパック（伝説）：開ける前から光る
+do
+	_G.GENJU_TEST.reveal({ ids = { "star_whale", "star_whale", "star_whale", "star_whale", "star_whale" }, isNew = {}, kira = {}, kind = "premium", pack = "base", god = true, legend = true })
+	noErr("legend reveal start")
+	game:GetService("RunService").Heartbeat:Fire(0.016); noErr("legend fx frame")
+	assert(has("なにかがちがう"), "special pack banner")
+	print("special pack ok")
 end
 print("UI OK")

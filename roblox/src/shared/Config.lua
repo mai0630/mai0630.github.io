@@ -23,6 +23,7 @@ C.GRANTS = {
 -- プレゼント：次にプレミアムパックを開けたとき、かならず「伝説のSSRパック」（1人1回だけ）
 C.LEGEND_GIFTS = {
 	{ id = "kaito_legend_1", name = "kaito_170307" },
+	{ id = "kaito_legend_2", name = "kaito_170307" },
 }
 C.DECK_MIN_MON = 8 -- 幻獣カード（どうぐ・場所いがい）は8枚以上
 

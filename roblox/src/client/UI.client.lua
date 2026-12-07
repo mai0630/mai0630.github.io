@@ -703,6 +703,46 @@ local function kiraBurst(parent, cx, cy)
 	return root
 end
 
+DK.specialPack = function(ov, pk, res, hint)
+	if not (res.legend or res.god) then return nil end
+	local legend = res.legend
+	local root = make("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 50 }, ov)
+	-- うしろの光の筋（ぐるぐる回る）
+	local rays = make("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.fromScale(1.1, 1.1), ZIndex = 50 }, root)
+	make("UIAspectRatioConstraint", { AspectRatio = 1 }, rays)
+	for k = 0, 11 do
+		local bar = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.07, 1), Rotation = k * 15,
+			BackgroundColor3 = WHITE, BorderSizePixel = 0, ZIndex = 50 }, rays)
+		make("UIGradient", { Rotation = 90, Color = legend and RAINBOW or GOLDSEQ, Transparency = nseq({ { 0, 1 }, { 0.3, 0.35 }, { 0.5, 1 }, { 0.7, 0.35 }, { 1, 1 } }) }, bar)
+	end
+	local glow = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.fromScale(0.42, 0.8), BackgroundColor3 = legend and WHITE or GOLD,
+		BackgroundTransparency = 0.5, BorderSizePixel = 0, ZIndex = 50 }, root)
+	corner(glow, 0.5)
+	make("UIGradient", { Color = legend and RAINBOW or GOLDSEQ, Transparency = nseq({ { 0, 1 }, { 0.5, 0.2 }, { 1, 1 } }) }, glow)
+	local sp = make("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.fromScale(0.5, 0.85), ZIndex = 56 }, root)
+	sparkles(sp, legend and 16 or 10, legend and WHITE or Color3.fromRGB(255, 235, 150))
+	-- 上の文字
+	local msg = legend and "🌈👑 な、なにかがちがう…!? パックが虹色に光っている！ 👑🌈" or "✨ パックがキラキラ光っている…！ ✨"
+	local banner = place(label(root, msg, { TextColor3 = legend and WHITE or GOLD, TextStrokeTransparency = 0, ZIndex = 57 }, 34), 0.05, 0.02, 0.9, 0.08)
+	local bg = legend and make("UIGradient", { Color = RAINBOW }, banner) or nil
+	local px = pk.Position
+	fxReg[root] = function(t)
+		rays.Rotation = (t * (legend and 40 or 25)) % 360
+		glow.BackgroundTransparency = 0.45 + 0.2 * math.sin(t * 5)
+		if bg then bg.Offset = Vector2.new(math.sin(t * 1.5) * 0.5, 0) end
+		banner.TextTransparency = 0.1 * math.sin(t * 6)
+		if pk.Parent and root.Parent then -- パックが小きざみにふるえる（ドキドキ）
+			local shake = (t % 1.6 < 0.5) and (legend and 0.006 or 0.004) or 0
+			pk.Position = px + UDim2.fromScale(math.sin(t * 60) * shake, math.cos(t * 47) * shake * 0.5)
+		end
+		if legend then rays.Size = UDim2.fromScale(1.1 + 0.08 * math.sin(t * 3), 1.1 + 0.08 * math.sin(t * 3)) end
+	end
+	flash(true); sfx(legend and "ssr" or "rare")
+	if legend then task.delay(0.4, function() if root.Parent then sfx("special") end end) end
+	if hint then hint.Text = legend and "👉 とくべつなパック！ 線をなぞって開けよう！" or "👉 キラキラのパック！ 線をなぞって開けよう！" end
+	return function() if root.Parent then root:Destroy() end; pk.Position = px end
+end
+
 local function revealPack(res, again)
 	local ov = openOverlay()
 	local ids, isNew, isKira = res.ids, res.isNew, res.kira or {}
@@ -740,6 +780,8 @@ local function revealPack(res, again)
 	end
 	fxReg[tip] = function(t) tip.Rotation = (t * 200) % 360 end
 	local hint = place(label(ov, "👉 パックの上の線を、指でなぞって開けよう！", { ZIndex = 52, TextStrokeTransparency = 0.3 }, 28), 0.2, 0.78, 0.6, 0.08)
+	-- とくべつなパック（キラキラ・伝説）：開ける前から、パックのうしろで光がまわり、パックがふるえる
+	local special = DK.specialPack(ov, pk, res, hint)
 	local tap = make("TextButton", { Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 60 }, ov)
 	local idx, phase = 0, "pack"
 	local bestR = 0
@@ -786,6 +828,9 @@ local function revealPack(res, again)
 		local b1 = place(button(ov, "とじる", GOLD, function() closeOverlay(); go(current) end), 0.52, 0.85, 0.16, 0.1); b1.ZIndex = 51
 		if again then
 			local b2 = place(button(ov, again.text, PURPLE, function() closeOverlay(); again.fn() end), 0.3, 0.85, 0.2, 0.1); b2.ZIndex = 51
+			if again.alt then
+				local b3 = place(button(ov, again.alt.text, RED, function() closeOverlay(); again.alt.fn() end, 18), 0.7, 0.85, 0.22, 0.1); b3.ZIndex = 51
+			end
 		end
 	end
 	local burst
@@ -920,6 +965,7 @@ local function revealPack(res, again)
 		if phase ~= "pack" and phase ~= "swipe" then return end
 		phase = "opening"
 		fxReg[finger] = nil; finger:Destroy(); guide:Destroy(); tip:Destroy()
+		if special then special(); special = nil end
 		setProgress(1); pk.Rotation = 0
 		flash(bestR >= 3)
 		sfx("tear"); if bestR >= 2 then sfx("rare") end
@@ -1017,7 +1063,64 @@ local function revealPack(res, again)
 	skip.ZIndex = 61
 end
 
+-- 10パックまとめて：1パックずつ開けるか、のこりをまとめて見る
+DK.bulkView = function(list, from)
+	local ov = openOverlay()
+	local n, god, legend = 0, 0, 0
+	for i = from, #list do n = n + #list[i].ids; if list[i].legend then legend = legend + 1 elseif list[i].god then god = god + 1 end end
+	place(label(ov, "📦 のこり " .. (#list - from + 1) .. "パック（" .. n .. "枚）", { ZIndex = 51, TextColor3 = GOLD }, 30), 0.2, 0.02, 0.6, 0.07)
+	if legend + god > 0 then
+		place(label(ov, (legend > 0 and ("👑 伝説のSSRパック ×" .. legend .. "　") or "") .. (god > 0 and ("✨ キラキラパック ×" .. god) or ""), { ZIndex = 51, TextColor3 = WHITE, TextStrokeTransparency = 0.2 }, 22), 0.2, 0.09, 0.6, 0.05)
+		flash(true); sfx("ssr")
+	end
+	local sf = place(make("ScrollingFrame", { BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 6, AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		CanvasSize = UDim2.new(0, 0, 0, 0), ScrollingDirection = Enum.ScrollingDirection.Y, ZIndex = 51 }, ov), 0.04, 0.15, 0.92, 0.68)
+	local grid = make("UIGridLayout", { SortOrder = Enum.SortOrder.LayoutOrder, CellPadding = UDim2.fromOffset(8, 8) }, sf)
+	local function fit()
+		local w = sf.AbsoluteSize.X - 14
+		local cw = math.floor((w - 8 * 9) / 10)
+		grid.CellSize = UDim2.fromOffset(cw, math.floor(cw / 0.72))
+	end
+	fit()
+	sf:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+	local k = 0
+	for i = from, #list do
+		local r = list[i]
+		for j, id in ipairs(r.ids) do
+			k = k + 1
+			local kira = (r.kira or {})[j] and true or false
+			local cf = cardFrame(sf, id, { mine = true, kira = kira })
+			cf.ZIndex = 51
+			-- SSR・SR・キラを前に
+			cf.LayoutOrder = (3 - C.RORDER[D.cards[id].r]) * 1000 + (kira and 0 or 500) + k
+			if r.isNew and r.isNew[j] then
+				local nl = place(label(cf, "NEW", { BackgroundColor3 = RED, ZIndex = 60 }, 14), 0.55, 0.02, 0.42, 0.1)
+				corner(nl, 0.4)
+			end
+		end
+	end
+	sfx("get")
+	local b = place(button(ov, "とじる", GOLD, function() closeOverlay(); go(current) end), 0.42, 0.86, 0.16, 0.1); b.ZIndex = 51
+end
+DK.packSeries = function(list, i, kind)
+	local again
+	if i < #list then
+		again = { text = "次のパックへ（" .. (i + 1) .. "/" .. #list .. "）", fn = function() DK.packSeries(list, i + 1, kind) end,
+			alt = { text = "のこりをまとめて見る", fn = function() DK.bulkView(list, i + 1) end } }
+	elseif P.coins >= C.PRICE[kind] * 10 then
+		again = { text = "もう10パック買う（💰" .. C.PRICE[kind] * 10 .. "）", fn = function() openPackFlow("buyPack10", kind) end }
+	end
+	revealPack(list[i], again)
+end
+
 openPackFlow = function(action, kind)
+	if action == "buyPack10" then
+		local r10 = call("buyPack10", kind)
+		if not r10 or not r10.packs then return end
+		refreshTop()
+		DK.packSeries(r10.packs, 1, kind)
+		return
+	end
 	local res
 	if action == "buyPack" then res = call(action, kind) else res = call(action) end
 	if not res or not res.ids then return end
@@ -1321,14 +1424,19 @@ renderHome = function()
 	place(packImage(right, "normal", selPack), 0.15, 0.1, 0.22, 0.38)
 	PREM_IMG.halo(right, 0.63, 0.1, 0.22, 0.38, 1)
 	local pim = place(packImage(right, "premium", selPack), 0.63, 0.1, 0.22, 0.38); pim.ZIndex = 2
-	local b1 = place(button(right, "🎴 " .. packName(selPack) .. "　💰" .. C.PRICE.normal, PURPLE, function() openPackFlow("buyPack", "normal") end, 22), 0.04, 0.5, 0.44, 0.12)
-	local b2 = place(button(right, "👑 プレミアム　💰" .. C.PRICE.premium, RED, function() openPackFlow("buyPack", "premium") end, 22), 0.52, 0.5, 0.44, 0.12)
+	local b1 = place(button(right, "🎴 " .. packName(selPack) .. "　💰" .. C.PRICE.normal, PURPLE, function() openPackFlow("buyPack", "normal") end, 20), 0.04, 0.49, 0.44, 0.075)
+	local b2 = place(button(right, "👑 プレミアム　💰" .. C.PRICE.premium, RED, function() openPackFlow("buyPack", "premium") end, 20), 0.52, 0.49, 0.44, 0.075)
 	setEnabled(b1, P.coins >= C.PRICE.normal); setEnabled(b2, P.coins >= C.PRICE.premium)
+	-- 10パックまとめて買う
+	local b3 = place(button(right, "🎴×10　10パック買う　💰" .. C.PRICE.normal * 10, PURPLE, function() openPackFlow("buyPack10", "normal") end, 18), 0.04, 0.575, 0.44, 0.06)
+	local b4 = place(button(right, "👑×10　10パック買う　💰" .. C.PRICE.premium * 10, RED, function() openPackFlow("buyPack10", "premium") end, 18), 0.52, 0.575, 0.44, 0.06)
+	stroke(b3, GOLD, 1.5); stroke(b4, GOLD, 1.5)
+	setEnabled(b3, P.coins >= C.PRICE.normal * 10); setEnabled(b4, P.coins >= C.PRICE.premium * 10)
 	if (P.tickets and P.tickets.prem or 0) > 0 then
 		place(button(right, "👑 券で開ける（" .. P.tickets.prem .. "）", RED, function() openPackFlow("ticketPack", "premium") end, 18), 0.6, 0.02, 0.36, 0.07)
 	end
 	local pt = P.pity or {}
-	place(label(right, string.format("天井：SR以上確定まであと%dパック ・ SSR確定まであと%dパック", C.PITY_SR - (pt.sr or 0), C.PITY_SSR - (pt.ssr or 0)), { TextColor3 = GOLD }, 18), 0.04, 0.63, 0.92, 0.07)
+	place(label(right, string.format("天井：SR以上確定まであと%dパック ・ SSR確定まであと%dパック", C.PITY_SR - (pt.sr or 0), C.PITY_SSR - (pt.ssr or 0)), { TextColor3 = GOLD }, 18), 0.04, 0.645, 0.92, 0.06)
 	local st = P.stats or {}
 	place(label(right, string.format("図鑑 %d/%d ・ バトル勝利 %d ・ 開けたパック %d", kinds(), #D.list, st.wins or 0, st.packs or 0), nil, 20), 0.04, 0.71, 0.92, 0.07)
 	place(label(right, "パックは3時間ごとに交代します（待てばまた回ってきます）。プレミアムパックは、いまのパックのカードがSR以上出やすくなります。無料パックは12時間ごとに1つ（最大2つ）。バトルで勝つとコイン（初級30・中級50・上級80、その日はじめての勝利は+50）。カードが20枚そろうと「おまかせデッキ」で戦えます", { TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top }, 16), 0.04, 0.8, 0.92, 0.18)
@@ -2281,7 +2389,7 @@ local function playCutin(ci)
 	end)
 end
 
-if _G.GENJU_TEST then _G.GENJU_TEST.reveal = revealPack; _G.GENJU_TEST.cutin = playCutin; _G.GENJU_TEST.showArt = showArt; _G.GENJU_TEST.bgm = function() return bgmNow end end
+if _G.GENJU_TEST then _G.GENJU_TEST.reveal = revealPack; _G.GENJU_TEST.call = call; _G.GENJU_TEST.cutin = playCutin; _G.GENJU_TEST.showArt = showArt; _G.GENJU_TEST.bgm = function() return bgmNow end end
 
 local function sideInfo(s, x, y, w, h, isCpu)
 	local p = panel(arena, x, y, w, h); p.ZIndex = 21

@@ -255,6 +255,16 @@ function actions.buyPack(player, p, kind, pack)
 	return openPack(player, p, kind)
 end
 
+function actions.buyPack10(player, p, kind)
+	local price = C.PRICE[kind]
+	if not price then return { err = "?" } end
+	if p.coins < price * 10 then return { err = "コインが足りません（10パックで💰" .. price * 10 .. "）" } end
+	p.coins = p.coins - price * 10
+	local packs = {}
+	for i = 1, 10 do packs[i] = openPack(player, p, kind) end
+	return { packs = packs }
+end
+
 function actions.sellDupes(player, p)
 	local list, total = C.dupes(D, p.cards, p.kira)
 	if total <= 0 then return { err = "売れるダブりはありません（2枚とキラ版は残ります）" } end
