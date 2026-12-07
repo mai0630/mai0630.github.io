@@ -556,7 +556,7 @@ local function showDetail(id, kira, others, extra)
 		local fb = place(button(pnl, isFav and "⭐ お気に入り中" or "⭐ お気に入り", isFav and GRAY or PURPLE, function()
 			if isFav then return end
 			local r = call("setFav", id)
-			if r and r.ok then sfx("get"); toast("⭐ " .. c.name .. " をお気に入りにしました（「みんな」で名前のとなりに飾られます）"); showDetail(id) end
+			if r and r.ok then sfx("get"); toast("⭐ " .. c.name .. " をお気に入りにしました（「トレード」で名前のとなりに飾られます）"); showDetail(id) end
 		end, 18), tx0 + 0.26, 0.86, 0.18, 0.1)
 		fb.ZIndex = 52
 	end
@@ -601,7 +601,7 @@ local function go(name)
 	for n, b in pairs(navButtons) do b.BackgroundColor3 = (n == name) and PURPLE or PANEL end
 	if name == "home" then renderHome() elseif name == "book" then renderBook() elseif name == "shop" then renderShop() elseif name == "quest" then renderQuests() elseif name == "deck" then renderDeck() elseif name == "trade" then renderTrade() else renderBattleSetup() end
 end
-local NAV = { { "home", "🏠 ホーム" }, { "shop", "💰 ショップ" }, { "book", "📖 図鑑" }, { "battle", "⚔️ バトル" }, { "quest", "📜 クエスト" }, { "trade", "🤝 みんな" } }
+local NAV = { { "home", "🏠 ホーム" }, { "shop", "💰 ショップ" }, { "book", "📖 図鑑" }, { "battle", "⚔️ バトル" }, { "quest", "📜 クエスト" }, { "trade", "🤝 トレード" } }
 for i, nb in ipairs(NAV) do
 	local b = place(button(nav, nb[2], PANEL, function() go(nb[1]) end, 20), 0.01 + (i - 1) * 0.1645, 0.12, 0.155, 0.76)
 	navButtons[nb[1]] = b

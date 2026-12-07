@@ -44,7 +44,7 @@ check(api.OnServerInvoke(M.player, "get").err == nil, "ok after a second")
 check(M.store.data.m_1 and #M.store.data.m_1 == 0, "mailbox emptied")
 M.click(btn("ありがとう")); noErr("thanks")
 
-nav("🤝 みんな"); noErr("page")
+nav("🤝 トレード"); noErr("page")
 M.click(btn("🎁 フレンドにプレゼント")); noErr("gift modal")
 check(has("だれにプレゼントする"), "friend list")
 check(not btn("Away") and btn("Friend"), "only friends in this server")
@@ -84,7 +84,7 @@ local function handCards()
 	return out
 end
 local function startPvp()
-	nav("🤝 みんな")
+	nav("🤝 トレード")
 	M.click(btn("⚔️ 対戦")); noErr("request")
 	check(as2("pvpAnswer", 1, true, "storm").ok, "p2 accepts")
 	check(arena().Visible, "arena shown")

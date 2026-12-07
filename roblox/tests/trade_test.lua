@@ -23,7 +23,7 @@ local function has(text) for _, t in ipairs(M.texts(gui)) do if t:find(text, 1, 
 local function btn(p) return M.button(gui, p) end
 
 -- トレードのページ
-M.click(M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text == "🤝 みんな" end)[1]); noErr("page")
+M.click(M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text == "🤝 トレード" end)[1]); noErr("page")
 check(has("同じサーバーの人") and has("Friend") and has("今日のこり 5回"), "trade page")
 check(has("図鑑 3/"), "kinds shown")
 -- 相手の図鑑を見る
