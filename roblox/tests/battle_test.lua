@@ -372,4 +372,41 @@ do
 	check(ne <= 2, "auto deck uses <= 2 elements")
 	check(C.deckProblem(D, ad, own) == nil, "auto deck valid")
 end
+-- オートバトルの作戦（Battle.autoPick）：どの難しさでも止まらずに最後まで戦える
+do
+	local function mons(B) local t = { B.me.active }; for _, m in ipairs(B.me.bench) do table.insert(t, m) end return t end
+	local function byUid(B, uid) for _, m in ipairs(mons(B)) do if m and m.uid == uid then return m end end end
+	local wins, n = {}, 0
+	for _, diff in ipairs({ "easy", "mid", "hard", "legend" }) do
+		wins[diff] = 0
+		for g = 1, 40 do
+			math.randomseed(g * 13 + 5)
+			local B = Bt.new({ myCards = D.rental.storm.cards, diff = diff, step = sane })
+			local guard, last = 0, nil
+			while B.phase ~= "over" do
+				guard = guard + 1; check(guard < 3000, "auto stuck " .. diff)
+				local a, x, y = Bt.autoPick(B)
+				check(a, "autoPick returned nothing: phase=" .. B.phase .. " mode=" .. tostring(B.mode))
+				local sig = B.turn .. a .. tostring(x) .. tostring(y) .. #B.me.hand
+				check(sig ~= last, "auto repeats " .. a)
+				last = sig
+				if a == "play" then Bt.playBasic(B, x)
+				elseif a == "ready" then Bt.beginPlay(B)
+				elseif a == "awaken" then Bt.awaken(B, "me", byUid(B, y), x)
+				elseif a == "item" then Bt.useItem(B, x)
+				elseif a == "swap" then if Bt.useItem(B, x) then Bt.swapOpp(B, y) end
+				elseif a == "field" then Bt.playField(B, x)
+				elseif a == "energy" then Bt.attachEnergy(B, byUid(B, x))
+				elseif a == "retreat" then check(Bt.retreatTo(B, x), "auto retreat")
+				elseif a == "replace" then check(Bt.replaceWith(B, x), "auto replace")
+				elseif a == "attack" then check(Bt.attack(B, x), "auto attack")
+				elseif a == "end" then Bt.endTurn(B) end
+			end
+			if B.result == "win" then wins[diff] = wins[diff] + 1 end
+			n = n + 1
+		end
+	end
+	print("auto wins /40", wins.easy, wins.mid, wins.hard, wins.legend)
+	check(wins.easy > wins.mid and wins.mid > wins.legend, "difficulty order")
+end
 print("OK")

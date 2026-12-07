@@ -2501,56 +2501,7 @@ renderBattle = function()
 end
 
 -- ---------- オートバトル：いまの盤面から、次にすることを1つ決める ----------
-DK.autoPick = function()
-	local me = B.me
-	local function basicIdx() for i, id in ipairs(me.hand) do if C.isBasic(D, id) then return i end end end
-	if B.mode == "replace" and B.cur == "me" then
-		local bi = 1
-		for i, m in ipairs(me.bench) do if m.hp > me.bench[bi].hp then bi = i end end
-		return "replace", bi
-	end
-	if B.phase == "setup" then
-		if B.readyMe then return nil end
-		local bi = basicIdx()
-		if bi and Battle.canPlay(B) and (not me.active or #me.bench < 3) then return "play", bi end
-		if me.active then return "ready" end
-		return nil
-	end
-	if not Battle.myTurn(B) or B.mode then return nil end
-	local bi = basicIdx()
-	if bi and Battle.canPlay(B) and #me.bench < 3 then return "play", bi end
-	for i, id in ipairs(me.hand) do
-		local c = D.cards[id]
-		if c.from then
-			local t = Battle.awakenTargets(B, "me", id)[1]
-			if t then return "awaken", i, t.uid end
-		end
-	end
-	local act = me.active
-	if not act then return "end" end
-	local mx = D.cards[act.id].hp
-	for i, id in ipairs(me.hand) do
-		local c = D.cards[id]
-		if c.item and Battle.itemBlock(B, "me", id) == nil then
-			if (c.fx == "healAct" and act.hp <= mx - c.v) or c.fx == "draw" then return "item", i end
-		end
-	end
-	if me.energy then
-		local atks = D.cards[act.id].atks
-		local target = act
-		if atks[#atks] and Battle.canPay(act.en, atks[#atks].cost) and #me.bench > 0 then
-			target = me.bench[1]
-			for _, m in ipairs(me.bench) do if #m.en > #target.en then target = m end end
-		end
-		return "energy", target.uid
-	end
-	local best, bd
-	for i, a in ipairs(D.cards[act.id].atks) do
-		if Battle.canPay(act.en, a.cost) and (not bd or a.d >= bd) then best, bd = i, a.d end
-	end
-	if best then return "attack", best end
-	return "end"
-end
+DK.autoPick = function() return Battle.autoPick(B) end -- 作戦は Battle.lua（交代・弱点・倒せる技・どうぐ・場所）
 DK.autoKick = function()
 	if not (DK.auto and B and not B.pvp and B.phase ~= "over") then return end
 	local mine = B

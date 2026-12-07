@@ -3,14 +3,14 @@
 local C = {}
 
 C.PACK_INTERVAL = 12 * 3600 -- 無料パックの回復時間（秒）
-C.CPU_MISS = { easy = 0.45, mid = 0.25, hard = 0.12, legend = 0 } -- CPUの「うっかり」（エネルギーをちがう幻獣につける・弱い技を使う）
+C.CPU_MISS = { easy = 0.2, mid = 0.05, hard = 0, legend = 0 } -- CPUの「うっかり」（エネルギーをちがう幻獣につける・弱い技を使う）
 C.PACK_MAX = 2              -- 無料パックは最大2つまでたまる
 C.START_COINS = 300         -- はじめてのプレゼント
 C.PRICE = { normal = 100, premium = 300 }
 C.RT_MAX = 1 -- 交代に使うエネルギーの上限
 C.COIN_WIN = { easy = 30, mid = 50, hard = 80, legend = 150 }
--- 伝説級のCPUだけの力：ときどき、エネルギーを1ターンに2つつけられる
-C.CPU_EXTRA_EN = { legend = 0.6 } -- エネルギーをもう1つつける確率
+-- 中級〜伝説級のCPUの力：ときどき、エネルギーを1ターンに2つつけられる（勝率のめやす：初級80%台・中級50%・上級30%台・伝説級10%）
+C.CPU_EXTRA_EN = { mid = 0.1, hard = 0.55, legend = 0.8 } -- エネルギーをもう1つつける確率
 C.COIN_FIRST_WIN = 50       -- その日はじめての勝利ボーナス
 C.COIN_LOSE = 10
 C.DECK_SIZE = 20

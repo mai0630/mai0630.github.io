@@ -642,7 +642,7 @@ cpuTurn = function(B)
 		if #c.bench > 0 and B.rng() < (C.CPU_MISS[B.d] or 0) then target = c.bench[math.floor(B.rng() * #c.bench) + 1] end
 		table.insert(target.en, c.energy); c.energy = nil
 		log(B, "相手は" .. card(target.id).name .. "にエネルギーをつけた"); step(B, 0.7)
-		-- 伝説級：もう1つ（大技がまだ打てない幻獣に）
+		-- 中級・上級・伝説級：ときどき、もう1つ（大技がまだ打てない幻獣に）
 		if B.rng() < (C.CPU_EXTRA_EN[B.d] or 0) then
 			local t2 = act
 			if M.canPay(act.en, atks[#atks].cost) then
@@ -651,7 +651,7 @@ cpuTurn = function(B)
 			end
 			if t2 then
 				table.insert(t2.en, randEnergy(B, c))
-				log(B, "伝説の力！ 相手は" .. card(t2.id).name .. "にもう1つエネルギーをつけた"); step(B, 0.7)
+				log(B, ((B.d == "legend") and "伝説の力！" or "本気の力！") .. " 相手は" .. card(t2.id).name .. "にもう1つエネルギーをつけた"); step(B, 0.7)
 			end
 		end
 	end
@@ -678,6 +678,172 @@ cpuTurn = function(B)
 	B.busy = false
 	log(B, "相手はターンを終えた"); step(B, 0.6)
 	startTurn(B, "me")
+end
+
+-- ---------- オートバトル（自分の側を自動で動かす） ----------
+-- いまの盤面（サーバーの盤面でも、画面に届いた盤面でもOK）から、次にすることを1つ返す
+-- 返すのはサーバーの操作名と引数： "play", i / "awaken", i, uid / "item", i / "swap", i, benchIdx / "field", i
+-- "energy", uid / "retreat", benchIdx / "replace", benchIdx / "attack", i / "end" / "ready"
+local function bestCost(m) local a = card(m.id).atks; return a[#a] and a[#a].cost end
+-- この技で相手のバトル場に何ダメージ入るか（コインはオモテ半分で見る）
+local function estDmg(B, who, m, a, def, boost)
+	local d = a.d
+	if a.fx == "coin" then d = d + (a.v or 0) / 2 end
+	if d <= 0 or not def then return d end
+	if C.weakOf(card(def.id).el) == card(m.id).el then d = d + 20 end
+	d = d + M.fieldBoost(B, m.id) + (boost or B[who].boost or 0)
+	return math.max(0, d - (B[other(who)].guard or 0))
+end
+-- 相手のバトル場の幻獣が、次の番にこちらへ与えられる一番大きいダメージ（エネルギー+1つまで見る）
+local function threat(B, mine)
+	local o = B.cpu.active
+	if not o or not mine then return 0 end
+	local en = copy(o.en); table.insert(en, "any")
+	local best = 0
+	for _, a in ipairs(card(o.id).atks) do
+		if M.canPay(en, a.cost) or M.canPay(o.en, a.cost) then
+			local d = a.d + ((a.fx == "coin") and (a.v or 0) or 0)
+			if d > 0 and C.weakOf(card(mine.id).el) == card(o.id).el then d = d + 20 end
+			best = math.max(best, d)
+		end
+	end
+	return best
+end
+-- ベンチから出すなら、どれがいいか（弱点を突ける・HPが多い・エネルギーが多い）
+local function pickBench(B, list)
+	local def = B.cpu.active
+	local bi, bs
+	for i, m in ipairs(list) do
+		local sc = m.hp + #m.en * 25
+		if def and C.weakOf(card(def.id).el) == card(m.id).el then sc = sc + 60 end
+		if def and C.weakOf(card(m.id).el) == card(def.id).el then sc = sc - 40 end
+		if not bs or sc > bs then bi, bs = i, sc end
+	end
+	return bi
+end
+function M.autoPick(B)
+	local me, op = B.me, B.cpu
+	local function bestBasic()
+		local bi, bh
+		for i, id in ipairs(me.hand) do if C.isBasic(D, id) and (not bh or card(id).hp > bh) then bi, bh = i, card(id).hp end end
+		return bi
+	end
+	if B.phase == "over" then return nil end
+	if B.mode == "replace" and B.cur == "me" then return "replace", pickBench(B, me.bench) or 1 end
+	if B.phase == "setup" then
+		if B.readyMe then return nil end
+		local bi = bestBasic()
+		if bi and M.canPlay(B) and (not me.active or #me.bench < 3) then return "play", bi end
+		if me.active then return "ready" end
+		return nil
+	end
+	if not M.myTurn(B) or B.mode then return nil end
+	local act = me.active
+	-- 1. ベンチに出す・覚醒
+	local bi = bestBasic()
+	if bi and M.canPlay(B) and #me.bench < 3 then return "play", bi end
+	for i, id in ipairs(me.hand) do
+		if card(id).from then
+			local list = M.awakenTargets(B, "me", id)
+			local t = list[1]
+			for _, m in ipairs(list) do if m == act then t = m end end -- バトル場を先に
+			if t then return "awaken", i, t.uid end
+		end
+	end
+	if not act then return "end" end
+	local mx = maxHp(act)
+	local function canBest(m) local c = bestCost(m); return c and M.canPay(m.en, c) end
+	-- 2. 場所カード
+	for i, id in ipairs(me.hand) do
+		local f = card(id)
+		if f.field and not M.fieldBlock(B, id) then
+			local good = (f.fx == "endHeal" and act.hp < mx)
+			if f.fx == "elBoost" then good = card(act.id).el == f.el and not (op.active and card(op.active.id).el == f.el) end
+			if good and B.field ~= id then return "field", i end
+		end
+	end
+	-- 3. どうぐ（攻撃の前に使うもの）
+	for i, id in ipairs(me.hand) do
+		local x = card(id)
+		if x.item and not M.itemBlock(B, "me", id) then
+			local fx, ok = x.fx, false
+			if fx == "healAct" then ok = act.hp <= mx - math.min(x.v, 30)
+			elseif fx == "healAll" then
+				local t = mx - act.hp
+				for _, m in ipairs(me.bench) do t = t + maxHp(m) - m.hp end
+				ok = t >= 40
+			elseif fx == "draw" then ok = #me.hand <= 5
+			elseif fx == "search" then ok = #me.bench < 3
+			elseif fx == "energy" or fx == "moveEn" then ok = not canBest(act)
+			elseif fx == "benchDmg" then ok = #op.bench > 0
+			elseif fx == "guard" then ok = threat(B, act) > 0
+			elseif fx == "swap" then
+				-- 相手のベンチに、いまの技で倒せる幻獣がいれば引きずり出す
+				local can = 0
+				for _, a in ipairs(card(act.id).atks) do if M.canPay(act.en, a.cost) then can = math.max(can, a.d + M.fieldBoost(B, act.id)) end end
+				local cur = op.active and op.active.hp or 999
+				for k, m in ipairs(op.bench) do
+					if can >= m.hp and can < cur then return "swap", i, k end
+				end
+			end
+			if ok then return "item", i end
+		end
+	end
+	-- 4. 交代：このままだと次の番に倒されそうで、いま相手を倒せないとき
+	local myBest = 0
+	for _, a in ipairs(card(act.id).atks) do if M.canPay(act.en, a.cost) then myBest = math.max(myBest, estDmg(B, "me", act, a, op.active)) end end
+	local koNow = op.active and myBest >= op.active.hp
+	if not me.retreated and #me.bench > 0 and not koNow and threat(B, act) >= act.hp and #act.en >= M.rtCost(B, "me") then
+		local list = {}
+		-- 交代先は、すぐ技が打てて（エネルギー+1で打てる）、HPがじゅうぶんある幻獣だけ
+		for _, m in ipairs(me.bench) do
+			local en = copy(m.en); if me.energy then table.insert(en, me.energy) end
+			local ready = false
+			for _, a in ipairs(card(m.id).atks) do if a.d > 0 and M.canPay(en, a.cost) then ready = true end end
+			if ready and m.hp > threat(B, m) and m.hp >= act.hp + 30 then table.insert(list, m) end
+		end
+		if #list > 0 then
+			-- 交代の羽があれば先に使う
+			for i, id in ipairs(me.hand) do if card(id).fx == "freeRt" and not M.itemBlock(B, "me", id) and M.rtCost(B, "me") > 0 then return "item", i end end
+			local k = pickBench(B, list)
+			return "retreat", indexOf(me.bench, list[k])
+		end
+	end
+	-- 5. エネルギー：大技が打てないならバトル場、打てるなら大技に一番近いベンチ
+	if me.energy then
+		local target = act
+		if canBest(act) and #me.bench > 0 then
+			target = nil
+			for _, m in ipairs(me.bench) do
+				local en = copy(m.en); table.insert(en, me.energy)
+				if not canBest(m) and (not target or #m.en > #target.en) then target = m end
+			end
+			target = target or act
+		end
+		return "energy", target.uid
+	end
+	-- 6. 攻撃：倒せる技があれば、それ（同じなら回復などのおまけつき）。なければ一番強い技
+	local def = op.active
+	local pick, ps
+	for i, a in ipairs(card(act.id).atks) do
+		if M.canPay(act.en, a.cost) then
+			local d = estDmg(B, "me", act, a, def)
+			local sc = d
+			if def and d >= def.hp then sc = 1000 - #a.cost * 10 + d * 0.01 end
+			if (a.fx == "heal" or a.fx == "healAll") and act.hp < mx then sc = sc + (a.v or 0) * 0.5 end
+			if a.fx == "snipe" then sc = sc + (a.v or 0) * #op.bench end
+			if a.fx == "discard" then sc = sc - 15 end
+			if not ps or sc > ps then pick, ps = i, sc end
+		end
+	end
+	if pick then
+		-- ダメージアップのどうぐは、攻撃の直前に
+		for i, id in ipairs(me.hand) do
+			if card(id).fx == "boost" and not M.itemBlock(B, "me", id) and card(act.id).atks[pick].d > 0 then return "item", i end
+		end
+		return "attack", pick
+	end
+	return "end"
 end
 
 return M
