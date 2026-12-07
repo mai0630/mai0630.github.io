@@ -143,21 +143,95 @@ local function toast(msg)
 end
 
 -- ---------- カード ----------
+local P -- プロフィール（下で中身を入れる）
 local myPasses = {} -- 持っているゲームパス（サーバーから届く）
--- キラキラパス：金色の枠がくるくる光る
-local kiraGrads = setmetatable({}, { __mode = "k" })
+-- ---------- カードの光（ホロ） ----------
+-- 動く飾りは fxReg に登録して、毎フレームまとめて動かす
+local fxReg = setmetatable({}, { __mode = "k" })
 RunService.Heartbeat:Connect(function()
-	local r = (os.clock() * 120) % 360
-	for g in pairs(kiraGrads) do if g.Parent then g.Rotation = r else kiraGrads[g] = nil end end
+	local t = os.clock()
+	for obj, fn in pairs(fxReg) do
+		if obj.Parent then fn(t) else fxReg[obj] = nil end
+	end
 end)
-local function addKira(f, st)
-	st.Color = WHITE; st.Thickness = math.max(st.Thickness, 3)
-	local g = make("UIGradient", { Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 200, 60)), ColorSequenceKeypoint.new(0.45, Color3.fromRGB(255, 255, 230)),
-		ColorSequenceKeypoint.new(0.55, Color3.fromRGB(255, 255, 230)), ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 170, 40)) }) }, st)
-	kiraGrads[g] = true
-	local m = place(label(f, "✨", { TextStrokeTransparency = 1 }, 22), 0.72, 0.56, 0.24, 0.12)
-	m.ZIndex = (f.ZIndex or 1) + 1
+local function nseq(pts)
+	local kp = {}
+	for i, p in ipairs(pts) do kp[i] = NumberSequenceKeypoint.new(p[1], p[2]) end
+	return NumberSequence.new(kp)
+end
+local function cseq(cols)
+	local kp = {}
+	for i, c in ipairs(cols) do kp[i] = ColorSequenceKeypoint.new((i - 1) / (#cols - 1), c) end
+	return ColorSequence.new(kp)
+end
+local RAINBOW = cseq({ Color3.fromRGB(255, 90, 120), Color3.fromRGB(255, 190, 80), Color3.fromRGB(255, 250, 120), Color3.fromRGB(110, 240, 150),
+	Color3.fromRGB(90, 220, 255), Color3.fromRGB(130, 140, 255), Color3.fromRGB(230, 120, 255), Color3.fromRGB(255, 90, 120) })
+local GOLDSEQ = cseq({ Color3.fromRGB(255, 190, 60), Color3.fromRGB(255, 250, 215), Color3.fromRGB(255, 205, 90), Color3.fromRGB(255, 250, 215), Color3.fromRGB(255, 170, 40) })
+local SILVERSEQ = cseq({ Color3.fromRGB(220, 240, 255), Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 225, 250), Color3.fromRGB(225, 255, 240) })
+
+local function fxLayer(f)
+	local o = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE, BorderSizePixel = 0 }, f)
+	corner(o, 0.07)
+	return o
+end
+-- 光の帯が、ななめにスッと走る（period 秒ごと）
+local function shineBand(f, colors, width, period, alpha)
+	local o = fxLayer(f)
+	local g = make("UIGradient", { Color = colors, Rotation = 28,
+		Transparency = nseq({ { 0, 1 }, { 0.5 - width, 1 }, { 0.5 - width * 0.35, alpha + 0.25 }, { 0.5, alpha }, { 0.5 + width * 0.35, alpha + 0.25 }, { 0.5 + width, 1 }, { 1, 1 } }) }, o)
+	local phase = math.random() * period
+	fxReg[g] = function(t)
+		local u = ((t + phase) % period) / 1.2
+		g.Offset = Vector2.new((u < 1) and (-1.1 + 2.2 * u) or 1.2, 0)
+	end
+	return o
+end
+-- 虹色のホログラム（ゆっくり色が流れる）
+local function holoLayer(f)
+	local o = fxLayer(f)
+	local g = make("UIGradient", { Color = RAINBOW, Rotation = 45,
+		Transparency = nseq({ { 0, 0.7 }, { 0.2, 0.86 }, { 0.4, 0.66 }, { 0.6, 0.88 }, { 0.8, 0.68 }, { 1, 0.85 } }) }, o)
+	local phase = math.random() * 10
+	fxReg[g] = function(t) g.Offset = Vector2.new(math.sin((t + phase) * 0.7) * 0.45, math.cos((t + phase) * 0.5) * 0.25) end
+	return o
+end
+-- 枠の色がくるくる回る
+local function spinStroke(st, colors, speed)
+	st.Color = WHITE
+	local g = make("UIGradient", { Color = colors }, st)
+	local phase = math.random() * 360
+	fxReg[g] = function(t) g.Rotation = (t * speed + phase) % 360 end
+end
+-- 星がまたたく
+local function sparkles(f, n, color)
+	for k = 1, n do
+		local sz = 0.1 + math.random() * 0.1
+		local l = make("TextLabel", { BackgroundTransparency = 1, Text = "✦", TextScaled = true, Font = FONT, TextColor3 = color,
+			AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.12 + math.random() * 0.76, 0.1 + math.random() * 0.62),
+			Size = UDim2.fromScale(sz, sz * 0.72), TextTransparency = 1 }, f)
+		local phase, sp = math.random() * 6, 1.6 + math.random() * 1.4
+		fxReg[l] = function(t)
+			local v = math.sin((t + phase) * sp)
+			l.TextTransparency = (v > 0.2) and (1 - (v - 0.2) * 1.2) or 1
+			l.Rotation = ((t + phase) * 40) % 360
+		end
+	end
+end
+-- レア度とキラ版で光り方を変える
+local function applyShine(f, st, c, kira, gold)
+	if kira then
+		holoLayer(f)
+		shineBand(f, SILVERSEQ, 0.14, 2.6, 0.3)
+		sparkles(f, 5, WHITE)
+		spinStroke(st, RAINBOW, 140); st.Thickness = math.max(st.Thickness, 3)
+	elseif c.r == "SSR" then
+		shineBand(f, GOLDSEQ, 0.14, 3.0, 0.3)
+		sparkles(f, 3, Color3.fromRGB(255, 235, 150))
+		spinStroke(st, GOLDSEQ, 90); st.Thickness = math.max(st.Thickness, 3)
+	elseif c.r == "SR" then
+		shineBand(f, SILVERSEQ, 0.12, 3.6, 0.4)
+	end
+	if gold and not kira and c.r ~= "SSR" then spinStroke(st, GOLDSEQ, 90); st.Thickness = math.max(st.Thickness, 3) end
 end
 
 local function cardFrame(parent, id, opts)
@@ -176,6 +250,11 @@ local function cardFrame(parent, id, opts)
 		f.BackgroundColor3 = locked and Color3.fromRGB(30, 26, 50) or elColor(c.el or "any"):Lerp(Color3.fromRGB(20, 12, 50), 0.55)
 		place(label(f, locked and "？" or (c.item and "🎒" or (c.field and "🏞️") or ICON[c.el]), nil, 60), 0, 0.18, 1, 0.45)
 	end
+	if not locked and not opts.plain then
+		local kira = opts.kira
+		if kira == nil then kira = opts.mine and P and P.kira and (P.kira[id] or 0) > 0 and (P.cards[id] or 0) > 0 end
+		applyShine(f, st, c, kira, opts.mine and myPasses.gold)
+	end
 	if not opts.noText then
 		local nb = place(make("Frame", { BackgroundColor3 = Color3.fromRGB(0, 0, 0), BackgroundTransparency = 0.35, BorderSizePixel = 0 }, f), 0, 0.8, 1, 0.2)
 		corner(nb, 0.3)
@@ -186,7 +265,6 @@ local function cardFrame(parent, id, opts)
 			local ab = place(label(f, "覚醒", { BackgroundColor3 = GOLD, TextColor3 = Color3.fromRGB(58, 35, 0) }, 14), 0.04, 0.13, 0.3, 0.08)
 			corner(ab, 0.4)
 		end
-		if opts.mine and myPasses.kira and not locked then addKira(f, st) end
 		if c.field and not locked then
 			local fb = place(label(f, "場所", { BackgroundColor3 = Color3.fromRGB(70, 170, 110), TextColor3 = WHITE }, 14), 0.04, 0.13, 0.3, 0.08)
 			corner(fb, 0.4)
@@ -202,11 +280,13 @@ end
 local function closeOverlay() clear(overlay); overlay.Visible = false end
 local function openOverlay() clear(overlay); overlay.Visible = true; return overlay end
 
-local function showDetail(id)
+local call -- サーバーをよぶ（下で中身を入れる）
+local function showDetail(id, kira, others)
 	local c = D.cards[id]
 	local ov = openOverlay()
 	local pnl = panel(ov, 0.12, 0.08, 0.76, 0.84); pnl.ZIndex = 51
-	local cf = place(cardFrame(pnl, id), 0.04, 0.06, cardW(0.88 * 0.84) / 0.76, 0.88)
+	if kira == nil and not others then kira = P and C.kiraOf(P, id) > 0 end
+	local cf = place(cardFrame(pnl, id, { kira = kira and true or false, mine = not others }), 0.04, 0.06, cardW(0.88 * 0.84) / 0.76, 0.88)
 	local tx = place(make("Frame", { BackgroundTransparency = 1 }, pnl), 0.47, 0.05, 0.5, 0.78)
 	make("UIListLayout", { Padding = UDim.new(0.02, 0), SortOrder = Enum.SortOrder.LayoutOrder }, tx)
 	local function line(text, h, color, max)
@@ -234,17 +314,28 @@ local function showDetail(id)
 		line("弱点 " .. ICON[w] .. "+20 ・ にげる " .. (c.rt > 0 and string.rep("⚪", c.rt) or "なし") .. (c.r == "SSR" and " ・ 倒されると相手に2ポイント" or ""), 0.07, MUTED)
 	end
 	line("「" .. (c.fl or "") .. "」", 0.12, MUTED, 18)
+	if not others and P and (P.cards[id] or 0) > 0 then
+		local k = C.kiraOf(P, id)
+		place(label(pnl, "持っている数 " .. P.cards[id] .. "枚" .. (k > 0 and ("（うちキラ版 " .. k .. "枚）") or ""), { TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 52 }, 18), 0.47, 0.8, 0.5, 0.05)
+		local isFav = P.fav == id
+		local fb = place(button(pnl, isFav and "⭐ お気に入り中" or "⭐ お気に入りにする", isFav and GRAY or PURPLE, function()
+			if isFav then return end
+			local r = call("setFav", id)
+			if r and r.ok then sfx("get"); toast("⭐ " .. c.name .. " をお気に入りにしました（「みんな」で名前のとなりに飾られます）"); showDetail(id) end
+		end, 18), 0.47, 0.86, 0.23, 0.1)
+		fb.ZIndex = 52
+	end
 	local close = place(button(pnl, "とじる", GOLD, closeOverlay), 0.72, 0.86, 0.24, 0.1)
 	close.ZIndex = 52
 end
 
 -- ---------- データ ----------
-local P = { cards = {}, coins = 0, charges = 0, nextIn = 0, stats = {}, daily = { claimed = {} }, claimed = {}, tickets = { prem = 0 } }
+P = { cards = {}, coins = 0, charges = 0, nextIn = 0, stats = {}, daily = { claimed = {} }, claimed = {}, tickets = { prem = 0 } }
 local gotAt = os.clock()
 local renderHome, renderBook, renderBattleSetup, renderShop, renderQuests, renderDeck, renderTrade
 local current = "home"
 
-local function call(action, a1, a2)
+call = function(action, a1, a2)
 	local ok, res = pcall(function() return api:InvokeServer(action, a1, a2) end)
 	if not ok or type(res) ~= "table" then toast("通信エラー。もう一度ためしてね"); return nil end
 	if res.profile then P = res.profile; myPasses = P.passes or {}; gotAt = os.clock() end
@@ -252,6 +343,7 @@ local function call(action, a1, a2)
 	return res
 end
 local function owned(id) return P.cards[id] or 0 end
+local function myKira(id) return C.kiraOf(P, id) end
 local function kinds() local n = 0 for _, c in ipairs(D.list) do if owned(c.id) > 0 then n = n + 1 end end return n end
 
 local function readyQuests()
@@ -296,9 +388,39 @@ local function packImage(parent, kind, pack)
 	return f
 end
 
+-- キラ版が出たとき：虹色のフラッシュ、回る光の筋、飛び散る星
+local function kiraBurst(parent, cx, cy)
+	local root = make("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 51 }, parent)
+	local fl = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE, BackgroundTransparency = 0.05, BorderSizePixel = 0, ZIndex = 51 }, root)
+	make("UIGradient", { Color = RAINBOW, Rotation = 30 }, fl)
+	TweenService:Create(fl, TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { BackgroundTransparency = 1 }):Play()
+	-- 回る光の筋（カードのうしろ）
+	local rays = make("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(cx, cy), Size = UDim2.fromScale(0.9, 1.6), ZIndex = 51 }, root)
+	make("UIAspectRatioConstraint", { AspectRatio = 1 }, rays)
+	for k = 1, 12 do
+		local r = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.035, 1), Rotation = k * 15,
+			BackgroundColor3 = WHITE, BackgroundTransparency = 0.25, BorderSizePixel = 0, ZIndex = 51 }, rays)
+		make("UIGradient", { Color = RAINBOW, Rotation = 90, Transparency = nseq({ { 0, 1 }, { 0.3, 0.55 }, { 0.5, 0.15 }, { 0.7, 0.55 }, { 1, 1 } }) }, r)
+	end
+	rays.Size = UDim2.fromScale(0.2, 0.36)
+	TweenService:Create(rays, TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Size = UDim2.fromScale(0.9, 1.6) }):Play()
+	fxReg[rays] = function(t) rays.Rotation = (t * 25) % 360 end
+	-- 飛び散る星
+	for k = 1, 18 do
+		local a = math.random() * math.pi * 2
+		local d = 0.18 + math.random() * 0.3
+		local sz = 0.025 + math.random() * 0.03
+		local st = make("TextLabel", { BackgroundTransparency = 1, Text = "✦", TextScaled = true, Font = FONT, AnchorPoint = Vector2.new(0.5, 0.5),
+			TextColor3 = Color3.fromHSV(math.random(), 0.35, 1), Position = UDim2.fromScale(cx, cy), Size = UDim2.fromScale(sz, sz * ASPECT), ZIndex = 53 }, root)
+		TweenService:Create(st, TweenInfo.new(0.8 + math.random() * 0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+			{ Position = UDim2.fromScale(cx + math.cos(a) * d, cy + math.sin(a) * d * ASPECT * 0.6), TextTransparency = 1, Rotation = math.random(-180, 180) }):Play()
+	end
+	return root
+end
+
 local function revealPack(res, again)
 	local ov = openOverlay()
-	local ids, isNew = res.ids, res.isNew
+	local ids, isNew, isKira = res.ids, res.isNew, res.kira or {}
 	-- 1) パックをタップして開ける
 	local pk = place(packImage(ov, res.kind, res.pack), 0.38, 0.12, 0.24, 0.62); pk.ZIndex = 51
 	local hint = place(label(ov, "タップして開ける！", { ZIndex = 52 }, 30), 0.3, 0.78, 0.4, 0.08)
@@ -315,7 +437,7 @@ local function revealPack(res, again)
 		local w = cardW(h)
 		local x0 = 0.5 - (w * 5 + 0.015 * 4) / 2
 		for i, id in ipairs(ids) do
-			local cf = place(cardFrame(ov, id, { button = true, mine = true }), x0 + (i - 1) * (w + 0.015), 0.18, w, h)
+			local cf = place(cardFrame(ov, id, { button = true, mine = true, kira = isKira[i] and true or false }), x0 + (i - 1) * (w + 0.015), 0.18, w, h)
 			cf.ZIndex = 51
 			cf.Activated:Connect(function() showDetail(id) end)
 			if isNew[i] then
@@ -328,15 +450,20 @@ local function revealPack(res, again)
 			local b2 = place(button(ov, again.text, PURPLE, function() closeOverlay(); again.fn() end), 0.3, 0.76, 0.2, 0.1); b2.ZIndex = 51
 		end
 	end
+	local burst
 	local function showCard()
 		if shown then shown:Destroy() end
+		if burst then burst:Destroy(); burst = nil end
 		local id = ids[idx]
 		local c = D.cards[id]
 		local h = 0.7
-		shown = place(cardFrame(ov, id, { mine = true }), 0.5 - cardW(h) / 2, 0.08, cardW(h), h)
-		shown.ZIndex = 51
+		local kira = isKira[idx] and true or false
+		if kira then burst = kiraBurst(ov, 0.5, 0.08 + h / 2) end
+		shown = place(cardFrame(ov, id, { mine = true, kira = kira }), 0.5 - cardW(h) / 2, 0.08, cardW(h), h)
+		shown.ZIndex = 52
 		hint.Text = idx .. " / " .. #ids .. "　タップで次へ" .. (isNew[idx] and "　✨NEW" or "")
-		if c.r == "SSR" then flash(true); toast("SSR " .. c.name .. "!!"); sfx("ssr")
+		if kira then sfx("ssr"); task.delay(0.25, function() sfx("rare") end)
+		elseif c.r == "SSR" then flash(true); toast("SSR " .. c.name .. "!!"); sfx("ssr")
 		elseif c.r == "SR" then flash(false); sfx("rare")
 		else sfx("flip") end
 		shown.Size = UDim2.fromScale(cardW(h) * 0.85, h * 0.85)
@@ -443,6 +570,7 @@ local function oddsModal()
 	end
 	table.insert(lines, "【プレミアムパック】1枚ごとに " .. rates("premium"))
 	table.insert(lines, "　すべてのパックのカードが出ます")
+	table.insert(lines, string.format("【キラ版】1枚ごとに、通常パック %d%%・プレミアムパック %d%% でキラ版になります（強さは同じ）", C.KIRA_RATE.normal * 100, C.KIRA_RATE.premium * 100))
 	table.insert(lines, string.format("【キラキラパック】%.1f%% で、5枚すべてが SR 以上になります", C.GOD_RATE * 100))
 	table.insert(lines, string.format("【天井】SR 以上が出ないまま %d パック目は SR 確定、SSR が出ないまま %d パック目は SSR 確定", C.PITY_SR, C.PITY_SSR))
 	table.insert(lines, "※パックはコインと無料パックだけで開けます。Robux（お金）では売っていません")
@@ -496,15 +624,21 @@ tickTimer = function()
 end
 
 -- ---------- 図鑑 ----------
-local bookFilter, bookPack = "all", "all"
+local bookFilter, bookPack, bookKira = "all", "all", false
 local FILTERS = { { "all", "すべて" }, { "SSR", "SSR" }, { "SR", "SR" }, { "R", "R" }, { "N", "N" }, { "awk", "覚醒" }, { "item", "どうぐ・場所" } }
 renderBook = function()
 	clear(bookPage)
-	local have, total = 0, 0
+	local have, total, kiras = 0, 0, 0
 	for _, c in ipairs(D.list) do
-		if bookPack == "all" or c.pk == bookPack then total = total + 1; if owned(c.id) > 0 then have = have + 1 end end
+		if bookPack == "all" or c.pk == bookPack then
+			total = total + 1
+			if owned(c.id) > 0 then have = have + 1 end
+			if myKira(c.id) > 0 then kiras = kiras + 1 end
+		end
 	end
 	place(label(bookPage, string.format("図鑑　%d / %d", have, total), { TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = GOLD }, 30), 0, 0, 0.3, 0.09)
+	local kb = place(button(bookPage, string.format("🌈 キラ図鑑　%d / %d", kiras, total), bookKira and PURPLE or PANEL, function() bookKira = not bookKira; renderBook() end, 18), 0.62, 0.1, 0.38, 0.07)
+	stroke(kb, bookKira and GOLD or LINE, 2)
 	local tabs = { { "all", "ぜんぶ" } }
 	for _, k in ipairs(D.packs) do table.insert(tabs, { k.id, k.n }) end
 	for i, t in ipairs(tabs) do
@@ -529,7 +663,7 @@ renderBook = function()
 		local f = bookFilter
 		local ok = (f == "all" or c.r == f or (f == "awk" and c.from) or (f == "item" and (c.item or c.field))) and (bookPack == "all" or c.pk == bookPack)
 		if ok then
-			local locked = owned(c.id) == 0
+			local locked = owned(c.id) == 0 or (bookKira and myKira(c.id) == 0)
 			local cf = cardFrame(sf, c.id, { button = true, locked = locked, mine = true })
 			cf.LayoutOrder = c.order
 			if not locked then
@@ -570,8 +704,8 @@ renderShop = function()
 	-- ダブり
 	local l = panel(shopPage, 0, 0, 0.34, 1)
 	place(label(l, "ダブりをコインに", { TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left }, 28), 0.06, 0.03, 0.9, 0.09)
-	place(label(l, "3枚目からのカードをコインに変えます（デッキ用に2枚は残ります）\nN 5 ・ R 15 ・ SR 40 ・ SSR 100", { TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left }, 16), 0.06, 0.13, 0.9, 0.12)
-	local list, total = C.dupes(D, P.cards)
+	place(label(l, "3枚目からのカードをコインに変えます（デッキ用の2枚とキラ版は残ります）\nN 5 ・ R 15 ・ SR 40 ・ SSR 100", { TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left }, 16), 0.06, 0.13, 0.9, 0.12)
+	local list, total = C.dupes(D, P.cards, P.kira)
 	local n = 0
 	for _, e in ipairs(list) do n = n + e[2] end
 	if n > 0 then
@@ -856,7 +990,7 @@ local function renderTradeWin()
 	end)
 	local row = cardRow(tradeWin, 0.02, 0.6, 0.96, 0.25)
 	for i, id in ipairs(ids) do
-		local rest = owned(id) - 1 - ((TV.mine or {})[id] or 0)
+		local rest = owned(id) - math.max(1, myKira(id)) - ((TV.mine or {})[id] or 0)
 		local cf = rowCard(row, id, i)
 		local tag = place(label(cf, "出せる" .. rest, { BackgroundColor3 = (rest > 0) and Color3.fromRGB(0, 0, 0) or GRAY, BackgroundTransparency = 0.2 }, 14), 0.4, 0.68, 0.56, 0.1)
 		corner(tag, 0.4)
@@ -965,7 +1099,7 @@ local function giftModal(friend)
 	place(label(pnl, "🎁 " .. friend.name .. " におくるカード（3枚目から1枚）", { TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 52 }, 24), 0.04, 0.03, 0.74, 0.09)
 	place(label(pnl, "相手がオフラインでも、次にあそんだときに届きます（デッキ用に2枚は残ります）", { TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 52 }, 16), 0.04, 0.12, 0.9, 0.05)
 	local ids = {}
-	for id, n in pairs(P.cards) do if n >= C.GIFT_MIN_OWN and D.cards[id] then table.insert(ids, id) end end
+	for id, n in pairs(P.cards) do if n >= C.GIFT_MIN_OWN and n - myKira(id) >= 1 and D.cards[id] then table.insert(ids, id) end end
 	table.sort(ids, function(a, b) return D.cards[a].order < D.cards[b].order end)
 	if #ids == 0 then place(label(pnl, "3枚以上持っているカードがありません", { TextColor3 = MUTED, ZIndex = 52 }, 22), 0.1, 0.4, 0.8, 0.1) end
 	local row = cardRow(pnl, 0.04, 0.2, 0.92, 0.42); row.ZIndex = 52
@@ -1030,7 +1164,8 @@ local function peekBook(uid, fallbackName, onlyNew)
 		local show = (not onlyNew) or (k > 0 and owned(c.id) == 0)
 		if show then
 			shown = shown + 1
-			local cf = cardFrame(sf, c.id, { button = true, locked = k == 0 })
+			local kf = (res.kira or {})[c.id] and true or false
+			local cf = cardFrame(sf, c.id, { button = true, locked = k == 0, kira = kf })
 			cf.LayoutOrder = c.order; cf.ZIndex = 53
 			if k > 0 then
 				local cnt = place(label(cf, "×" .. k, { BackgroundColor3 = Color3.fromRGB(0, 0, 0), BackgroundTransparency = 0.3, ZIndex = 54 }, 14), 0.66, 0.68, 0.3, 0.1)
@@ -1039,7 +1174,7 @@ local function peekBook(uid, fallbackName, onlyNew)
 					local nw = place(label(cf, "持ってない！", { BackgroundColor3 = GOLD, TextColor3 = Color3.fromRGB(58, 35, 0), ZIndex = 54 }, 14), 0.04, 0.56, 0.92, 0.1)
 					corner(nw, 0.4)
 				end
-				cf.Activated:Connect(function() showDetail(c.id) end)
+				cf.Activated:Connect(function() showDetail(c.id, kf, true) end)
 			end
 		end
 	end
@@ -1089,8 +1224,13 @@ renderTrade = function()
 	for i, pl in ipairs(info.players) do
 		if i > 5 then break end
 		local y = 0.15 + (i - 1) * 0.14
-		place(label(l, pl.name .. (pl.marks or "") .. "\n図鑑 " .. (pl.kinds or 0) .. "/" .. #D.list, { TextXAlignment = Enum.TextXAlignment.Left }, 18), 0.05, y, 0.32, 0.12)
-		place(button(l, "📖 図鑑", PANEL, function() peekBook(pl.uid, pl.name) end, 16), 0.37, y + 0.01, 0.12, 0.1)
+		if pl.fav and D.cards[pl.fav] then
+			local fc = place(cardFrame(l, pl.fav, { button = true, noText = true, kira = pl.favKira and true or false }), 0.015, y + 0.005, 0.06, 0.11)
+			make("UIAspectRatioConstraint", { AspectRatio = 0.72 }, fc)
+			fc.Activated:Connect(function() showDetail(pl.fav, pl.favKira and true or false, true) end)
+		end
+		place(label(l, pl.name .. (pl.marks or "") .. "\n図鑑 " .. (pl.kinds or 0) .. "/" .. #D.list .. "　🌈" .. (pl.kiras or 0), { TextXAlignment = Enum.TextXAlignment.Left }, 18), 0.08, y, 0.29, 0.12)
+		place(button(l, "📖 見る", PANEL, function() peekBook(pl.uid, pl.name) end, 16), 0.37, y + 0.01, 0.12, 0.1)
 		if pl.open and not pl.busy then
 			place(button(l, "🤝 トレード", PURPLE, function()
 				local r = call("tradeRequest", pl.uid)
@@ -1189,7 +1329,7 @@ end
 local function monWidget(m, side, where, x, y, h)
 	local w = cardW(h)
 	local pick = B.mode and Battle.pickable(B, side, where, m)
-	local f, st = cardFrame(arena, m.id, { button = true, noHp = true, mine = side == "me" })
+	local f, st = cardFrame(arena, m.id, { button = true, noHp = true, mine = side == "me", kira = ((side == "me") and B.kiraMe or B.kiraOpp or {})[m.id] and true or false })
 	place(f, x, y, w, h); f.ZIndex = 21
 	if pick then st.Color = GOLD; st.Thickness = 4 end
 	local maxHp = D.cards[m.id].hp
@@ -1459,7 +1599,7 @@ renderBattle = function()
 	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, hand)
 	for i, id in ipairs(me.hand) do
 		local c = D.cards[id]
-		local cf = cardFrame(hand, id, { button = true, mine = true })
+		local cf = cardFrame(hand, id, { button = true, mine = true, kira = (B.kiraMe or {})[id] and true or false })
 		cf.Size = UDim2.new(0, 0, 1, -6)
 		make("UIAspectRatioConstraint", { AspectRatio = 0.72, DominantAxis = Enum.DominantAxis.Height }, cf)
 		cf.LayoutOrder = i

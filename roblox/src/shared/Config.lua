@@ -86,6 +86,7 @@ end
 -- 天井：SR以上が出ないまま10パック目ならSR確定、SSRが出ないまま50パック目ならSSR確定
 C.PITY_SR = 10
 C.PITY_SSR = 50
+C.KIRA_RATE = { normal = 0.05, premium = 0.10 } -- キラ版が出る確率（1枚ごと）
 C.GOD_RATE = 0.001 -- 5枚すべてSR以上の「キラキラパック」
 C.SELL = { N = 5, R = 15, SR = 40, SSR = 100 }      -- ダブり（3枚目から）をコインに
 C.EXCH = { N = 60, R = 150, SR = 400, SSR = 1000 }  -- カード交換所
@@ -110,16 +111,24 @@ function C.openPack(D, rng, kind, pity, pack)
 	elseif best < 2 and (pity.sr or 0) + 1 >= C.PITY_SR then
 		ids[5] = pick(rng, byR.SR); best = 2; info.pity = "SR"
 	end
+	-- キラ版：1枚ごとに抽選（強さは同じで、見た目だけ特別）
+	info.kira = {}
+	for i = 1, #ids do info.kira[i] = rng() < (C.KIRA_RATE[kind] or 0) end
 	pity.sr = (best >= 2) and 0 or ((pity.sr or 0) + 1)
 	pity.ssr = (best >= 3) and 0 or ((pity.ssr or 0) + 1)
 	return ids, info
 end
 
 -- 3枚目からのダブり：{ {id, 枚数}, ... }, 合計コイン
-function C.dupes(D, owned)
+-- キラ版の枚数（持っている枚数より多くはならない）
+function C.kiraOf(p, id) return math.min((p.kira and p.kira[id]) or 0, (p.cards and p.cards[id]) or 0) end
+
+-- キラ版は売らない：2枚とキラ版は残す
+function C.dupes(D, owned, kira)
+	kira = kira or {}
 	local list, total = {}, 0
 	for _, c in ipairs(D.list) do
-		local k = (owned[c.id] or 0) - 2
+		local k = (owned[c.id] or 0) - math.max(2, kira[c.id] or 0)
 		if k > 0 then table.insert(list, { c.id, k }); total = total + k * C.SELL[c.r] end
 	end
 	return list, total
@@ -187,7 +196,15 @@ C.QUESTS = {
 	{ id = "q_ssr",    cat = "normal", i = "💎", t = "SSRカードを手に入れる",        src = "ssr",   key = "ssr",     g = 1, r = { c = 100 } },
 	{ id = "q_kind20", cat = "normal", i = "📖", t = "図鑑を20種類うめる",           src = "kinds", key = "kinds",   g = 20, r = { c = 150 } },
 	{ id = "q_kind40", cat = "normal", i = "📖", t = "図鑑を40種類うめる",           src = "kinds", key = "kinds",   g = 40, r = { prem = 1 } },
+	{ id = "q_kindHalf", cat = "normal", i = "📖", t = "図鑑を半分（51種類）うめる",  src = "kinds", key = "kinds",   g = 51, r = { prem = 1 } },
+	{ id = "q_kind75", cat = "normal", i = "📖", t = "図鑑を77種類うめる",            src = "kinds", key = "kinds",   g = 77, r = { prem = 2 } },
 	{ id = "q_kindAll", cat = "normal", i = "👑", t = "図鑑をコンプリートする",       src = "kinds", key = "kinds",   g = 102, r = { prem = 3 } },
+	{ id = "q_pk_base", cat = "normal", i = "🏅", t = "はじまりのパックを全部集める", src = "pack", key = "base",   g = 74, r = { prem = 2 } },
+	{ id = "q_pk_tsuki", cat = "normal", i = "🏅", t = "月影と雷鳴パックを全部集める", src = "pack", key = "tsuki", g = 28, r = { prem = 2 } },
+	{ id = "q_kira1",  cat = "normal", i = "🌈", t = "キラ版のカードを手に入れる",     src = "kiras", key = "kiras",  g = 1, r = { c = 100 } },
+	{ id = "q_kira10", cat = "normal", i = "🌈", t = "キラ版を10種類集める",          src = "kiras", key = "kiras",  g = 10, r = { prem = 1 } },
+	{ id = "q_kira30", cat = "normal", i = "🌈", t = "キラ版を30種類集める",          src = "kiras", key = "kiras",  g = 30, r = { prem = 2 } },
+	{ id = "q_kiraAll", cat = "normal", i = "👑", t = "キラ図鑑をコンプリートする",    src = "kiras", key = "kiras",  g = 102, r = { prem = 5 } },
 	{ id = "q_login3", cat = "normal", i = "📅", t = "3日ログインする",              src = "stats", key = "loginDays", g = 3, r = { c = 100 } },
 	{ id = "q_login7", cat = "normal", i = "📅", t = "7日ログインする",              src = "stats", key = "loginDays", g = 7, r = { prem = 1 } },
 }
@@ -202,7 +219,11 @@ function C.questProgress(D, q, p)
 	else
 		local n = 0
 		for _, c in ipairs(D.list) do
-			if (p.cards[c.id] or 0) > 0 and (q.src == "kinds" or c.r == "SSR") then n = n + 1 end
+			local have = (p.cards[c.id] or 0) > 0
+			if q.src == "kiras" then have = C.kiraOf(p, c.id) > 0
+			elseif q.src == "pack" then have = have and c.pk == q.key
+			elseif q.src == "ssr" then have = have and c.r == "SSR" end
+			if have then n = n + 1 end
 		end
 		return n
 	end
@@ -260,7 +281,7 @@ C.GIFT_MIN_OWN = 3      -- 3枚以上持っているカードだけ（デッキ�
 -- ---------- ゲームパス（Robux。見た目だけで、強さは変わらない） ----------
 -- id は Roblox で作ったパスの番号（0 のあいだは「準備中」）
 C.PASSES = {
-	{ key = "kira", id = 0, n = "キラキラパス", i = "✨", t = "自分のカードが金色にキラキラ光る特別な枠になります。\nランキングや「みんな」の名前に✨がつきます。" },
+	{ key = "gold", id = 0, n = "ゴールドフレームパス", i = "✨", t = "自分のカード（キラ版以外）の枠が、金色に光る特別な枠になります。\nランキングや「みんな」の名前に✨がつきます。" },
 	{ key = "ouen", id = 0, n = "応援パス", i = "💖", t = "ゲームを応援してくれた人のしるし。\nランキングや「みんな」の名前に💖がつきます。" },
 }
 function C.passMarks(passes)
@@ -281,13 +302,15 @@ function C.tradeValue(D, offer)
 end
 function C.tradeCount(offer) local n = 0 for _, k in pairs(offer or {}) do n = n + k end return n end
 -- 出せるかどうか。だめなら理由を返す（最後の1枚は出せない）
-function C.tradeCheck(D, owned, offer)
+function C.tradeCheck(D, owned, offer, kira)
+	kira = kira or {}
 	if type(offer) ~= "table" then return "?" end
 	local total = 0
 	for id, n in pairs(offer) do
 		if type(id) ~= "string" or not D.cards[id] then return "?" end
 		if type(n) ~= "number" or n < 1 or n ~= math.floor(n) then return "?" end
 		if (owned[id] or 0) - n < 1 then return D.cards[id].name .. "は最後の1枚なので出せません" end
+		if (owned[id] or 0) - n < (kira[id] or 0) then return D.cards[id].name .. "のキラ版は出せません" end
 		total = total + n
 	end
 	if total > C.TRADE_MAX_CARDS then return "1回に出せるのは" .. C.TRADE_MAX_CARDS .. "枚までです" end

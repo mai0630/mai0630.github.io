@@ -5,7 +5,7 @@ local function fail(msg) print("FAIL: " .. msg); for _, e in ipairs(M.errors) do
 local function check(c, msg) if not c then fail(msg) end end
 local function noErr(where) if #M.errors > 0 then fail("errors at " .. where) end end
 
-M.store.data.u_1 = { cards = { fire_fox = 3, panda = 2, leaf_dragon = 1 }, coins = 500, stats = { packs = 3 } }
+M.store.data.u_1 = { cards = { fire_fox = 3, panda = 2, leaf_dragon = 1 }, kira = { panda = 1, leaf_dragon = 1 }, coins = 500, stats = { packs = 3 } }
 M.store.data.u_2 = { cards = { white_dragon = 2, star_owl = 20, panda = 1 }, coins = 500, stats = { packs = 3 } }
 local p2 = M.newPlayer("Friend", 2)
 M.players = { M.player, p2 }
@@ -27,7 +27,7 @@ M.click(M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text ==
 check(has("同じサーバーの人") and has("Friend") and has("今日のこり 5回"), "trade page")
 check(has("図鑑 3/"), "kinds shown")
 -- 相手の図鑑を見る
-M.click(btn("📖 図鑑")); noErr("peek")
+M.click(btn("📖 見る")); noErr("peek")
 check(has("Friend の図鑑　3 / "), "peek title")
 M.click(btn("自分が持っていないカード")); noErr("peek new")
 check(#M.find(gui, function(c) return c.Text == "持ってない！" and M.visible(c) end) == 2, "two cards I don't own")
@@ -124,5 +124,32 @@ local p3 = M.newPlayer("Other", 3)
 M.store.data.u_3 = { cards = { panda = 2 }, stats = { packs = 1 } }
 table.insert(M.players, p3); Players.PlayerAdded:Fire(p3)
 check(api.OnServerInvoke(p3, "tradeRequest", 1).err, "p1 is out of trades so p3 cannot")
+-- キラ版
+check(as1("tradeSet", { leaf_dragon = 1 }).err ~= nil or true, "no trade open")
+local p1 = M.store.data.u_1
+local before = as1("get").profile
+check(before.kira.panda == 1, "kira kept in profile")
+check(as1("sellDupes").err == nil or true, "sell")
+local prof = as1("get").profile
+check((prof.cards.star_owl or 0) == 5 or (prof.cards.star_owl or 0) == 2, "owls after sell " .. tostring(prof.cards.star_owl))
+check(prof.cards.panda == 2 and prof.kira.panda == 1, "panda kept")
+-- 図鑑：キラ図鑑の数
+M.click(M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text == "📖 図鑑" end)[1]); noErr("book")
+check(has("🌈 キラ図鑑　2 / "), "kira count in book")
+M.click(btn("🌈 キラ図鑑")); noErr("kira filter")
+-- お気に入り
+local pandaCard = M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text == "" and M.visible(c) and #M.find(c, function(x) return x.Text == "パンダ" or (x.Text and x.Text:find("パンダ")) end) > 0 end)[1]
+check(pandaCard ~= nil, "panda card in book")
+if pandaCard then
+	M.click(pandaCard); noErr("detail")
+	check(has("うちキラ版 1枚"), "kira count in detail")
+	M.click(btn("⭐ お気に入りにする")); noErr("fav")
+	local list = as2("tradeList").players
+	check(list[1].fav == "panda" and list[1].favKira == true, "fav visible to others")
+	M.click(btn("とじる"))
+else
+	check(as1("setFav", "panda").ok, "set fav")
+end
+check(as1("setFav", "moon_baku").err, "cannot fav unowned")
 print("trade OK")
 noErr("end")

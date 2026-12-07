@@ -14,9 +14,20 @@ UDim = { new = function(s, o) return { s = s, o = o } end }
 Vector2 = { new = function(x, y) return { X = x, Y = y } end }
 local C3mt = {}
 C3mt.__index = { Lerp = function(a, b, t) return setmetatable({ r = a.r + (b.r - a.r) * t, g = a.g, b = a.b }, C3mt) end }
-Color3 = { fromRGB = function(r, g, b) assert(r and g and b, "fromRGB"); return setmetatable({ r = r, g = g, b = b }, C3mt) end }
-ColorSequence = { new = function(a, b) return { a, b } end }
-ColorSequenceKeypoint = { new = function(t, c) return { t, c } end }
+Color3 = { fromRGB = function(r, g, b) assert(r and g and b, "fromRGB"); return setmetatable({ r = r, g = g, b = b }, C3mt) end,
+	fromHSV = function(h, s, v) assert(h >= 0 and h <= 1 and s >= 0 and s <= 1 and v >= 0 and v <= 1, "fromHSV"); return setmetatable({ r = v, g = v, b = v }, C3mt) end }
+-- 本物と同じように、キーポイントは 0 から 1 まで順番に並んでいないとエラー
+local function checkKeys(kp, what)
+	assert(#kp >= 2 and #kp <= 20, what .. " keypoint count")
+	assert(kp[1].t == 0 and kp[#kp].t == 1, what .. " must start at 0 and end at 1")
+	for i = 2, #kp do assert(kp[i].t >= kp[i - 1].t, what .. " keypoints out of order") end
+end
+ColorSequence = { new = function(a, b)
+	if type(a) == "table" and a[1] and a[1].t then checkKeys(a, "ColorSequence") end
+	return { a, b } end }
+ColorSequenceKeypoint = { new = function(t, c) assert(type(t) == "number" and c, "ColorSequenceKeypoint"); return { t = t, c = c } end }
+NumberSequence = { new = function(a) if type(a) == "table" then checkKeys(a, "NumberSequence") end return { a } end }
+NumberSequenceKeypoint = { new = function(t, v) assert(type(t) == "number" and v >= 0 and v <= 1, "NumberSequenceKeypoint value"); return { t = t, v = v } end }
 TweenInfo = { new = function() return {} end }
 local function enumTable(path)
 	return setmetatable({}, { __index = function(t, k) local v = enumTable(path .. "." .. k); rawset(t, k, v); return v end, __tostring = function() return path end })

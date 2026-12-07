@@ -57,6 +57,7 @@ local function fresh()
 		pity = { sr = 0, ssr = 0 },
 		tickets = { prem = 0 },
 		claimed = {},
+		kira = {}, -- [カードID] = キラ版の枚数
 		v = 1,
 	}
 end
@@ -85,6 +86,7 @@ local function load(player)
 	p.claimed = p.claimed or {}
 	p.tradeMode = p.tradeMode or "all"
 	p.tradeLog = p.tradeLog or {}
+	p.kira = p.kira or {}
 	return p
 end
 
@@ -100,6 +102,11 @@ local rankSent = {} -- [player] = { wins = n, kinds = n }（同じ数は送ら�
 local function kindsOf(p)
 	local n = 0
 	for id, k in pairs(p.cards) do if k > 0 and D.cards[id] then n = n + 1 end end
+	return n
+end
+local function kirasOf(p)
+	local n = 0
+	for id in pairs(p.kira or {}) do if D.cards[id] and C.kiraOf(p, id) > 0 then n = n + 1 end end
 	return n
 end
 local function rankValues(p) return { wins = (p.stats and p.stats.wins) or 0, kinds = kindsOf(p) } end
@@ -133,7 +140,7 @@ local function view(p)
 	local nextIn = 0
 	if c < C.PACK_MAX then nextIn = C.PACK_INTERVAL - ((os.time() - p.packBase) % C.PACK_INTERVAL) end
 	return { cards = p.cards, coins = p.coins, charges = c, nextIn = nextIn, stats = p.stats, now = os.time(), pity = p.pity,
-		daily = p.daily, claimed = p.claimed, tickets = p.tickets, deck = p.deck, tradeMode = p.tradeMode, passes = passOf[p] or {} }
+		daily = p.daily, claimed = p.claimed, tickets = p.tickets, deck = p.deck, tradeMode = p.tradeMode, passes = passOf[p] or {}, kira = p.kira, fav = p.fav }
 end
 
 -- 日がかわったらデイリーをリセットし、ログイン日数を数える
@@ -145,23 +152,28 @@ local function dailyCheck(p)
 	end
 end
 
-local function addCards(p, ids)
-	local isNew = {}
+local function addCards(p, ids, kiras)
+	local isNew, isKira = {}, {}
 	for i, id in ipairs(ids) do
 		isNew[i] = (p.cards[id] or 0) == 0
 		p.cards[id] = (p.cards[id] or 0) + 1
+		isKira[i] = (kiras and kiras[i]) and true or false
+		if isKira[i] then
+			isNew[i] = isNew[i] or C.kiraOf(p, id) == 0
+			p.kira[id] = C.kiraOf(p, id) + 1
+		end
 	end
-	return isNew
+	return isNew, isKira
 end
 
 local function openPack(player, p, kind, pack)
 	if kind == "premium" or not C.validPack(D, pack) then pack = nil end
 	local ids, info = C.openPack(D, rng, kind, p.pity, pack)
-	local isNew = addCards(p, ids)
+	local isNew, isKira = addCards(p, ids, info.kira)
 	p.stats.packs = (p.stats.packs or 0) + 1
 	p.daily.packs = (p.daily.packs or 0) + 1
 	dirty[player] = true
-	return { ids = ids, isNew = isNew, kind = kind, pack = pack, god = info.god, pity = info.pity }
+	return { ids = ids, isNew = isNew, kira = isKira, kind = kind, pack = pack, god = info.god, pity = info.pity }
 end
 
 local actions = {}
@@ -216,9 +228,9 @@ function actions.buyPack(player, p, kind, pack)
 end
 
 function actions.sellDupes(player, p)
-	local list, total = C.dupes(D, p.cards)
-	if total <= 0 then return { err = "3枚以上持っているカードはありません" } end
-	for _, e in ipairs(list) do p.cards[e[1]] = 2 end
+	local list, total = C.dupes(D, p.cards, p.kira)
+	if total <= 0 then return { err = "売れるダブりはありません（2枚とキラ版は残ります）" } end
+	for _, e in ipairs(list) do p.cards[e[1]] = p.cards[e[1]] - e[2] end
 	p.coins = p.coins + total
 	dirty[player] = true
 	return { gained = total }
@@ -241,6 +253,12 @@ local function monSnap(m)
 	return { uid = m.uid, id = m.id, hp = m.hp, en = table.clone(m.en), placed = m.placed }
 end
 local function zeros(n) local o = {} for i = 1, n do o[i] = 0 end return o end
+-- キラ版を持っているカード（バトルでキラ版で出す）
+local function kiraSet(p)
+	local t = {}
+	for id in pairs(p.kira or {}) do if C.kiraOf(p, id) > 0 then t[id] = true end end
+	return t
+end
 local function sideSnap(s, showHand)
 	local bench = {}
 	for i, m in ipairs(s.bench) do bench[i] = monSnap(m) end
@@ -266,7 +284,8 @@ local function snapshot(B, viewer)
 	return { d = B.d, pvp = B.pvp, field = B.field, cutin = cutin, turn = B.turn, cur = cur, phase = B.phase, mode = mode, busy = B.busy, log = log,
 		result = result, pops = pops, ko = ko, attacker = B.attacker, flash = B.flash, kos = kos,
 		readyMe = B.ready and B.ready[viewer] or nil, readyOpp = B.ready and B.ready[Battle.otherView(viewer)] or nil,
-		me = sideSnap(me, true), cpu = sideSnap(op, false) }
+		me = sideSnap(me, true), cpu = sideSnap(op, false),
+		kiraMe = B.kiraSets and B.kiraSets[viewer] or {}, kiraOpp = B.kiraSets and B.kiraSets[Battle.otherView(viewer)] or {} }
 end
 local function viewOf(b, pl) return (b.p2 == pl) and "p2" or "p1" end
 local function membersOf(b) if b.pvp then return { b.p1, b.p2 } end return { b.p1 } end
@@ -344,6 +363,7 @@ function actions.battleStart(player, p, diff, deckKey)
 	countBattle(player, p)
 	local b = { diff = diff, t = os.clock(), running = false, rewarded = false, p1 = player }
 	b.B = Battle.new({ myCards = deck.cards, myTypes = deck.types, diff = diff, rng = rng, step = stepFor(b) })
+	b.B.kiraSets = { p1 = kiraSet(p) }
 	battles[player] = b
 	return { ok = true, snap = snapshot(b.B) }
 end
@@ -481,6 +501,7 @@ local function startPvp(a, b2, deckA, deckB)
 	countBattle(a, pa); countBattle(b2, pb)
 	local b = { pvp = true, p1 = a, p2 = b2, t = os.clock(), running = false, rewarded = false, deadline = os.clock() + C.PVP_TURN_SEC }
 	b.B = Battle.newPvp({ cards1 = da.cards, types1 = da.types, name1 = pnameOf(a), cards2 = db.cards, types2 = db.types, name2 = pnameOf(b2), rng = rng, step = stepFor(b) })
+	b.B.kiraSets = { p1 = kiraSet(pa), p2 = kiraSet(pb) }
 	battles[a] = b; battles[b2] = b
 	broadcast(b)
 	return nil
@@ -538,7 +559,7 @@ local function finishTrade(t, ver)
 	local pa, pb = profiles[t.a], profiles[t.b]
 	if not pa or not pb then return closeTrade(t, "相手がいなくなりました") end
 	local ga, gb = t.offer[t.a], t.offer[t.b]
-	if C.tradeCheck(D, pa.cards, ga) or C.tradeCheck(D, pb.cards, gb) then return closeTrade(t, "カードが変わったので、トレードを取り消しました") end
+	if C.tradeCheck(D, pa.cards, ga, pa.kira) or C.tradeCheck(D, pb.cards, gb, pb.kira) then return closeTrade(t, "カードが変わったので、トレードを取り消しました") end
 	if tradesLeft(pa) <= 0 or tradesLeft(pb) <= 0 then return closeTrade(t, "今日のトレード回数を使い切りました") end
 	t.state = "done"
 	for id, n in pairs(ga) do pa.cards[id] = pa.cards[id] - n; pb.cards[id] = (pb.cards[id] or 0) + n end
@@ -562,18 +583,31 @@ function actions.tradeList(player, p)
 	local list = {}
 	for _, pl in ipairs(Players:GetPlayers()) do
 		if pl ~= player and profiles[pl] then
-			table.insert(list, { uid = pl.UserId, name = pname(pl), marks = C.passMarks(passOf[profiles[pl]]), kinds = kindsOf(profiles[pl]), open = accepts(pl, player), busy = tradeOf[pl] ~= nil or battles[pl] ~= nil })
+			local q = profiles[pl]
+			local medals = 0
+			for _, qq in ipairs(C.QUESTS) do if qq.src == "pack" and C.questProgress(D, qq, q) >= qq.g then medals = medals + 1 end end
+			table.insert(list, { uid = pl.UserId, name = pname(pl), marks = C.passMarks(passOf[q]) .. string.rep("🏅", medals), fav = q.fav, favKira = q.fav and C.kiraOf(q, q.fav) > 0 or false, kinds = kindsOf(q), kiras = kirasOf(q), open = accepts(pl, player), busy = tradeOf[pl] ~= nil or battles[pl] ~= nil })
 		end
 	end
 	return { players = list, left = tradesLeft(p), log = p.tradeLog }
 end
+-- お気に入りカード（「みんな」で名前のとなりに飾る）
+function actions.setFav(player, p, id)
+	if type(id) ~= "string" or not D.cards[id] or (p.cards[id] or 0) < 1 then return { err = "?" } end
+	p.fav = id
+	dirty[player] = true
+	return { ok = true }
+end
+
 -- 同じサーバーの人の図鑑を見る
 function actions.peekBook(player, p, uid)
 	local target = findPlayer(tonumber(uid))
 	if not target or not profiles[target] then return { err = "その人は見つかりません" } end
 	local cards = {}
 	for id, k in pairs(profiles[target].cards) do if k > 0 and D.cards[id] then cards[id] = k end end
-	return { name = pname(target), cards = cards }
+	local kira = {}
+	for id in pairs(cards) do if C.kiraOf(profiles[target], id) > 0 then kira[id] = true end end
+	return { name = pname(target), cards = cards, kira = kira, fav = profiles[target].fav }
 end
 
 -- ランキング（上位10人）。DataStore を使いすぎないよう60秒ためておく
@@ -654,7 +688,7 @@ function actions.tradeSet(player, p, offer)
 	local clean = {}
 	if type(offer) ~= "table" then return { err = "?" } end
 	for id, n in pairs(offer) do clean[id] = tonumber(n) end
-	local why = C.tradeCheck(D, p.cards, clean)
+	local why = C.tradeCheck(D, p.cards, clean, p.kira)
 	if why then return { err = why } end
 	t.offer[player] = clean
 	t.ok = {}; t.state = "open"; t.ver = t.ver + 1 -- 変えたらOKはやり直し
@@ -770,6 +804,7 @@ function actions.gift(player, p, uid, id)
 	if (p.daily.gifts or 0) >= C.GIFT_PER_DAY then return { err = "プレゼントは1日" .. C.GIFT_PER_DAY .. "回までです" } end
 	if type(id) ~= "string" or not D.cards[id] then return { err = "?" } end
 	if (p.cards[id] or 0) < C.GIFT_MIN_OWN then return { err = "プレゼントできるのは3枚以上持っているカードだけです" } end
+	if (p.cards[id] or 0) - C.kiraOf(p, id) < 1 then return { err = "キラ版はプレゼントできません" } end
 	local friend
 	for _, f in ipairs(friendsOf(player)) do if f.uid == uid then friend = f end end
 	if not friend then return { err = "フレンドにだけプレゼントできます" } end

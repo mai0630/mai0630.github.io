@@ -321,4 +321,27 @@ D.diffs.hard.deck = hard
 print("tsuki games win/lose/draw", tr.win or 0, tr.lose or 0, tr.draw or 0, "fields played", fields)
 check(fields > 0, "fields were played")
 
+-- キラ版
+local kc, total = 0, 0
+for _ = 1, 4000 do
+	local ids, info = C.openPack(D, rng, "normal", {}, "base")
+	for i = 1, #ids do total = total + 1; if info.kira[i] then kc = kc + 1 end end
+end
+print("kira rate normal", kc / total)
+check(math.abs(kc / total - C.KIRA_RATE.normal) < 0.01, "kira rate")
+local dl2 = C.dupes(D, { fire_fox = 6, panda = 3 }, { fire_fox = 4 })
+local sold = {}
+for _, e in ipairs(dl2) do sold[e[1]] = e[2] end
+check(sold.fire_fox == 2 and sold.panda == 1, "dupes keep kira")
+check(C.tradeCheck(D, { fire_fox = 3 }, { fire_fox = 2 }, { fire_fox = 2 }) ~= nil, "kira not tradeable")
+check(C.tradeCheck(D, { fire_fox = 3 }, { fire_fox = 1 }, { fire_fox = 2 }) == nil, "normal copy tradeable")
+for _, q in ipairs(C.QUESTS) do
+	if q.src == "pack" then
+		local n = 0
+		for _, c in ipairs(D.list) do if c.pk == q.key then n = n + 1 end end
+		check(n == q.g, "pack quest goal " .. q.id .. " " .. n)
+	end
+	if q.id == "q_kiraAll" or q.id == "q_kindAll" then check(q.g == #D.list, "all goal " .. q.id) end
+end
+check(C.questProgress(D, { src = "kiras" }, { cards = { panda = 1 }, kira = { panda = 3, fire_fox = 1 } }) == 1, "kira progress")
 print("OK")
