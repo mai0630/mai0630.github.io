@@ -343,10 +343,10 @@ local function cardFrame(parent, id, opts)
 		do
 			-- N・Rは表示しない（フィルターで分けられる）。必殺技の演出があるSR・SSRだけ金色のバッジ
 			if c.r == "SR" or c.r == "SSR" then
-				local rb = place(label(f, "✨" .. c.r, { BackgroundColor3 = GOLD, TextColor3 = Color3.fromRGB(60, 30, 0), ZIndex = 8 }, 16), 0.03, 0.03, 0.44, 0.11)
+				local rb = place(label(f, "✨" .. c.r, { BackgroundColor3 = Color3.fromRGB(20, 12, 40), BackgroundTransparency = 0.2, TextColor3 = GOLD,
+					TextStrokeColor3 = Color3.fromRGB(60, 30, 0), TextStrokeTransparency = 0, ZIndex = 8 }, 16), 0.03, 0.03, 0.44, 0.11)
 				corner(rb, 0.4)
-				make("UIGradient", { Color = ColorSequence.new(Color3.fromRGB(255, 246, 190), Color3.fromRGB(230, 160, 30)), Rotation = 90 }, rb)
-				make("UIStroke", { Color = WHITE, Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, rb)
+				make("UIStroke", { Color = GOLD, Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, rb)
 			end
 		end
 		if c.from and not locked then
@@ -827,9 +827,11 @@ local function revealPack(res, again)
 		local cf = cardFrame(holder, id, { mine = true, kira = kira, noText = true })
 		cf.Size = UDim2.fromScale(1, 1); cf.ZIndex = 52
 		-- レア度（左上）
-		local rb = place(label(cf, c.r, { BackgroundColor3 = RCOLOR[c.r], TextColor3 = Color3.fromRGB(30, 20, 40), ZIndex = 55 }, 40), 0.04, 0.03, (#c.r >= 3) and 0.3 or 0.22, 0.09)
-		corner(rb, 0.35); make("UIStroke", { Color = WHITE, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, rb)
-		if c.r == "SSR" or c.r == "SR" then make("UIGradient", { Color = ColorSequence.new(RCOLOR[c.r]:Lerp(WHITE, 0.45), RCOLOR[c.r]), Rotation = 90 }, rb) end
+		-- 黒い字は見えにくいので、暗い帯に金色（SR・SSR）／白（N・R）の太い字
+		local shinyR = c.r == "SSR" or c.r == "SR"
+		local rb = place(label(cf, c.r, { BackgroundColor3 = Color3.fromRGB(20, 12, 40), BackgroundTransparency = 0.2, TextColor3 = shinyR and GOLD or WHITE,
+			TextStrokeColor3 = Color3.fromRGB(60, 30, 0), TextStrokeTransparency = 0, ZIndex = 55 }, 40), 0.04, 0.03, (#c.r >= 3) and 0.3 or 0.22, 0.09)
+		corner(rb, 0.35); make("UIStroke", { Color = shinyR and GOLD or WHITE, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, rb)
 		-- HP（右上）
 		if not c.item and not c.field then
 			local hp = place(label(cf, "HP " .. c.hp, { BackgroundColor3 = Color3.fromRGB(0, 0, 0), BackgroundTransparency = 0.35, TextStrokeTransparency = 0.4, ZIndex = 55 }, 36), 0.6, 0.03, 0.36, 0.09)
@@ -1137,26 +1139,17 @@ DK.packStack = function(ov, ids, isKira)
 	-- かたむき
 	local tx, ty, cx, cy, holding = 0, 0, 0, 0, false
 	-- 指の動きは画面全体から直接とる（ボタンの重なりに左右されないように）
-	-- 束の上で押したら追いかけはじめて、指をはなすまで、動かした量だけかたむく
+	-- 画面のどこかを押したら追いかけはじめて、指をはなすまで、動かした量だけかたむく
 	local sx, sy, moved, upAt = 0, 0, false, -1
 	local conns = {}
 	local function isPress(i) return i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch end
-	local function inArea(pos)
-		local inset = game:GetService("GuiService"):GetGuiInset()
-		local ap, as = area.AbsolutePosition, area.AbsoluteSize
-		for _, y in ipairs({ pos.Y, pos.Y + inset.Y }) do
-			if pos.X >= ap.X and pos.X <= ap.X + as.X and y >= ap.Y and y <= ap.Y + as.Y then return true end
-		end
-		return false
-	end
 	local function alive()
 		if area.Parent then return true end
 		for _, c in ipairs(conns) do c:Disconnect() end
 		return false
 	end
 	table.insert(conns, UserInputService.InputBegan:Connect(function(i)
-		if not alive() or not isPress(i) or holding then return end
-		if not inArea(i.Position) then return end
+		if not alive() or not isPress(i) or holding then return end -- 画面のどこを押してもOK
 		holding, moved = true, false
 		sx, sy = i.Position.X, i.Position.Y
 	end))
@@ -1165,7 +1158,7 @@ DK.packStack = function(ov, ids, isKira)
 		if i.UserInputType ~= Enum.UserInputType.MouseMovement and i.UserInputType ~= Enum.UserInputType.Touch then return end
 		local dx, dy = i.Position.X - sx, i.Position.Y - sy
 		if math.abs(dx) + math.abs(dy) > 12 then moved = true end
-		local wpx = math.max(120, area.AbsoluteSize.X * 0.3)
+		local wpx = math.max(160, area.AbsoluteSize.X * 0.4)
 		tx = math.max(-1, math.min(1, dx / wpx)); ty = math.max(-1, math.min(1, dy / wpx))
 	end))
 	table.insert(conns, UserInputService.InputEnded:Connect(function(i)
@@ -1181,11 +1174,11 @@ DK.packStack = function(ov, ids, isKira)
 		local dist = math.max((H / 2 + 1.6) / tan15, (W / 2 + 1.6) / (tan15 * aspect))
 		cam.CFrame = CFrame.new(Vector3.new(0, 0, -dist), Vector3.new(0, 0, 0))
 		local gx, gy = tx, ty
-		if not holding then gx, gy = math.sin(t * 0.7) * 0.35, math.cos(t * 0.5) * 0.18 end -- さわっていない時もゆらゆら（3Dだとわかるくらい）
+		if not holding then gx, gy = math.sin(t * 0.7) * 0.3, math.cos(t * 0.5) * 0.15 end -- さわっていない時もゆらゆら
 		cx = cx + (gx - cx) * 0.15; cy = cy + (gy - cy) * 0.15
 		-- 束ぜんたいをまとめて回す（束のまん中を中心に）
 		local depth = (n - 1) * (T + GAP)
-		local rot = CFrame.Angles(-cy * 0.9, cx * 1.0, 0)
+		local rot = CFrame.Angles(-cy * 0.45, cx * 0.55, 0) -- かたむきすぎないように
 		for k, i in ipairs(order) do
 			local L = layers[i]
 			L.z = L.z + (((k - 1) * (T + GAP)) - L.z) * 0.25 -- めくったときは、すっと動く
