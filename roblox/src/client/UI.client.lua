@@ -149,7 +149,7 @@ local topbar = place(make("Frame", { BackgroundTransparency = 1 }, stage), 0, 0,
 local title = place(label(topbar, "幻獣覚醒", { TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left }, 40), 0.02, 0.15, 0.3, 0.7)
 local coinChip = place(label(topbar, "💰 0", { BackgroundTransparency = 0.2, BackgroundColor3 = PANEL }, 26), 0.66, 0.2, 0.15, 0.6)
 corner(coinChip, 0.5); stroke(coinChip, GOLD)
-local packChip = place(label(topbar, "🎴 0", { BackgroundTransparency = 0.2, BackgroundColor3 = PANEL }, 26), 0.82, 0.2, 0.12, 0.6)
+local packChip = place(label(topbar, "🎁 無料 0", { BackgroundTransparency = 0.2, BackgroundColor3 = PANEL }, 26), 0.82, 0.2, 0.12, 0.6)
 corner(packChip, 0.5); stroke(packChip)
 local soundBtn = place(make("TextButton", { Text = "🔊", TextScaled = true, Font = FONT, BackgroundTransparency = 1, TextColor3 = WHITE }, topbar), 0.95, 0.2, 0.04, 0.6)
 local soundModal -- 音の設定（下で中身を入れる）
@@ -284,7 +284,7 @@ end
 local function sparkles(f, n, color)
 	for k = 1, n do
 		local sz = 0.1 + math.random() * 0.1
-		local l = make("TextLabel", { BackgroundTransparency = 1, Text = "✦", TextScaled = true, Font = FONT, TextColor3 = color,
+		local l = make("TextLabel", { BackgroundTransparency = 1, Text = "✨", TextScaled = true, Font = FONT, TextColor3 = color,
 			AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.12 + math.random() * 0.76, 0.1 + math.random() * 0.62),
 			Size = UDim2.fromScale(sz, sz * 0.72), TextTransparency = 1 }, f)
 		local phase, sp = math.random() * 6, 1.6 + math.random() * 1.4
@@ -588,7 +588,7 @@ local function readyQuests()
 end
 local function refreshTop()
 	coinChip.Text = "💰 " .. P.coins
-	packChip.Text = "🎴 " .. P.charges
+	packChip.Text = "🎁 無料 " .. P.charges
 	if navButtons.quest then
 		local n = readyQuests()
 		navButtons.quest.Text = (n > 0) and ("📜 クエスト❗") or "📜 クエスト"
@@ -637,7 +637,7 @@ function PREM_IMG.halo(parent, x, y, w, h, z)
 	fxReg[spin] = function(t) spin.Rotation = (t * 12) % 360 end
 	-- キラキラ
 	for k = 1, 8 do
-		local sp = make("TextLabel", { BackgroundTransparency = 1, Text = "✦", TextScaled = true, Font = FONT, TextColor3 = Color3.fromRGB(255, 245, 200), AnchorPoint = Vector2.new(0.5, 0.5),
+		local sp = make("TextLabel", { BackgroundTransparency = 1, Text = "✨", TextScaled = true, Font = FONT, TextColor3 = Color3.fromRGB(255, 245, 200), AnchorPoint = Vector2.new(0.5, 0.5),
 			Size = UDim2.fromScale(0.06, 0.06), ZIndex = z or 1 }, root)
 		local a, rr, ph = k * 0.785, 0.32 + (k % 3) * 0.05, k * 0.9
 		sp.Position = UDim2.fromScale(0.5 + rr * math.cos(a), 0.5 + rr * math.sin(a))
@@ -687,7 +687,7 @@ local function kiraBurst(parent, cx, cy)
 		local a = math.random() * math.pi * 2
 		local d = 0.18 + math.random() * 0.3
 		local sz = 0.025 + math.random() * 0.03
-		local st = make("TextLabel", { BackgroundTransparency = 1, Text = "✦", TextScaled = true, Font = FONT, AnchorPoint = Vector2.new(0.5, 0.5),
+		local st = make("TextLabel", { BackgroundTransparency = 1, Text = "✨", TextScaled = true, Font = FONT, AnchorPoint = Vector2.new(0.5, 0.5),
 			TextColor3 = Color3.fromHSV(math.random(), 0.35, 1), Position = UDim2.fromScale(cx, cy), Size = UDim2.fromScale(sz, sz * ASPECT), ZIndex = 53 }, root)
 		TweenService:Create(st, TweenInfo.new(0.8 + math.random() * 0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
 			{ Position = UDim2.fromScale(cx + math.cos(a) * d, cy + math.sin(a) * d * ASPECT * 0.6), TextTransparency = 1, Rotation = math.random(-180, 180) }):Play()
@@ -721,7 +721,7 @@ local function revealPack(res, again)
 	local cut = make("Frame", { BackgroundColor3 = WHITE, BorderSizePixel = 0, Position = UDim2.fromScale(0, TOP - 0.012), Size = UDim2.fromScale(0, 0.024), ZIndex = 54 }, pk)
 	make("UIGradient", { Color = GOLDSEQ, Transparency = nseq({ { 0, 0.6 }, { 0.85, 0 }, { 1, 0 } }) }, cut)
 	corner(cut, 0.5)
-	local tip = make("TextLabel", { BackgroundTransparency = 1, Text = "✦", TextScaled = true, Font = FONT, TextColor3 = Color3.fromRGB(255, 245, 200), AnchorPoint = Vector2.new(0.5, 0.5),
+	local tip = make("TextLabel", { BackgroundTransparency = 1, Text = "✨", TextScaled = true, Font = FONT, TextColor3 = Color3.fromRGB(255, 245, 200), AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0, TOP), Size = UDim2.fromScale(0.16, 0.1), TextTransparency = 1, ZIndex = 55 }, pk)
 	local finger = make("TextLabel", { BackgroundTransparency = 1, Text = "👆", TextScaled = true, Font = FONT, AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.fromScale(0.1, TOP + 0.02), Size = UDim2.fromScale(0.2, 0.12), ZIndex = 55 }, pk)
@@ -1077,7 +1077,7 @@ renderHome = function()
 		local db = place(button(left, "🛠 テスト：回復", GRAY, function()
 			local r = call("devRefill")
 			if r and r.ok then toast("🛠 無料パックを満タンにしました（作った人だけのボタン）"); go("home") end
-		end, 14), 0.02, 0.02, 0.26, 0.07)
+		end, 14), 0.02, 0.13, 0.22, 0.06)
 		db.ZIndex = 5
 	end
 	local right = panel(homePage, 0.44, 0, 0.56, 1)
