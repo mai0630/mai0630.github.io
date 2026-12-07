@@ -39,7 +39,7 @@ def save_map(m):
 
 
 def write_images_lua(m):
-    full = {k: v for k, v in m.items() if not k.startswith(('pack', 'sfx_', 'fit_', 'title', 'tex_', 'stage_', 'op_', 'rnd_'))}
+    full = {k: v for k, v in m.items() if not k.startswith(('pack', 'sfx_', 'fit_', 'title', 'tex_', 'stage_', 'op_', 'rnd_', 'face_'))}
     cards = {k: m.get('fit_' + k, v) for k, v in full.items()}   # 横長の絵はキャラ全体が入る版を使う
     lines = ['-- 画像のアセットID（tools/roblox_cloud.py upload が自動で書きこみます）', 'return {', '\tcards = {']
     for k in sorted(cards):
@@ -59,6 +59,10 @@ def write_images_lua(m):
     lines.append('\tround = {   -- 角の丸いカード（3Dの束用・まわりが透明）')
     for k in sorted(x for x in m if x.startswith('rnd_')):
         lines.append(f'\t\t{k[4:]} = "rbxassetid://{m[k]}",')
+    lines.append('\t},')
+    lines.append('\tface = {   -- カードの表（レア度・HP・名前つき・3Dの束用・まわりが透明）')
+    for k in sorted(x for x in m if x.startswith('face_')):
+        lines.append(f'\t\t{k[5:]} = "rbxassetid://{m[k]}",')
     lines.append('\t},')
     lines.append('\tsounds = {')
     for k in sorted(x for x in m if x.startswith('sfx_')):
@@ -101,6 +105,10 @@ def sources():
     for fn in sorted(os.listdir(rdir)) if os.path.isdir(rdir) else []:
         if fn.endswith('.png'):
             out.append(('rnd_' + fn[:-4], os.path.join(rdir, fn)))
+    edir = os.path.join(ROOT, 'assets', 'cards_face')                             # カードの表（tools/make_face.py で作る・gitには入れない）
+    for fn in sorted(os.listdir(edir)) if os.path.isdir(edir) else []:
+        if fn.endswith('.png'):
+            out.append(('face_' + fn[:-4], os.path.join(edir, fn)))
     gdir = os.path.join(ROOT, 'assets', 'stages')                                 # バトルの背景（fire.jpg など属性の名前）
     for fn in sorted(os.listdir(gdir)) if os.path.isdir(gdir) else []:
         if fn.endswith(('.jpg', '.png')):
@@ -109,7 +117,7 @@ def sources():
     for fn in sorted(os.listdir(odir)) if os.path.isdir(odir) else []:
         if fn.endswith('.jpg'):
             out.append(('op_' + fn[:-4], os.path.join(odir, fn)))
-    for k in ('holo', 'glare'):
+    for k in ('holo', 'glare', 'ring'):
         out.append(('tex_' + k, os.path.join(ROOT, 'assets', 'fx', k + '.png')))     # 3Dカードの光
     out.append(('title', os.path.join(ROOT, 'assets', 'store', 'thumb_1920x1080.jpg')))  # タイトル画面
     out.append(('pack', os.path.join(ROOT, 'assets', 'premium_pack.png')))        # はじまりのパック（通常）

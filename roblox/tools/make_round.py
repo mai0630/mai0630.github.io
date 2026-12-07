@@ -9,7 +9,7 @@ import roblox_cloud as rc
 OUT = os.path.join(rc.ROOT, 'assets', 'cards_round')
 os.makedirs(OUT, exist_ok=True)
 src = dict(rc.sources())
-ids = [k for k in src if not k.startswith(('pack', 'sfx_', 'fit_', 'title', 'tex_', 'stage_', 'op_', 'rnd_'))]
+ids = [k for k in src if not k.startswith(('pack', 'sfx_', 'fit_', 'title', 'tex_', 'stage_', 'op_', 'rnd_', 'face_'))]
 W, H = 432, 600  # 0.72
 SS = 4           # ふちをなめらかにするため大きく描いて縮める
 n = 0

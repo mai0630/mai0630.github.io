@@ -94,8 +94,17 @@ local function openFlow(startText)
 		assert(has("束を横からのぞける") and has("のこり 5枚"), "stack shown before cards")
 		game:GetService("RunService").Heartbeat:Fire(0.016); noErr("stack frame")
 		local vps = M.find(gui, function(c) return c.ClassName == "ViewportFrame" end)
-		local decals = M.find(vps[#vps], function(c) return c.ClassName == "Decal" end)
+		local decals = M.find(vps[#vps], function(c) return c.ClassName == "Decal" and c.ZIndex == 1 end)
 		assert(#decals == 5, "5 cards in the stack: " .. #decals)
+		-- 表の絵は、レア度・HP・名前つきの絵（あれば）
+		local Img = require(game:GetService("ReplicatedStorage"):FindFirstChild("Shared"):FindFirstChild("Images"))
+		if Img.face and next(Img.face) then
+			local faces = {}
+			for _, v in pairs(Img.face) do faces[v] = true end
+			for _, d in ipairs(decals) do assert(faces[d.Texture], "stack uses the full card face " .. tostring(d.Texture)) end
+			local rings = M.find(vps[#vps], function(c) return c.ClassName == "Decal" and c.ZIndex == 2 end)
+			assert(#rings == 5, "card border on each card " .. #rings)
+		end
 		local cyl = M.find(vps[#vps], function(c) return c.ClassName == "Part" and c.Shape == Enum.PartType.Cylinder end)
 		assert(#cyl % 4 == 0, "rounded corners: 4 per card " .. #cyl)
 		local UIS = game:GetService("UserInputService")
@@ -113,7 +122,7 @@ local function openFlow(startText)
 		-- 1枚見たら、のこり4枚の束にもどる（3Dで動かせる）
 		assert(has("のこり 4枚"), "back to the remaining stack")
 		local vps2 = M.find(gui, function(c) return c.ClassName == "ViewportFrame" end)
-		assert(#M.find(vps2[#vps2], function(c) return c.ClassName == "Decal" end) == 4, "4 cards left in the stack")
+		assert(#M.find(vps2[#vps2], function(c) return c.ClassName == "Decal" and c.ZIndex == 1 end) == 4, "4 cards left in the stack")
 		game:GetService("RunService").Heartbeat:Fire(0.016); noErr("stack 4 frame")
 		M.advance(1); M.click(tapBtn()); noErr("stack -> card 2")
 		assert(has("2 / 5"), "fling next card")

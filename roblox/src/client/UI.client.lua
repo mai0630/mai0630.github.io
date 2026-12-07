@@ -1128,7 +1128,8 @@ DK.packStack = function(ov, ids, isKira)
 		local kira = isKira[i] and true or false
 		local shiny = kira or c.r == "SSR"
 		local edge = shiny and WHITE or Color3.fromRGB(232, 234, 242) -- ふつうのカードは白っぽい銀のふち
-		local rimg = Images.round and Images.round[id]
+		-- 表の絵：レア度・HP・名前つきの絵（1枚ずつ見るときと同じ見た目）。なければ角の丸い絵だけ
+		local rimg = (Images.face and Images.face[id]) or (Images.round and Images.round[id])
 		local L = { shiny = shiny, kira = kira, ssr = c.r == "SSR", z = (i - 1) * (T + GAP), i = i, pieces = {}, sides = {} }
 		local function side(part, faces)
 			if not (shiny and fx.holo) then return end
@@ -1152,6 +1153,11 @@ DK.packStack = function(ov, ids, isKira)
 			end
 			local face = make("Part", { Anchored = true, Size = Vector3.new(W, H, 0.02), Transparency = 1, CanCollide = false }, vp)
 			make("Decal", { Face = Enum.NormalId.Front, Texture = rimg, ZIndex = 1 }, face)
+			if Images.face and Images.face[id] and fx.ring then
+				-- ふち：1枚ずつ見るときと同じ色（キラは虹色・SSRやゴールドパスは金・ほかはレア度の色）
+				L.ring = make("Decal", { Face = Enum.NormalId.Front, Texture = fx.ring, ZIndex = 2,
+					Color3 = (c.r == "SSR" or myPasses.gold) and GOLD or RCOLOR[c.r] }, face)
+			end
 			table.insert(L.pieces, { p = face, off = CFrame.new(0, 0, -(T / 2 + 0.012)), face = true })
 		else
 			-- 角の丸い絵がまだないときは、四角い板
@@ -1215,6 +1221,7 @@ DK.packStack = function(ov, ids, isKira)
 				pc.p.CFrame = cf * pc.off
 				if col and not pc.face then pc.p.Color = col end
 			end
+			if L.ring and L.kira then L.ring.Color3 = Color3.fromHSV((t * 0.25 + i * 0.17) % 1, 0.45, 1) end
 			for _, tex in ipairs(L.sides) do tex.OffsetStudsU = cx * 3 + t * 0.4; tex.OffsetStudsV = cy * 3 end
 		end
 	end
