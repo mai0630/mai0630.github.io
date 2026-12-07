@@ -167,10 +167,23 @@ def publish(args):
     r.raise_for_status()
 
 
+def grant(args):
+    """音のデータをこのゲームで使えるようにする（Asset Permissions の書きこみ権限が必要）"""
+    m = load_map()
+    ids = [int(v) for k, v in m.items() if k.startswith('sfx_')]
+    body = {'subjectType': 'Universe', 'subjectId': str(args.universe), 'action': 'Use',
+            'requests': [{'assetId': i} for i in ids]}
+    r = requests.patch(f'{API}/asset-permissions-api/v1/assets/permissions', headers={**HEAD, 'Content-Type': 'application/json'},
+                       data=json.dumps(body), timeout=60)
+    print(r.status_code, r.text[:800])
+    r.raise_for_status()
+
+
 if __name__ == '__main__':
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest='cmd', required=True)
     u = sub.add_parser('upload'); u.add_argument('--user'); u.add_argument('--group'); u.add_argument('--type', default='Image')
     p = sub.add_parser('publish'); p.add_argument('--universe', required=True); p.add_argument('--place', required=True)
+    g = sub.add_parser('grant'); g.add_argument('--universe', required=True)
     a = ap.parse_args()
-    {'upload': upload, 'publish': publish}[a.cmd](a)
+    {'upload': upload, 'publish': publish, 'grant': grant}[a.cmd](a)
