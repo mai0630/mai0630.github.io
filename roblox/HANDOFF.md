@@ -8,7 +8,7 @@
 
 ## 1. 保存場所
 - GitHub：`mai0630/mai0630.github.io` の **`roblox/` フォルダ**
-- いま作業しているブランチ：**`claude/roblox-1796537517`**（main にはまだ入っていません）
+- **main ブランチ**にまとめてあります（新しいチャットでは、そのまま main から始めればOK）
 - **このリポジトリは公開（public）です。** API キーやメールアドレスは、ここに書かないこと
   - API キーは、クラウド環境の「ネットワークの秘密」に入っています（`x-api-key` をプロキシが付ける）
 
@@ -46,6 +46,7 @@ python3 roblox/tools/roblox_cloud.py publish --universe 10781739115 --place 7127
 4. **データ**：`CardData.lua` の `D.list` に1行足す（`pk` にパックID）。`Lore.lua` にひみつを足す
 5. **カードの表の絵**：`python3 roblox/tools/make_round.py` と `python3 roblox/tools/make_face.py <ID>`
    - 作った絵（cards_round・cards_face）は大きいので git には入れない。いつでも作り直せる
+   - 横長だった絵18枚は、縦長に描き直した版が `genju/img/cards/` に入っている
 6. **アップロード → テスト → 公開**（上の2.）
 - 新しいパックを作るとき：`D.packs` に足す、パックの絵を `assets/` に入れる、`roblox_cloud.py` の `sources()` と `UI.client.lua` の `PACK_IMG`・`PREM_IMG` に足す
 
