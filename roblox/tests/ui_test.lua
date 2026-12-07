@@ -298,6 +298,8 @@ do
 	M.click(btn("中級")); M.click(btn("バトル開始")); noErr("auto start")
 	M.click(btn("🤖 オート")); noErr("auto on")
 	assert(btn("🤖 オート中"), "auto button on")
+	M.click(btn("⏩ x1")); M.click(btn("⏩ x2")); noErr("speed")
+	assert(btn("⏩ x3"), "speed x3")
 	local n = 0
 	while not (has("VICTORY") or has("DEFEAT") or has("DRAW")) do
 		M.runDelayed(); noErr("auto " .. n)
@@ -306,7 +308,7 @@ do
 	end
 	print("auto battle", has("VICTORY") and "win" or "lose/draw", n)
 	M.click(btn("もどる")); noErr("auto back")
-	_G.GENJU_TEST.DK.auto = false
+	_G.GENJU_TEST.DK.auto = false; _G.GENJU_TEST.DK.speed = 1
 end
 
 assert(TUT, "tutorial hint shown")

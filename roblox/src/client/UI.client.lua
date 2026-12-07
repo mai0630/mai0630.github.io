@@ -1980,6 +1980,7 @@ local function playCutin(ci)
 	local c = D.cards[ci.id]
 	if not c then return end
 	local mine = ci.who == "me"
+	local k = 1 / (DK.speed or 1) -- 早送り中は短く
 	local col = elColor(c.el)
 	local root = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(0, 0, 0), BackgroundTransparency = 1, ZIndex = 80, ClipsDescendants = true }, gui)
 	TweenService:Create(root, TweenInfo.new(0.15), { BackgroundTransparency = 0.35 }):Play()
@@ -2009,7 +2010,7 @@ local function playCutin(ci)
 	art.Position = UDim2.fromScale(mine and 1.3 or -0.3, 0.5)
 	stroke(art, GOLD, 4)
 	TweenService:Create(art, TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Position = UDim2.fromScale(ax, 0.5) }):Play()
-	task.delay(0.3, function()
+	task.delay(0.3 * k, function()
 		if art.Parent then TweenService:Create(art, TweenInfo.new(1.0, Enum.EasingStyle.Linear), { Size = UDim2.fromScale(0.4, 0.95) }):Play() end
 	end)
 	-- 名前と技名
@@ -2020,7 +2021,7 @@ local function playCutin(ci)
 	local sc = make("UIScale", { Scale = 2.2 }, tech)
 	tech.TextTransparency = 1
 	sfx("special") -- ギュイーン → 技名が出るところで ドーン！
-	task.delay(0.25, function()
+	task.delay(0.25 * k, function()
 		if not tech.Parent then return end
 		tech.TextTransparency = 0
 		TweenService:Create(sc, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
@@ -2031,10 +2032,10 @@ local function playCutin(ci)
 			root.Position = p0
 		end)
 	end)
-	task.delay(0.45, function() if nm.Parent then nm.TextTransparency = 0 end end)
+	task.delay(0.45 * k, function() if nm.Parent then nm.TextTransparency = 0 end end)
 	nm.TextTransparency = 1
 	-- おわり：フラッシュして消える
-	task.delay(1.3, function()
+	task.delay(1.3 * k, function()
 		flash(false)
 		if root.Parent then root:Destroy() end
 	end)
@@ -2229,15 +2230,23 @@ renderBattle = function()
 	local sur = place(button(arena, B.surr and "もう一度で降参" or "降参", GRAY, function()
 		if acting or B.phase == "over" then return end
 		if B.surr then battleAct:FireServer("surrender") else B.surr = true; renderBattle(); task.delay(3, function() if B then B.surr = false end end) end
-	end, 16), 0.01, 0.86, 0.12, 0.07); sur.ZIndex = 22
+	end, 16), 0.01, 0.86, 0.09, 0.07); sur.ZIndex = 22
 	-- オートバトル（コンピューター戦だけ）
 	if not B.pvp and B.phase ~= "over" then
 		local ab = place(button(arena, DK.auto and "🤖 オート中" or "🤖 オート", DK.auto and GOLD or PANEL, function()
 			DK.auto = not DK.auto; DK.autoSig = nil
 			toast(DK.auto and "🤖 オートバトル ON：自動で戦うよ（もう一度押すと止まる）" or "🤖 オートバトル OFF")
 			renderBattle(); DK.autoKick()
-		end, 16), 0.14, 0.86, 0.12, 0.07); ab.ZIndex = 22
+		end, 15), 0.105, 0.86, 0.095, 0.07); ab.ZIndex = 22
 		stroke(ab, DK.auto and WHITE or GOLD, 2)
+		-- 早送り：x1 → x2 → x3 → x1
+		local sp = DK.speed or 1
+		local fb = place(button(arena, "⏩ x" .. sp, (sp > 1) and GOLD or PANEL, function()
+			DK.speed = (sp % 3) + 1
+			battleAct:FireServer("speed", DK.speed)
+			renderBattle()
+		end, 16), 0.01, 0.935, 0.19, 0.055); fb.ZIndex = 22
+		stroke(fb, (sp > 1) and WHITE or GOLD, 2)
 	end
 	-- 右側：操作
 	local rx, rw = 0.63, 0.36
@@ -2544,7 +2553,7 @@ end
 DK.autoKick = function()
 	if not (DK.auto and B and not B.pvp and B.phase ~= "over") then return end
 	local mine = B
-	task.delay(0.7, function()
+	task.delay(0.7 / (DK.speed or 1), function()
 		if B ~= mine or acting or not DK.auto or B.phase == "over" then return end
 		local ok, a, x, y = pcall(DK.autoPick)
 		if not ok or not a then return end
@@ -2597,6 +2606,7 @@ startBattle = function()
 	B.tutorial = (P.stats and P.stats.battles or 0) <= 2 -- はじめの2回はヒントを出す
 	DK.stageKey = nil -- 新しいバトルでステージを選びなおす
 	topbar.Visible = false; nav.Visible = false; content.Visible = false; arena.Visible = true; setBgm("battle")
+	if (DK.speed or 1) > 1 then battleAct:FireServer("speed", DK.speed) end
 	renderBattle()
 	DK.autoKick()
 end

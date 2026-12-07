@@ -371,7 +371,7 @@ local function stepFor(b)
 	return function(B, sec)
 		if battles[b.p1] ~= b then error("battle closed") end
 		broadcast(b)
-		if sec and sec > 0 then task.wait(sec) end
+		if sec and sec > 0 then task.wait(sec / (b.speed or 1)) end
 	end
 end
 
@@ -474,6 +474,11 @@ battleAct.OnServerEvent:Connect(function(player, action, a1, a2)
 	local b = battles[player]
 	if not b or type(action) ~= "string" then return end
 	if action == "surrender" and b.running then b.quit = player; return end
+	-- 早送り（コンピューター戦だけ・1〜3倍）。相手の番の途中でも変えられる
+	if action == "speed" then
+		if not b.pvp then b.speed = math.clamp(math.floor(tonumber(a1) or 1), 1, 3) end
+		return
+	end
 	if b.running then return end -- 相手のターン中など。盤面はそのうち届く
 	local f = acts[action]
 	if not f or b.B.phase == "over" then return broadcast(b) end
