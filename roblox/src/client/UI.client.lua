@@ -611,7 +611,7 @@ end
 local openPackFlow
 local PACK_IMG = { base = "pack", tsuki = "pack3" }
 local PREM_IMG = { base = "pack2", tsuki = "pack4" } -- プレミアムパックの絵（パックごと）
-local PACK_ASPECT = { pack = 0.743, pack2 = 0.876, pack3 = 0.679 } -- パックの絵の よこ÷たて
+local PACK_ASPECT = { pack = 0.743, pack2 = 0.876, pack3 = 0.679, pack4 = 0.667 } -- パックの絵の よこ÷たて
 local function packName(pack)
 	for _, k in ipairs(D.packs) do if k.id == pack then return k.n end end
 	return "幻獣覚醒パック"
