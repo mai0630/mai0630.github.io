@@ -490,7 +490,7 @@ do
 	_G.GENJU_TEST.reveal({ ids = { "star_whale", "star_whale", "star_whale", "star_whale", "star_whale" }, isNew = {}, kira = {}, kind = "premium", pack = "base", god = true, legend = true })
 	noErr("legend reveal start")
 	game:GetService("RunService").Heartbeat:Fire(0.016); noErr("legend fx frame")
-	assert(has("なにかがちがう"), "special pack banner")
+	assert(has("様子が違う"), "special pack banner")
 	print("special pack ok")
 end
 print("UI OK")

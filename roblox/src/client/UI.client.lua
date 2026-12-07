@@ -723,7 +723,8 @@ DK.specialPack = function(ov, pk, res, hint)
 	local sp = make("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.fromScale(0.5, 0.85), ZIndex = 56 }, root)
 	sparkles(sp, legend and 16 or 10, legend and WHITE or Color3.fromRGB(255, 235, 150))
 	-- 上の文字
-	local msg = legend and "🌈👑 な、なにかがちがう…!? パックが虹色に光っている！ 👑🌈" or "✨ パックがキラキラ光っている…！ ✨"
+	-- 開ける前は、まだ何のパックかは言わない（「いつもと様子が違う…？」だけ）
+	local msg = legend and "🌈 …!? いつもと様子が違う…!? 🌈" or "✨ …あれ？ いつもと様子が違うようだ…？ ✨"
 	local banner = place(label(root, msg, { TextColor3 = legend and WHITE or GOLD, TextStrokeTransparency = 0, ZIndex = 57 }, 34), 0.05, 0.02, 0.9, 0.08)
 	local bg = legend and make("UIGradient", { Color = RAINBOW }, banner) or nil
 	local px = pk.Position
@@ -738,26 +739,27 @@ DK.specialPack = function(ov, pk, res, hint)
 		end
 		if legend then rays.Size = UDim2.fromScale(1.1 + 0.08 * math.sin(t * 3), 1.1 + 0.08 * math.sin(t * 3)) end
 	end
-	-- 伝説パックだけの、もっとすごい演出（キラキラパックとの差）
-	if legend then
-		local dark = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(0, 0, 0), BackgroundTransparency = 0.35, BorderSizePixel = 0, ZIndex = 49 }, root)
+	-- 画面が暗くなり、光の輪が広がり、星がふってくる（伝説は虹色で、もっと多く・強く）
+	do
+		local SEQ = legend and RAINBOW or GOLDSEQ
+		local dark = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(0, 0, 0), BackgroundTransparency = legend and 0.35 or 0.5, BorderSizePixel = 0, ZIndex = 49 }, root)
 		local tint = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE, BackgroundTransparency = 0.85, BorderSizePixel = 0, ZIndex = 49 }, root)
-		local tg = make("UIGradient", { Color = RAINBOW, Rotation = 30 }, tint)
+		local tg = make("UIGradient", { Color = SEQ, Rotation = 30 }, tint)
 		-- 虹色の衝撃波（輪が広がる）
 		local rings = {}
-		for k = 1, 3 do
+		for k = 1, legend and 3 or 2 do
 			local ring = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.fromScale(0.1, 0.1), BackgroundTransparency = 1, ZIndex = 50 }, root)
 			make("UIAspectRatioConstraint", { AspectRatio = 1 }, ring)
 			corner(ring, 0.5)
 			local st = make("UIStroke", { Thickness = 6, Color = WHITE }, ring)
-			make("UIGradient", { Color = RAINBOW }, st)
+			make("UIGradient", { Color = SEQ }, st)
 			rings[k] = { f = ring, st = st }
 		end
 		-- 王冠と星がふってくる
 		local falls = {}
-		for k = 1, 10 do
-			local f = make("TextLabel", { BackgroundTransparency = 1, Text = (k % 3 == 0) and "👑" or "✨", TextScaled = true, Font = FONT, Size = UDim2.fromScale(0.04, 0.07), ZIndex = 56 }, root)
-			falls[k] = { f = f, x = (k - 0.5) / 10, sp = 0.15 + (k % 4) * 0.05, off = k * 0.37 }
+		for k = 1, legend and 10 or 6 do
+			local f = make("TextLabel", { BackgroundTransparency = 1, Text = (legend and k % 3 == 0) and "👑" or "✨", TextScaled = true, Font = FONT, Size = UDim2.fromScale(0.04, 0.07), ZIndex = 56 }, root)
+			falls[k] = { f = f, x = (k - 0.5) / (legend and 10 or 6), sp = 0.15 + (k % 4) * 0.05, off = k * 0.37 }
 		end
 		fxReg[dark] = function(t)
 			tg.Offset = Vector2.new(math.sin(t * 1.2) * 0.5, 0)
@@ -773,12 +775,10 @@ DK.specialPack = function(ov, pk, res, hint)
 				fl.f.Rotation = math.sin(t * 2 + fl.off) * 20
 			end
 		end
-		-- 開ける前に、まず大きなカットイン
-		DK.legendCut(ov)
 	end
 	flash(true); sfx(legend and "ssr" or "rare")
 	if legend then task.delay(0.4, function() if root.Parent then sfx("special") end end) end
-	if hint then hint.Text = legend and "👉 とくべつなパック！ 線をなぞって開けよう！" or "👉 キラキラのパック！ 線をなぞって開けよう！" end
+	if hint then hint.Text = "👉 …なにかが起きそう!? 線をなぞって開けよう！" end
 	return function() if root.Parent then root:Destroy() end; pk.Position = px end
 end
 
@@ -1020,10 +1020,13 @@ local function revealPack(res, again)
 		task.wait(0.45)
 		TweenService:Create(pk, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Position = UDim2.fromScale(0.5, 1.1) }):Play()
 		task.wait(0.3)
-		if res.legend then toast("🌈👑 伝説のSSRパック！！ 5枚全部SSR！！ 👑🌈"); flash(true); sfx("ssr")
-		elseif res.god then toast("✨ キラキラパック！ 5枚全部SR以上！ ✨")
-		elseif res.pity then toast("天井！ " .. res.pity .. "確定！") end
+		if res.pity and not res.god then toast("天井！ " .. res.pity .. "確定！") end
 		pk:Destroy(); if halo then halo:Destroy() end
+		-- 開けてはじめて、何のパックかがわかる：大きなカットイン
+		if res.legend or res.god then
+			DK.specialCut(ov, res.legend)
+			task.wait(1.6)
+		end
 		-- 1枚ずつ見る前に、5枚の束でドキドキ：横からのぞくと、キラ・SSRのふちが虹色に光る
 		idx = 1
 		if useStack then openStack() else phase = "cards"; showCard() end
@@ -1143,23 +1146,36 @@ DK.bulkView = function(list, from)
 end
 -- 残りのパックを、ぜんぶ自動で開ける演出（1つずつ順番にパックがはじけて、いちばんレアなカードが出てくる）→ そのあと一覧
 -- まとめて開けるときの、伝説パックの短いカットイン（虹色の帯と大きな文字）
-DK.legendCut = function(ov)
+-- とくべつなパックのカットイン（伝説：虹色、キラキラ：金色）
+DK.specialCut = function(ov, legend)
+	local SEQ = legend and RAINBOW or GOLDSEQ
 	local root = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(0, 0, 0), BackgroundTransparency = 0.25, ZIndex = 70, ClipsDescendants = true }, ov)
 	local band = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(1.6, 0.36), Position = UDim2.fromScale(-0.8, 0.5), Rotation = -6,
 		BackgroundColor3 = WHITE, BorderSizePixel = 0, ZIndex = 71 }, root)
-	make("UIGradient", { Color = RAINBOW }, band)
-	stroke(band, GOLD, 4)
+	make("UIGradient", { Color = SEQ }, band)
+	stroke(band, legend and GOLD or WHITE, 4)
 	TweenService:Create(band, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = UDim2.fromScale(0.5, 0.5) }):Play()
-	local big = place(label(root, "👑 伝説のSSRパック！！ 👑", { ZIndex = 73, TextColor3 = WHITE, TextStrokeTransparency = 0, TextStrokeColor3 = Color3.fromRGB(80, 30, 120) }, 90), 0.05, 0.38, 0.9, 0.24)
+	for k = 1, 10 do -- 横に走る光の線
+		local y = 0.33 + (k - 1) * 0.035
+		local ln = make("Frame", { Size = UDim2.fromScale(0.2 + (k % 3) * 0.1, 0.006), Position = UDim2.fromScale(1.1, y), BackgroundColor3 = WHITE, BackgroundTransparency = 0.2, BorderSizePixel = 0, ZIndex = 72 }, root)
+		TweenService:Create(ln, TweenInfo.new(0.35 + (k % 4) * 0.08, Enum.EasingStyle.Linear, Enum.EasingDirection.In, 3), { Position = UDim2.fromScale(-0.6, y) }):Play()
+	end
+	local text = legend and "👑 伝説のSSRパック！！ 👑" or "✨ キラキラパック！！ ✨"
+	local big = place(label(root, text, { ZIndex = 73, TextColor3 = WHITE, TextStrokeTransparency = 0, TextStrokeColor3 = legend and Color3.fromRGB(80, 30, 120) or Color3.fromRGB(110, 60, 0) }, 90), 0.05, 0.38, 0.9, 0.24)
 	local sc = make("UIScale", { Scale = 2.5 }, big)
 	TweenService:Create(sc, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
-	local sub = place(label(root, "5枚ぜんぶ SSR！", { ZIndex = 73, TextColor3 = GOLD, TextStrokeTransparency = 0 }, 40), 0.25, 0.63, 0.5, 0.09)
+	local sub = place(label(root, legend and "5枚全部 SSR！" or "5枚全部 SR以上！ SSRも1枚以上確定！", { ZIndex = 73, TextColor3 = GOLD, TextStrokeTransparency = 0 }, 40), 0.15, 0.63, 0.7, 0.09)
 	local sp = make("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 72 }, root)
-	sparkles(sp, 14, WHITE)
-	flash(true); sfx("special"); task.delay(0.3, function() sfx("ssr") end)
-	fxReg[root] = function(t) sub.Rotation = math.sin(t * 8) * 3 end
-	task.delay(1.4, function() if root.Parent then root:Destroy() end end)
+	sparkles(sp, legend and 16 or 12, legend and WHITE or Color3.fromRGB(255, 235, 150))
+	flash(true)
+	if legend then sfx("special"); task.delay(0.3, function() sfx("ssr") end) else sfx("ssr"); task.delay(0.3, function() sfx("rare") end) end
+	fxReg[root] = function(t)
+		sub.Rotation = math.sin(t * 8) * 3
+		root.Position = (t % 0.5 < 0.15) and UDim2.fromScale(math.sin(t * 70) * 0.006, 0) or UDim2.fromScale(0, 0)
+	end
+	task.delay(1.5, function() if root.Parent then root:Destroy() end end)
 end
+DK.legendCut = function(ov) return DK.specialCut(ov, true) end
 DK.bulkOpen = function(list, from)
 	local ov = openOverlay()
 	local m = #list - from + 1
@@ -1220,9 +1236,9 @@ DK.bulkOpen = function(list, from)
 		local bid = r.ids[bi]
 		local c = D.cards[bid]
 		-- 伝説パックの番：いったん止まって、短いカットイン
-		if r.legend and not s0.cut then
+		if (r.legend or r.god) and not s0.cut then
 			s0.cut = true
-			DK.legendCut(ov)
+			DK.specialCut(ov, r.legend)
 			task.delay(1.6, function() openOne(k) end)
 			return
 		end

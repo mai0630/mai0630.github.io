@@ -26,6 +26,8 @@ C.INFINITE_COINS = { "kaito_170307" }
 -- プレゼント：パックを開けたとき、かならず とくべつなパックが出る（上から順に1回ずつ）
 -- force = "god"（キラキラパック）／"legend"（伝説のSSRパック）、premiumOnly = プレミアムパックのときだけ
 C.LEGEND_GIFTS = {
+	{ id = "kaito_god_2", name = "kaito_170307", force = "god" },
+	{ id = "kaito_legend_4", name = "kaito_170307", force = "legend" },
 	{ id = "kaito_god_1", name = "kaito_170307", force = "god" },
 	{ id = "kaito_legend_3", name = "kaito_170307", force = "legend" },
 	{ id = "kaito_legend_1", name = "kaito_170307", force = "legend", premiumOnly = true },
@@ -167,6 +169,10 @@ function C.openPack(D, rng, kind, pity, pack, force)
 	elseif roll < C.SSR_PACK_RATE + C.GOD_RATE then
 		ids = {}
 		for i = 1, 5 do ids[i] = pick(rng, (rng() < 0.2) and byR.SSR or byR.SR) end
+		-- SSRが1枚もなければ、1枚はSSRにする（SSR1枚以上確定）
+		local hasSSR = false
+		for _, id in ipairs(ids) do if D.cards[id].r == "SSR" then hasSSR = true end end
+		if not hasSSR then ids[math.floor(rng() * 5) + 1] = pick(rng, byR.SSR) end
 		info.god = true
 	else
 		ids = C.drawPack(D, rng, kind, pack)
