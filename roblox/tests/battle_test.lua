@@ -409,4 +409,13 @@ do
 	print("auto wins /40", wins.easy, wins.mid, wins.hard, wins.legend)
 	check(wins.easy > wins.mid and wins.mid > wins.legend, "difficulty order")
 end
+-- 伝説のSSRパック：5枚ぜんぶSSR
+do
+	local seq = 0
+	local ids, info = C.openPack(D, function(n) if n then seq = seq + 1; return (seq % n) + 1 end return 0.00005 end, "normal", { sr = 0, ssr = 0 }, "base")
+	check(info.legend and info.god, "ssr pack flag")
+	for _, id in ipairs(ids) do check(D.cards[id].r == "SSR", "ssr pack card " .. id) end
+	local _, info2 = C.openPack(D, function(n) if n then return 1 end return 0.0005 end, "normal", { sr = 0, ssr = 0 }, "base")
+	check(info2.god and not info2.legend, "kirakira pack still works")
+end
 print("OK")

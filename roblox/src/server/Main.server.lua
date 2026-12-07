@@ -189,7 +189,7 @@ local function openPack(player, p, kind)
 	p.stats.packs = (p.stats.packs or 0) + 1
 	p.daily.packs = (p.daily.packs or 0) + 1
 	dirty[player] = true
-	return { ids = ids, isNew = isNew, kira = isKira, kind = kind, pack = pack, god = info.god, pity = info.pity }
+	return { ids = ids, isNew = isNew, kira = isKira, kind = kind, pack = pack, god = info.god, legend = info.legend, pity = info.pity }
 end
 
 local actions = {}

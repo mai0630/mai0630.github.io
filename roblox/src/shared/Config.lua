@@ -107,6 +107,7 @@ C.PITY_SR = 10
 C.PITY_SSR = 50
 C.KIRA_RATE = { normal = 0.05, premium = 0.10 } -- キラ版が出る確率（1枚ごと）
 C.GOD_RATE = 0.001 -- 5枚すべてSR以上の「キラキラパック」
+C.SSR_PACK_RATE = 0.0001 -- 5枚すべてSSRの「伝説のSSRパック」（1万パックに1回）
 C.SELL = { N = 5, R = 15, SR = 40, SSR = 100 }      -- ダブり（3枚目から）をコインに
 C.EXCH = { N = 60, R = 150, SR = 400, SSR = 1000 }  -- カード交換所
 
@@ -116,7 +117,12 @@ function C.openPack(D, rng, kind, pity, pack)
 	local byR = C.packPool(D, kind, pack)
 	local info = {}
 	local ids
-	if rng() < C.GOD_RATE then
+	local roll = rng()
+	if roll < C.SSR_PACK_RATE then
+		ids = {}
+		for i = 1, 5 do ids[i] = pick(rng, byR.SSR) end
+		info.god = true; info.legend = true
+	elseif roll < C.SSR_PACK_RATE + C.GOD_RATE then
 		ids = {}
 		for i = 1, 5 do ids[i] = pick(rng, (rng() < 0.2) and byR.SSR or byR.SR) end
 		info.god = true

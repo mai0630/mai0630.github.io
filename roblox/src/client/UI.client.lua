@@ -200,6 +200,7 @@ end)
 
 -- 指（マウス）でなぞる操作。btn を押したところから動かした量を cb.move(dx, dy) に渡す
 -- 戻り値の recent() は「いまのタップはなぞった後だった」（Activated で無視するため）
+local DK = { slot = 1 } -- デッキ画面で作っている番号など
 local function dragOn(btn, cb)
 	local st = { down = false, moved = false, endAt = -1 }
 	local sx, sy = 0, 0
@@ -751,13 +752,18 @@ local function revealPack(res, again)
 		local h = 0.5
 		local w = cardW(h)
 		local x0 = 0.5 - (w * 5 + 0.015 * 4) / 2
-		for i, id in ipairs(ids) do
-			local cf = place(cardFrame(ov, id, { button = true, mine = true, kira = isKira[i] and true or false }), x0 + (i - 1) * (w + 0.015), 0.18, w, h)
-			cf.ZIndex = 51
-			cf.Activated:Connect(function() showDetail(id) end)
-			if isNew[i] then
-				local nl = place(label(ov, "NEW", { BackgroundColor3 = RED, ZIndex = 53 }, 16), x0 + (i - 1) * (w + 0.015) + w * 0.6, 0.16, w * 0.4, 0.05)
-				corner(nl, 0.4)
+		local all3d = true
+		for _, id in ipairs(ids) do if not Images.cards[id] then all3d = false end end
+		if all3d and #ids == 5 then DK.summary3d(ov, ids, isKira, isNew)
+		else
+			for i, id in ipairs(ids) do
+				local cf = place(cardFrame(ov, id, { button = true, mine = true, kira = isKira[i] and true or false }), x0 + (i - 1) * (w + 0.015), 0.18, w, h)
+				cf.ZIndex = 51
+				cf.Activated:Connect(function() showDetail(id) end)
+				if isNew[i] then
+					local nl = place(label(ov, "NEW", { BackgroundColor3 = RED, ZIndex = 53 }, 16), x0 + (i - 1) * (w + 0.015) + w * 0.6, 0.16, w * 0.4, 0.05)
+					corner(nl, 0.4)
+				end
 			end
 		end
 		local b1 = place(button(ov, "とじる", GOLD, function() closeOverlay(); go(current) end), 0.52, 0.76, 0.16, 0.1); b1.ZIndex = 51
@@ -909,7 +915,8 @@ local function revealPack(res, again)
 		task.wait(0.45)
 		TweenService:Create(pk, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Position = UDim2.fromScale(0.5, 1.1) }):Play()
 		task.wait(0.3)
-		if res.god then toast("✨ キラキラパック！ 5枚ぜんぶSR以上！ ✨")
+		if res.legend then toast("🌈👑 伝説のSSRパック！！ 5枚ぜんぶSSR！！ 👑🌈"); flash(true); sfx("ssr")
+		elseif res.god then toast("✨ キラキラパック！ 5枚ぜんぶSR以上！ ✨")
 		elseif res.pity then toast("天井！ " .. res.pity .. "確定！") end
 		pk:Destroy(); if halo then halo:Destroy() end
 		phase = "cards"; idx = 1; showCard()
@@ -1061,11 +1068,133 @@ local function oddsModal()
 	table.insert(lines, string.format("【時間交代】パックは %d 時間ごとに %s の順で交代し、くり返します", C.ROTATE_SEC / 3600, (function() local t = {} for _, k in ipairs(D.packs) do table.insert(t, k.n) end return table.concat(t, " → ") end)()))
 	table.insert(lines, string.format("【キラ版】1枚ごとに、通常パック %d%%・プレミアムパック %d%% でキラ版になります（強さは同じ）", C.KIRA_RATE.normal * 100, C.KIRA_RATE.premium * 100))
 	table.insert(lines, string.format("【キラキラパック】%.1f%% で、5枚すべてが SR 以上になります", C.GOD_RATE * 100))
+	table.insert(lines, string.format("【伝説のSSRパック】%.2f%%（1万パックに1回）で、5枚すべてが SSR になります", C.SSR_PACK_RATE * 100))
 	table.insert(lines, string.format("【天井】SR 以上が出ないまま %d パック目は SR 確定、SSR が出ないまま %d パック目は SSR 確定", C.PITY_SR, C.PITY_SSR))
 	table.insert(lines, "※パックはコインと無料パックだけで開けます。Robux（お金）では売っていません")
 	local body = place(label(pnl, table.concat(lines, "\n"), { ZIndex = 52, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top }, 20), 0.05, 0.12, 0.9, 0.72)
 	local close = place(button(pnl, "とじる", GOLD, closeOverlay), 0.38, 0.87, 0.24, 0.09)
 	close.ZIndex = 52
+end
+
+-- パックを開けたあとの5枚：3Dでならべて、長押しして指を動かすと5枚まとめてかたむく
+-- キラ版・SSRは光る（キラは虹色のふち、SSRは金色のふち）。タップでカードの説明
+DK.summary3d = function(ov, ids, isKira, isNew)
+	local AX, AY, AW, AH = 0.03, 0.13, 0.94, 0.6 -- 5枚をならべる場所
+	local area = place(make("Frame", { BackgroundTransparency = 1, ZIndex = 51 }, ov), AX, AY, AW, AH)
+	local fx = Images.fx or {}
+	local H, GAP = 10, 0.9
+	local W = H * 0.72
+	local n = #ids
+	local total = W * n + GAP * (n - 1)
+	-- 後ろの光（キラ・SSRだけ）
+	local glows, sparks, taps, parts = {}, {}, {}, {}
+	for i, id in ipairs(ids) do
+		local c = D.cards[id]
+		local kira = isKira[i] and true or false
+		if kira or c.r == "SSR" then
+			local g = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = kira and Color3.fromRGB(210, 180, 255) or Color3.fromRGB(255, 215, 110), BackgroundTransparency = 0.5, BorderSizePixel = 0, ZIndex = 51 }, area)
+			corner(g, 0.3)
+			make("UIGradient", { Transparency = nseq({ { 0, 1 }, { 0.5, 0.1 }, { 1, 1 } }), Rotation = 90 }, g)
+			glows[i] = g
+		end
+	end
+	local vp = make("ViewportFrame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 52,
+		Ambient = Color3.fromRGB(205, 205, 215), LightColor = Color3.fromRGB(255, 255, 255), LightDirection = Vector3.new(-0.35, -0.55, 1) }, area)
+	local cam = make("Camera", { FieldOfView = 30 }, vp)
+	vp.CurrentCamera = cam
+	for i, id in ipairs(ids) do
+		local c = D.cards[id]
+		local kira = isKira[i] and true or false
+		local edge = kira and Color3.fromRGB(235, 225, 255) or RCOLOR[c.r]
+		local back = make("Part", { Anchored = true, Size = Vector3.new(W + 0.4, H + 0.4, 0.12), Color = edge, Material = Enum.Material.SmoothPlastic }, vp)
+		local card = make("Part", { Anchored = true, Size = Vector3.new(W, H, 0.2), Color = Color3.fromRGB(20, 14, 40), Material = Enum.Material.SmoothPlastic }, vp)
+		make("Decal", { Face = Enum.NormalId.Front, Texture = Images.cards[id], ZIndex = 1 }, card)
+		local holo, glare
+		if fx.holo and (kira or c.r == "SSR") then
+			holo = make("Texture", { Face = Enum.NormalId.Front, Texture = fx.holo, ZIndex = 2, StudsPerTileU = W * 1.6, StudsPerTileV = W * 1.6,
+				Transparency = kira and 0.5 or 0.82, Color3 = kira and WHITE or Color3.fromRGB(255, 215, 120) }, card)
+		end
+		if fx.glare and (kira or c.r == "SSR" or c.r == "SR") then
+			glare = make("Texture", { Face = Enum.NormalId.Front, Texture = fx.glare, ZIndex = 3, StudsPerTileU = W * 3, StudsPerTileV = W * 3, Transparency = kira and 0.25 or 0.4 }, card)
+		end
+		-- カメラから見て左から右へ（カメラは +Z を向いているので、画面の右は -X）
+		local x = -((i - 1) * (W + GAP) - (total - W) / 2)
+		parts[i] = { card = card, back = back, holo = holo, glare = glare, x = x, kira = kira, ssr = c.r == "SSR" }
+		-- タップ用（見えないボタン）と、星のまたたき
+		local tb = make("TextButton", { Text = "", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 54 }, area)
+		taps[i] = tb
+		if kira or c.r == "SSR" then
+			local sp = make("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 53 }, area)
+			sparkles(sp, kira and 6 or 4, kira and WHITE or Color3.fromRGB(255, 235, 150))
+			sparks[i] = sp
+		end
+		if isNew[i] then
+			local nl = make("TextLabel", { Text = "NEW", BackgroundColor3 = RED, TextColor3 = WHITE, Font = FONT, TextScaled = true, AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 55 }, area)
+			corner(nl, 0.4)
+			parts[i].newL = nl
+		end
+	end
+	-- かたむき：長押しして指を動かすと、5枚まとめて
+	local tx, ty, cx, cy, holding = 0, 0, 0, 0, false
+	local drags = {}
+	local function hook(btn)
+		local d = dragOn(btn, {
+			start = function() holding = true end,
+			move = function(dx, dy)
+				local wpx = math.max(200, area.AbsoluteSize.X * 0.2)
+				tx = math.max(-1, math.min(1, dx / wpx)); ty = math.max(-1, math.min(1, dy / wpx))
+			end,
+			stop = function() holding = false; tx, ty = 0, 0 end,
+		})
+		table.insert(drags, d)
+		return d
+	end
+	local bg = make("TextButton", { Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 51 }, area)
+	hook(bg)
+	for i, tb in ipairs(taps) do
+		local d = hook(tb)
+		tb.Activated:Connect(function()
+			for _, x in ipairs(drags) do if x.recent() then return end end
+			showArt(ids[i], isKira[i] and true or false) -- 大きく3Dで見る（もどると5枚の画面のまま）
+		end)
+	end
+	local tan15 = math.tan(math.rad(15))
+	fxReg[vp] = function(t)
+		local asz = area.AbsoluteSize
+		local aspect = (asz.Y > 0) and (asz.X / asz.Y) or 2.5
+		local dist = math.max((H / 2 + 1.2) / tan15, (total / 2 + 1) / (tan15 * aspect))
+		cam.CFrame = CFrame.new(Vector3.new(0, 0, -dist), Vector3.new(0, 0, 0))
+		local gx, gy = tx, ty
+		if not holding then gx, gy = math.sin(t * 0.8) * 0.12, math.cos(t * 0.6) * 0.08 end -- さわっていない時はゆらゆら
+		cx = cx + (gx - cx) * 0.15; cy = cy + (gy - cy) * 0.15
+		local halfW = dist * tan15 * aspect -- 画面の半分の幅（スタッド）
+		for i, p in ipairs(parts) do
+			local wob = holding and 0 or math.sin(t * 1.1 + i) * 0.04
+			local cf = CFrame.new(Vector3.new(p.x, 0, 0)) * CFrame.Angles(-cy * 0.5, cx * 0.6 + wob, 0)
+			p.card.CFrame = cf
+			p.back.CFrame = cf * CFrame.new(Vector3.new(0, 0, 0.1))
+			if p.kira then p.back.Color = Color3.fromHSV((t * 0.2 + i * 0.13 + cx * 0.3) % 1, 0.4, 1)
+			elseif p.ssr then p.back.Color = GOLD:Lerp(WHITE, (math.sin(t * 3 + i) + 1) * 0.25) end
+			if p.glare then p.glare.OffsetStudsU = W * 0.2 + cx * W * 1.3; p.glare.OffsetStudsV = cy * W * 1.1 end
+			if p.holo then
+				p.holo.OffsetStudsU = cx * W * 0.9 + t * 0.25; p.holo.OffsetStudsV = cy * W * 0.7
+				if p.kira then p.holo.Transparency = 0.55 - 0.3 * math.min(1, math.abs(cx) + math.abs(cy)) end
+			end
+			-- 画面の上の位置（タップ・光・NEW をカードに合わせる）
+			local u = 0.5 - p.x / (2 * halfW)
+			local cw = W / (2 * halfW)
+			local ch = H / (2 * dist * tan15)
+			taps[i].Position = UDim2.fromScale(u, 0.5); taps[i].Size = UDim2.fromScale(cw, ch)
+			if glows[i] then
+				local pulse = (math.sin(t * 3 + i) + 1) / 2
+				glows[i].Position = UDim2.fromScale(u, 0.5); glows[i].Size = UDim2.fromScale(cw * (1.25 + pulse * 0.12), ch * 1.12)
+				glows[i].BackgroundTransparency = 0.35 + (1 - pulse) * 0.4
+			end
+			if sparks[i] then sparks[i].Position = UDim2.fromScale(u, 0.47); sparks[i].Size = UDim2.fromScale(cw, ch * 0.9) end
+			if p.newL then p.newL.Position = UDim2.fromScale(u + cw * 0.3, 0.5 - ch * 0.5); p.newL.Size = UDim2.fromScale(cw * 0.4, 0.08) end
+		end
+	end
+	place(label(ov, "👆 長押しして指を動かすと、5枚まとめて かたむくよ ・ タップで大きく見る", { ZIndex = 52, TextColor3 = MUTED }, 16), 0.2, 0.72, 0.6, 0.035)
 end
 
 -- ---------- ホーム ----------
@@ -1320,7 +1449,6 @@ local function myDeckNow(slot)
 	if slot == 1 then return C.autoDeck(D, P.cards), false end
 	return nil, false
 end
-local DK = { slot = 1 } -- デッキ画面で作っている番号など
 function DK.slotOf(key) return (key == "my") and 1 or tonumber(tostring(key or ""):match("^my(%d)$")) end
 function DK.icons(d) local t = {} for _, el in ipairs(d and d.types or {}) do table.insert(t, ICON[el]) end return table.concat(t) end
 local edit -- 作っているデッキ { cards, types }
