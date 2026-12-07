@@ -467,6 +467,24 @@ do
 	assert(has("HP 80") or has("HP "), "showcase second")
 	print("pack showcase ok")
 end
+-- まとめて開ける：伝説パックはカットイン＋5枚いっぺんに、キラキラは開ける前から光る
+do
+	local DKt = _G.GENJU_TEST.DK
+	local ss = { "star_whale", "star_whale", "star_whale", "star_whale", "star_whale" }
+	local nn = { "panda", "panda", "panda", "panda", "panda" }
+	DKt.bulkOpen({ { ids = nn, kind = "normal", pack = "base" }, { ids = ss, kind = "premium", pack = "base", god = true, legend = true }, { ids = nn, kind = "normal", pack = "base", god = true } }, 1)
+	game:GetService("RunService").Heartbeat:Fire(0.016); noErr("bulk pre-glow")
+	local sawCut = false
+	for _ = 1, 60 do
+		if has("伝説のSSRパック！！") then sawCut = true end
+		if has("（15枚）") then break end
+		M.runDelayed(); game:GetService("RunService").Heartbeat:Fire(0.016)
+	end
+	noErr("bulk legend")
+	assert(sawCut, "legend cut-in in bulk open")
+	assert(has("（15枚）") and has("伝説のSSRパック ×1") and has("キラキラパック ×1"), "bulk summary with specials")
+	print("bulk legend ok")
+end
 -- とくべつなパック（伝説）：開ける前から光る
 do
 	_G.GENJU_TEST.reveal({ ids = { "star_whale", "star_whale", "star_whale", "star_whale", "star_whale" }, isNew = {}, kira = {}, kind = "premium", pack = "base", god = true, legend = true })

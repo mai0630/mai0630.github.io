@@ -1103,6 +1103,24 @@ DK.bulkView = function(list, from)
 	local b = place(button(ov, "閉じる", GOLD, function() closeOverlay(); go(current) end), 0.42, 0.86, 0.16, 0.1); b.ZIndex = 51
 end
 -- 残りのパックを、ぜんぶ自動で開ける演出（1つずつ順番にパックがはじけて、いちばんレアなカードが出てくる）→ そのあと一覧
+-- まとめて開けるときの、伝説パックの短いカットイン（虹色の帯と大きな文字）
+DK.legendCut = function(ov)
+	local root = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(0, 0, 0), BackgroundTransparency = 0.25, ZIndex = 70, ClipsDescendants = true }, ov)
+	local band = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(1.6, 0.36), Position = UDim2.fromScale(-0.8, 0.5), Rotation = -6,
+		BackgroundColor3 = WHITE, BorderSizePixel = 0, ZIndex = 71 }, root)
+	make("UIGradient", { Color = RAINBOW }, band)
+	stroke(band, GOLD, 4)
+	TweenService:Create(band, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = UDim2.fromScale(0.5, 0.5) }):Play()
+	local big = place(label(root, "👑 伝説のSSRパック！！ 👑", { ZIndex = 73, TextColor3 = WHITE, TextStrokeTransparency = 0, TextStrokeColor3 = Color3.fromRGB(80, 30, 120) }, 90), 0.05, 0.38, 0.9, 0.24)
+	local sc = make("UIScale", { Scale = 2.5 }, big)
+	TweenService:Create(sc, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	local sub = place(label(root, "5枚ぜんぶ SSR！", { ZIndex = 73, TextColor3 = GOLD, TextStrokeTransparency = 0 }, 40), 0.25, 0.63, 0.5, 0.09)
+	local sp = make("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 72 }, root)
+	sparkles(sp, 14, WHITE)
+	flash(true); sfx("special"); task.delay(0.3, function() sfx("ssr") end)
+	fxReg[root] = function(t) sub.Rotation = math.sin(t * 8) * 3 end
+	task.delay(1.4, function() if root.Parent then root:Destroy() end end)
+end
 DK.bulkOpen = function(list, from)
 	local ov = openOverlay()
 	local m = #list - from + 1
@@ -1130,6 +1148,24 @@ DK.bulkOpen = function(list, from)
 		local pk = packImage(slot, r.kind, r.pack)
 		pk.Size = UDim2.fromScale(1, 1); pk.ZIndex = 52
 		slots[k] = { slot = slot, pk = pk, r = r }
+		-- とくべつなパックは、開ける前から光ってふるえている（あれ、1つだけ光ってる…!?）
+		if r.legend or r.god then
+			local pre = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1.35, 1.2),
+				BackgroundColor3 = WHITE, BackgroundTransparency = 0.3, BorderSizePixel = 0, ZIndex = 51 }, slot)
+			corner(pre, 0.5)
+			local g = make("UIGradient", { Color = r.legend and RAINBOW or GOLDSEQ, Transparency = nseq({ { 0, 1 }, { 0.5, 0.1 }, { 1, 1 } }) }, pre)
+			local sp = make("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 54 }, slot)
+			sparkles(sp, r.legend and 6 or 4, r.legend and WHITE or Color3.fromRGB(255, 235, 150))
+			slots[k].pre, slots[k].sp = pre, sp
+			fxReg[pre] = function(t)
+				g.Rotation = (t * 90) % 360
+				pre.BackgroundTransparency = 0.25 + 0.2 * math.sin(t * 5)
+				if pk.Parent and not slots[k].opened then
+					local a = (t % 1.2 < 0.4) and (r.legend and 4 or 2.5) or 0
+					pk.Rotation = math.sin(t * 50) * a
+				end
+			end
+		end
 	end
 	local function openOne(k)
 		if done or not ov.Parent then return end
@@ -1144,6 +1180,14 @@ DK.bulkOpen = function(list, from)
 		end
 		local bid = r.ids[bi]
 		local c = D.cards[bid]
+		-- 伝説パックの番：いったん止まって、短いカットイン
+		if r.legend and not s0.cut then
+			s0.cut = true
+			DK.legendCut(ov)
+			task.delay(1.6, function() openOne(k) end)
+			return
+		end
+		s0.opened = true
 		-- パックがふるえて、はじける
 		TweenService:Create(s0.pk, TweenInfo.new(0.06, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, 3, true), { Rotation = 6 }):Play()
 		sfx("tear")
@@ -1159,16 +1203,29 @@ DK.bulkOpen = function(list, from)
 				make("UIGradient", { Color = r.legend and RAINBOW or ColorSequence.new(col), Transparency = nseq({ { 0, 1 }, { 0.5, 0.15 }, { 1, 1 } }) }, glow)
 				fxReg[glow] = function(t) glow.Rotation = (t * 60) % 360 end
 			end
-			local cf = cardFrame(s0.slot, bid, { mine = true, kira = ((r.kira or {})[bi]) and true or false })
-			cf.AnchorPoint = Vector2.new(0.5, 0.5); cf.Position = UDim2.fromScale(0.5, 0.5); cf.Size = UDim2.fromScale(0.3, 0.3); cf.ZIndex = 53
-			TweenService:Create(cf, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Size = UDim2.fromScale(1, 1) }):Play()
+			if s0.sp then s0.sp:Destroy() end
+			if r.legend then
+				-- 伝説パック：5枚のSSRが、いっぺんに扇のように飛び出す
+				local nC = #r.ids
+				for j, id in ipairs(r.ids) do
+					local u = (j - (nC + 1) / 2)
+					local cf = cardFrame(s0.slot, id, { mine = true, kira = ((r.kira or {})[j]) and true or false })
+					cf.AnchorPoint = Vector2.new(0.5, 0.9); cf.Position = UDim2.fromScale(0.5, 0.9); cf.Size = UDim2.fromScale(0.2, 0.2); cf.ZIndex = 53 + j
+					TweenService:Create(cf, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+						{ Size = UDim2.fromScale(0.75, 0.75), Position = UDim2.fromScale(0.5 + u * 0.22, 0.9 - math.abs(u) * 0.04), Rotation = u * 12 }):Play()
+				end
+			else
+				local cf = cardFrame(s0.slot, bid, { mine = true, kira = ((r.kira or {})[bi]) and true or false })
+				cf.AnchorPoint = Vector2.new(0.5, 0.5); cf.Position = UDim2.fromScale(0.5, 0.5); cf.Size = UDim2.fromScale(0.3, 0.3); cf.ZIndex = 53
+				TweenService:Create(cf, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Size = UDim2.fromScale(1, 1) }):Play()
+			end
 			local tagText = r.legend and "👑伝説パック！" or (r.god and "✨キラキラ！") or ((c.r == "SSR") and "SSR!") or nil
 			if tagText then
 				local tg = place(label(s0.slot, tagText, { BackgroundColor3 = Color3.fromRGB(20, 12, 40), BackgroundTransparency = 0.15, TextColor3 = GOLD, ZIndex = 56 }, 16), -0.05, -0.08, 1.1, 0.12)
 				corner(tg, 0.4)
 			end
 			if special then flash(true); sfx("ssr") elseif c.r == "SSR" then flash(true); sfx("ssr") elseif c.r == "SR" then sfx("rare") else sfx("flip") end
-			task.delay((special or c.r == "SSR") and 0.7 or 0.3, function() openOne(k + 1) end)
+			task.delay(r.legend and 1.4 or ((special or c.r == "SSR") and 0.7 or 0.3), function() openOne(k + 1) end)
 		end)
 	end
 	task.delay(0.5, function() openOne(1) end)
