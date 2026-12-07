@@ -89,6 +89,10 @@ local function load(player)
 	p.kira = p.kira or {}
 	-- テスト用のコインのプレゼント（C.GRANTS、1人1回だけ）
 	p.grants = p.grants or {}
+	p.infCoins = nil
+	for _, n in ipairs(C.INFINITE_COINS or {}) do
+		if string.lower(player.Name) == string.lower(n) then p.infCoins = true end
+	end
 	for _, g in ipairs(C.GRANTS or {}) do
 		if not p.grants[g.id] and string.lower(player.Name) == string.lower(g.name) then
 			p.grants[g.id] = true
@@ -151,6 +155,7 @@ local function decksOf(p)
 	return p.decks
 end
 local function view(p)
+	if p.infCoins then p.coins = C.MAX_COINS end -- テストプレイ用：いつも最大（使っても、画面にもどるたびに満タン）
 	local c = charges(p)
 	local nextIn = 0
 	if c < C.PACK_MAX then nextIn = C.PACK_INTERVAL - ((os.time() - p.packBase) % C.PACK_INTERVAL) end

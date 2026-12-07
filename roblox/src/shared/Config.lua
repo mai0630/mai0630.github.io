@@ -20,6 +20,9 @@ C.GRANTS = {
 	{ id = "kaito_coin_1", name = "kaito_170307", coins = 3000 },
 	{ id = "kaito_coin_2", name = "kaito_170307", coins = 50000 },
 }
+-- テストプレイ用：コインがいつも最大で、使っても減らない人
+C.MAX_COINS = 9999999
+C.INFINITE_COINS = { "kaito_170307" }
 -- プレゼント：次にプレミアムパックを開けたとき、かならず「伝説のSSRパック」（1人1回だけ）
 C.LEGEND_GIFTS = {
 	{ id = "kaito_legend_1", name = "kaito_170307" },
