@@ -23,43 +23,61 @@ pcall(function() StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false) 
 pcall(function() StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Health, false) end)
 pcall(function() StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false) end)
 
--- ---------- 効果音 ----------
-local soundOn = true
+-- ---------- 効果音とBGM ----------
+-- 音量は 0〜10（7 がふつう）。BGM と効果音は別々に ON/OFF できる
+local snd = { bgm = 7, se = 7, bgmOn = true, seOn = true }
 local VOL = { click = 0.25, flip = 0.35, rare = 0.45, ssr = 0.5, tear = 0.3, win = 0.4, lose = 0.4, hit = 0.4, heal = 0.35, get = 0.4, energy = 0.35 }
 local soundObjs = {}
-local function sfx(name)
-	if not soundOn then return end
+local function seVol(name) return (VOL[name] or 0.4) * snd.se / 7 end
+local function sfxObj(name)
 	local id = Images.sounds and Images.sounds[name]
-	if not id then return end
-	local snd = soundObjs[name]
-	if not snd then
-		snd = Instance.new("Sound")
-		snd.SoundId = id; snd.Volume = VOL[name] or 0.4; snd.Parent = SoundService
-		soundObjs[name] = snd
+	if not id then return nil end
+	local o = soundObjs[name]
+	if not o then
+		o = Instance.new("Sound")
+		o.SoundId = id; o.Volume = seVol(name); o.Parent = SoundService
+		soundObjs[name] = o
 	end
-	pcall(function() SoundService:PlayLocalSound(snd) end)
+	return o
+end
+local function sfx(name)
+	if not snd.seOn or snd.se <= 0 then return end
+	local o = sfxObj(name)
+	if not o then return end
+	o.Volume = seVol(name)
+	pcall(function() o.TimePosition = 0; o:Play() end)
 end
 
--- ---------- BGM（ホームとバトルで切りかえ、ずっとループ） ----------
+-- BGM（ホームとバトルで切りかえ、ずっとループ）
 local BGMVOL = { home = 0.32, battle = 0.28 }
 local bgmObjs, bgmNow = {}, nil
+local function bgmObj(k)
+	if not bgmObjs[k] then
+		local id = Images.sounds and Images.sounds["bgm_" .. k]
+		if not id then return nil end
+		local o = Instance.new("Sound")
+		o.SoundId = id; o.Looped = true; o.Volume = 0; o.Parent = SoundService
+		bgmObjs[k] = o
+	end
+	return bgmObjs[k]
+end
+local function bgmTarget(k) return (k == bgmNow and snd.bgmOn) and BGMVOL[k] * snd.bgm / 7 or 0 end
 local function setBgm(name)
 	bgmNow = name
-	if name and not bgmObjs[name] then
-		local id = Images.sounds and Images.sounds["bgm_" .. name]
-		if id then
-			local snd = Instance.new("Sound")
-			snd.SoundId = id; snd.Looped = true; snd.Volume = 0; snd.Parent = SoundService
-			bgmObjs[name] = snd
-			pcall(function() snd:Play() end)
-		end
-	end
-	for k, snd in pairs(bgmObjs) do
-		local on = (k == name) and soundOn
-		if on and not snd.IsPlaying then pcall(function() snd:Play() end) end
-		TweenService:Create(snd, TweenInfo.new(on and 1.2 or 0.8), { Volume = on and BGMVOL[k] or 0 }):Play()
+	if name then bgmObj(name) end
+	for k, o in pairs(bgmObjs) do
+		local v = bgmTarget(k)
+		if v > 0 and not o.IsPlaying then pcall(function() o:Play() end) end
+		TweenService:Create(o, TweenInfo.new(v > 0 and 1.2 or 0.6), { Volume = v }):Play()
 	end
 end
+-- 音を先に読みこんでおく（はじめの音が鳴らないのを防ぐ）
+task.spawn(function()
+	local list = {}
+	for name in pairs(VOL) do local o = sfxObj(name); if o then table.insert(list, o) end end
+	for _, k in ipairs({ "home", "battle" }) do local o = bgmObj(k); if o then table.insert(list, o) end end
+	pcall(function() game:GetService("ContentProvider"):PreloadAsync(list) end)
+end)
 
 -- ---------- 見た目の基本 ----------
 local FONT = Enum.Font.GothamBold
@@ -132,7 +150,9 @@ corner(coinChip, 0.5); stroke(coinChip, GOLD)
 local packChip = place(label(topbar, "🎴 0", { BackgroundTransparency = 0.2, BackgroundColor3 = PANEL }, 26), 0.82, 0.2, 0.12, 0.6)
 corner(packChip, 0.5); stroke(packChip)
 local soundBtn = place(make("TextButton", { Text = "🔊", TextScaled = true, Font = FONT, BackgroundTransparency = 1, TextColor3 = WHITE }, topbar), 0.95, 0.2, 0.04, 0.6)
-soundBtn.Activated:Connect(function() soundOn = not soundOn; soundBtn.Text = soundOn and "🔊" or "🔇"; sfx("click"); setBgm(bgmNow) end)
+local soundModal -- 音の設定（下で中身を入れる）
+local function soundIcon() soundBtn.Text = (snd.bgmOn and snd.bgm > 0 or snd.seOn and snd.se > 0) and "🔊" or "🔇" end
+soundBtn.Activated:Connect(function() sfx("click"); soundModal() end)
 local passBtn = place(make("TextButton", { Text = "✨ パス", TextScaled = true, Font = FONT, BackgroundColor3 = Color3.fromRGB(120, 80, 20), TextColor3 = WHITE }, topbar), 0.52, 0.2, 0.12, 0.6)
 
 local content = place(make("Frame", { BackgroundTransparency = 1 }, stage), 0.02, 0.11, 0.96, 0.76)
@@ -302,6 +322,42 @@ local function closeOverlay() clear(overlay); overlay.Visible = false end
 local function openOverlay() clear(overlay); overlay.Visible = true; return overlay end
 
 local call -- サーバーをよぶ（下で中身を入れる）
+
+-- ---------- 音の設定 ----------
+soundModal = function()
+	local ov = openOverlay()
+	local pnl = panel(ov, 0.25, 0.12, 0.5, 0.76); pnl.ZIndex = 51
+	place(label(pnl, "🔊 音の設定", { TextColor3 = GOLD, ZIndex = 52 }, 34), 0.05, 0.03, 0.9, 0.1)
+	local function row(y, title, key, onKey, test)
+		place(label(pnl, title, { TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 52 }, 26), 0.06, y, 0.5, 0.08)
+		local on = snd[onKey]
+		local tb = place(button(pnl, on and "ON" or "OFF", on and Color3.fromRGB(70, 170, 110) or GRAY, function()
+			snd[onKey] = not snd[onKey]
+			setBgm(bgmNow); soundIcon(); test(); soundModal()
+		end, 22), 0.72, y, 0.22, 0.08)
+		tb.ZIndex = 52
+		local lv = snd[key]
+		for i = 1, 10 do
+			local seg = make("TextButton", { Text = "", AutoButtonColor = false, BorderSizePixel = 0, ZIndex = 52,
+				BackgroundColor3 = (on and i <= lv) and Color3.fromRGB(255, 205, 80):Lerp(Color3.fromRGB(255, 120, 200), i / 12) or Color3.fromRGB(60, 50, 100) }, pnl)
+			place(seg, 0.06 + (i - 1) * 0.076, y + 0.2 - 0.012 * i, 0.062, 0.03 + 0.012 * i)
+			corner(seg, 0.25)
+			seg.Activated:Connect(function()
+				snd[key] = i; snd[onKey] = true
+				setBgm(bgmNow); soundIcon(); test(); soundModal()
+			end)
+		end
+		place(label(pnl, on and (lv .. " / 10") or "OFF", { TextColor3 = MUTED, ZIndex = 52 }, 18), 0.82, y + 0.13, 0.14, 0.06)
+	end
+	row(0.15, "🎵 BGM（音楽）", "bgm", "bgmOn", function() end)
+	row(0.47, "🔔 効果音", "se", "seOn", function() sfx("get") end)
+	place(label(pnl, "バーをタップすると音の大きさが変わります", { TextColor3 = MUTED, ZIndex = 52 }, 18), 0.05, 0.76, 0.9, 0.06)
+	local cb = place(button(pnl, "とじる", GOLD, function()
+		closeOverlay()
+		call("setSound", snd)
+	end, 26), 0.35, 0.85, 0.3, 0.11)
+	cb.ZIndex = 52
+end
 -- ---------- カードの絵を大きく見る ----------
 local function showArt(id, kira)
 	local c = D.cards[id]
@@ -985,16 +1041,30 @@ local function offerText(offer)
 	return (#t > 0) and table.concat(t, "、") or "なし"
 end
 local function copyOffer(o) local n = {} for k, v in pairs(o or {}) do n[k] = v end return n end
+-- 横スクロールの列のカードを、列の高さに合わせてピクセルで並べる
+local function rowCardSize(row)
+	local h = math.floor(row.AbsoluteSize.Y - 10)
+	if h <= 4 then h = 97 end
+	return UDim2.fromOffset(math.floor(h * 0.72), h)
+end
+local function fitRowCards(row)
+	row:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		local sz = rowCardSize(row)
+		for _, c in ipairs(row:GetChildren()) do
+			if c:IsA("GuiObject") then c.Size = sz end
+		end
+	end)
+end
 local function cardRow(parent, x, y, w, h)
 	local row = place(make("ScrollingFrame", { BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 4, ScrollingDirection = Enum.ScrollingDirection.X,
 		AutomaticCanvasSize = Enum.AutomaticSize.X, CanvasSize = UDim2.new(0, 0, 1, 0) }, parent), x, y, w, h)
 	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, row)
+	fitRowCards(row)
 	return row
 end
 local function rowCard(row, id, order)
 	local cf = cardFrame(row, id, { button = true })
-	cf.Size = UDim2.new(0, 0, 1, -6)
-	make("UIAspectRatioConstraint", { AspectRatio = 0.72, DominantAxis = Enum.DominantAxis.Height }, cf)
+	cf.Size = rowCardSize(row)
 	cf.LayoutOrder = order
 	return cf
 end
@@ -1655,11 +1725,11 @@ renderBattle = function()
 	local hand = place(make("ScrollingFrame", { BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 4, ZIndex = 21,
 		ScrollingDirection = Enum.ScrollingDirection.X, AutomaticCanvasSize = Enum.AutomaticSize.X, CanvasSize = UDim2.new(0, 0, 1, 0) }, arena), 0.2, 0.855, 0.79, hh)
 	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, hand)
+	fitRowCards(hand)
 	for i, id in ipairs(me.hand) do
 		local c = D.cards[id]
 		local cf = cardFrame(hand, id, { button = true, mine = true, kira = (B.kiraMe or {})[id] and true or false })
-		cf.Size = UDim2.new(0, 0, 1, -6)
-		make("UIAspectRatioConstraint", { AspectRatio = 0.72, DominantAxis = Enum.DominantAxis.Height }, cf)
+		cf.Size = rowCardSize(hand)
 		cf.LayoutOrder = i
 		cf.ZIndex = 22
 		local can = false
@@ -1783,6 +1853,10 @@ make("UITextSizeConstraint", { MaxTextSize = 44 }, tapL)
 fxReg[tapL] = function(t) tapL.TextTransparency = 0.15 + 0.35 * (0.5 + 0.5 * math.sin(t * 3)) end
 
 local first = call("get")
+if P and type(P.snd) == "table" then
+	for k, v in pairs(P.snd) do if snd[k] ~= nil and type(v) == type(snd[k]) then snd[k] = v end end
+	soundIcon()
+end
 go("home")
 local titleReady = false
 tapL.Text = "▶ タップしてスタート"

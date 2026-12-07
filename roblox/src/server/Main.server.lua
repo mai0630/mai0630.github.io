@@ -140,7 +140,7 @@ local function view(p)
 	local nextIn = 0
 	if c < C.PACK_MAX then nextIn = C.PACK_INTERVAL - ((os.time() - p.packBase) % C.PACK_INTERVAL) end
 	return { cards = p.cards, coins = p.coins, charges = c, nextIn = nextIn, stats = p.stats, now = os.time(), pity = p.pity,
-		daily = p.daily, claimed = p.claimed, tickets = p.tickets, deck = p.deck, tradeMode = p.tradeMode, passes = passOf[p] or {}, kira = p.kira, fav = p.fav }
+		daily = p.daily, claimed = p.claimed, tickets = p.tickets, deck = p.deck, tradeMode = p.tradeMode, passes = passOf[p] or {}, kira = p.kira, fav = p.fav, snd = p.snd }
 end
 
 -- 日がかわったらデイリーをリセットし、ログイン日数を数える
@@ -595,6 +595,15 @@ end
 function actions.setFav(player, p, id)
 	if type(id) ~= "string" or not D.cards[id] or (p.cards[id] or 0) < 1 then return { err = "?" } end
 	p.fav = id
+	dirty[player] = true
+	return { ok = true }
+end
+
+-- 音の設定（BGM・効果音のON/OFFと音量 0〜10）
+function actions.setSound(player, p, v)
+	if type(v) ~= "table" then return { err = "?" } end
+	local function lv(x) x = tonumber(x); if not x or x ~= x then return 7 end return math.max(0, math.min(10, math.floor(x))) end
+	p.snd = { bgm = lv(v.bgm), se = lv(v.se), bgmOn = v.bgmOn ~= false, seOn = v.seOn ~= false }
 	dirty[player] = true
 	return { ok = true }
 end

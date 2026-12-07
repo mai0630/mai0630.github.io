@@ -57,6 +57,9 @@ function methods:WaitForChild(n) local c = self:FindFirstChild(n); assert(c, "Wa
 function methods:SetAttribute(k, v) self._attr[k] = v end
 function methods:GetAttribute(k) return self._attr[k] end
 function methods:GetPropertyChangedSignal() return Signal() end
+function methods:Play() if self.ClassName == "Sound" then table.insert(M.played, self.SoundId); self.IsPlaying = true end end
+function methods:Stop() self.IsPlaying = false end
+function methods:PreloadAsync() end
 function methods:InvokeServer(...) return self.OnServerInvoke(M.player, ...) end
 function methods:FireServer(...) self.OnServerEvent:Fire(M.player, ...) end
 function methods:FireClient(pl, ...) if pl == M.player then self.OnClientEvent:Fire(...) end end -- 画面はテスト用プレイヤー1人分だけ

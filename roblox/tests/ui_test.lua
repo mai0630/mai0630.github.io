@@ -37,6 +37,25 @@ assert(has("ようこそ"), "welcome")
 M.click(btn("はじめる")); noErr("welcome")
 assert(has("💰 300"), "coins 300")
 
+-- 音の設定
+local before = #M.played
+M.click(M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text == "🔊" end)[1]); noErr("sound modal")
+assert(has("音の設定") and has("7 / 10"), "sound modal")
+local segs = M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text == "" and c.ZIndex == 52 end)
+assert(#segs == 20, "20 volume bars " .. #segs)
+M.click(segs[3]); noErr("bgm vol")
+assert(has("3 / 10"), "bgm vol 3")
+M.click(btn("ON")); noErr("bgm off") -- 1つ目の ON は BGM
+assert(has("OFF"), "bgm off shown")
+M.click(btn("とじる")); noErr("sound close")
+assert(M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text == "🔊" end)[1], "icon stays on (se on)")
+M.click(M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text == "🔊" end)[1])
+M.click(btn("OFF")); noErr("bgm on again")
+M.click(btn("とじる"))
+assert(#M.played > before, "se plays with :Play()")
+
+
+
 -- パックを開ける
 local function openFlow(startText)
 	M.click(btn(startText)); noErr("open " .. startText)
