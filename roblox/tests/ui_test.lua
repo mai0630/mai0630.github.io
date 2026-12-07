@@ -18,6 +18,20 @@ local gui = pg:FindFirstChild("Genju")
 local function has(text) for _, t in ipairs(M.texts(gui)) do if t:find(text, 1, true) then return true end end return false end
 local function btn(p) return M.button(gui, p) end
 
+-- タイトル画面
+assert(has("タップしてスタート"), "title")
+local titleBtn = M.find(gui, function(c) return c.ClassName == "TextButton" and c.ZIndex == 85 end)[1]
+assert(titleBtn, "title button")
+M.click(titleBtn); noErr("title")
+assert(not has("タップしてスタート"), "title closed")
+assert(_G.GENJU_TEST.bgm() == "home", "home bgm")
+
+-- 絵を大きく見る（キラ版）
+_G.GENJU_TEST.showArt("star_whale", true); noErr("art")
+assert(has("キラ版") and has("タップでもどる"), "art viewer")
+M.click(M.find(gui, function(c) return c.ClassName == "TextButton" and c.ZIndex == 70 end)[1]); noErr("art close")
+assert(not has("タップでもどる"), "art closed")
+
 -- ようこそ
 assert(has("ようこそ"), "welcome")
 M.click(btn("はじめる")); noErr("welcome")
@@ -112,6 +126,9 @@ local function playBattle(diffText, deckText)
 	end
 	local function strokeOf(b) return b:FindFirstChildOfClass("UIStroke") end
 	local function pickables() return M.find(arena, function(c) local s = c.ClassName == "TextButton" and strokeOf(c); return s and s.Thickness == 4 end) end
+	local hsf = M.find(arena, function(c) return c.ClassName == "ScrollingFrame" end)[1]
+	assert(hsf.CanvasSize.ys == 1, "hand canvas has height")
+	assert(_G.GENJU_TEST.bgm() == "battle", "battle bgm")
 	-- 準備：光っている手札を出す
 	for _ = 1, 4 do
 		for _, h in ipairs(handCards()) do local s = strokeOf(h); if s and s.Thickness == 3 then M.click(h); break end end

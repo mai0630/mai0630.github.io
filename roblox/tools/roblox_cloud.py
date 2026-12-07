@@ -38,16 +38,28 @@ def save_map(m):
 
 
 def write_images_lua(m):
-    cards = {k: v for k, v in m.items() if not k.startswith(('pack', 'sfx_'))}
+    full = {k: v for k, v in m.items() if not k.startswith(('pack', 'sfx_', 'fit_', 'title'))}
+    cards = {k: m.get('fit_' + k, v) for k, v in full.items()}   # 横長の絵はキャラ全体が入る版を使う
     lines = ['-- 画像のアセットID（tools/roblox_cloud.py upload が自動で書きこみます）', 'return {', '\tcards = {']
     for k in sorted(cards):
         lines.append(f'\t\t{k} = "rbxassetid://{cards[k]}",')
+    lines.append('\t},')
+    lines.append('\tfull = {   -- 大きく見る用（元の絵）')
+    for k in sorted(full):
+        lines.append(f'\t\t{k} = "rbxassetid://{full[k]}",')
+    lines.append('\t},')
+    src = dict(sources())
+    lines.append('\taspect = {   -- 元の絵の よこ÷たて')
+    for k in sorted(full):
+        if k in src:
+            w, h = Image.open(src[k]).size
+            lines.append(f'\t\t{k} = {w / h:.3f},')
     lines.append('\t},')
     lines.append('\tsounds = {')
     for k in sorted(x for x in m if x.startswith('sfx_')):
         lines.append(f'\t\t{k[4:]} = "rbxassetid://{m[k]}",')
     lines.append('\t},')
-    for k in ('pack', 'pack2', 'pack3'):
+    for k in ('pack', 'pack2', 'pack3', 'title'):
         lines.append(f'\t{k} = ' + (f'"rbxassetid://{m[k]}",' if k in m else 'nil,'))
     lines.append('}')
     with open(os.path.join(ROOT, 'src', 'shared', 'Images.lua'), 'w', encoding='utf-8') as f:
@@ -64,6 +76,11 @@ def sources():
     for fn in sorted(os.listdir(ndir)) if os.path.isdir(ndir) else []:
         if fn.endswith('.jpg'):
             out.append((fn[:-4], os.path.join(ndir, fn)))
+    fdir = os.path.join(ROOT, 'assets', 'cards_fit')                              # 横長の絵をカードの形に合わせた版
+    for fn in sorted(os.listdir(fdir)) if os.path.isdir(fdir) else []:
+        if fn.endswith('.jpg'):
+            out.append(('fit_' + fn[:-4], os.path.join(fdir, fn)))
+    out.append(('title', os.path.join(ROOT, 'assets', 'store', 'thumb_1920x1080.jpg')))  # タイトル画面
     out.append(('pack', os.path.join(REPO, 'genju', 'img', 'pack2.webp')))        # 通常パック
     out.append(('pack2', os.path.join(ROOT, 'assets', 'premium_pack.png')))       # プレミアムパック
     out.append(('pack3', os.path.join(ROOT, 'assets', 'pack_tsuki.png')))         # 月影と雷鳴パック

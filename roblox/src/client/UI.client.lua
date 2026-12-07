@@ -40,6 +40,27 @@ local function sfx(name)
 	pcall(function() SoundService:PlayLocalSound(snd) end)
 end
 
+-- ---------- BGM（ホームとバトルで切りかえ、ずっとループ） ----------
+local BGMVOL = { home = 0.32, battle = 0.28 }
+local bgmObjs, bgmNow = {}, nil
+local function setBgm(name)
+	bgmNow = name
+	if name and not bgmObjs[name] then
+		local id = Images.sounds and Images.sounds["bgm_" .. name]
+		if id then
+			local snd = Instance.new("Sound")
+			snd.SoundId = id; snd.Looped = true; snd.Volume = 0; snd.Parent = SoundService
+			bgmObjs[name] = snd
+			pcall(function() snd:Play() end)
+		end
+	end
+	for k, snd in pairs(bgmObjs) do
+		local on = (k == name) and soundOn
+		if on and not snd.IsPlaying then pcall(function() snd:Play() end) end
+		TweenService:Create(snd, TweenInfo.new(on and 1.2 or 0.8), { Volume = on and BGMVOL[k] or 0 }):Play()
+	end
+end
+
 -- ---------- 見た目の基本 ----------
 local FONT = Enum.Font.GothamBold
 local WHITE = Color3.fromRGB(255, 255, 255)
@@ -111,7 +132,7 @@ corner(coinChip, 0.5); stroke(coinChip, GOLD)
 local packChip = place(label(topbar, "🎴 0", { BackgroundTransparency = 0.2, BackgroundColor3 = PANEL }, 26), 0.82, 0.2, 0.12, 0.6)
 corner(packChip, 0.5); stroke(packChip)
 local soundBtn = place(make("TextButton", { Text = "🔊", TextScaled = true, Font = FONT, BackgroundTransparency = 1, TextColor3 = WHITE }, topbar), 0.95, 0.2, 0.04, 0.6)
-soundBtn.Activated:Connect(function() soundOn = not soundOn; soundBtn.Text = soundOn and "🔊" or "🔇"; sfx("click") end)
+soundBtn.Activated:Connect(function() soundOn = not soundOn; soundBtn.Text = soundOn and "🔊" or "🔇"; sfx("click"); setBgm(bgmNow) end)
 local passBtn = place(make("TextButton", { Text = "✨ パス", TextScaled = true, Font = FONT, BackgroundColor3 = Color3.fromRGB(120, 80, 20), TextColor3 = WHITE }, topbar), 0.52, 0.2, 0.12, 0.6)
 
 local content = place(make("Frame", { BackgroundTransparency = 1 }, stage), 0.02, 0.11, 0.96, 0.76)
@@ -281,12 +302,49 @@ local function closeOverlay() clear(overlay); overlay.Visible = false end
 local function openOverlay() clear(overlay); overlay.Visible = true; return overlay end
 
 local call -- サーバーをよぶ（下で中身を入れる）
+-- ---------- カードの絵を大きく見る ----------
+local function showArt(id, kira)
+	local c = D.cards[id]
+	local img = (Images.full and Images.full[id]) or Images.cards[id]
+	if not img then return end
+	sfx("click")
+	local v = make("TextButton", { Text = "", AutoButtonColor = false, Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(4, 2, 12), BackgroundTransparency = 0.04, ZIndex = 70 }, overlay)
+	local glow = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.47), Size = UDim2.fromScale(0.95, 0.9), BackgroundColor3 = kira and Color3.fromRGB(200, 170, 255) or RCOLOR[c.r], BackgroundTransparency = 0.82, ZIndex = 70 }, v)
+	corner(glow, 0.06)
+	make("UIGradient", { Transparency = nseq({ { 0, 1 }, { 0.5, 0.2 }, { 1, 1 } }), Rotation = 90 }, glow)
+	local h = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.47), Size = UDim2.fromScale(0.92, 0.84), BackgroundColor3 = Color3.fromRGB(24, 16, 56), BorderSizePixel = 0, ClipsDescendants = true, ZIndex = 71 }, v)
+	make("UIAspectRatioConstraint", { AspectRatio = (Images.aspect and Images.aspect[id]) or 0.72, AspectType = Enum.AspectType.FitWithinMaxSize }, h)
+	corner(h, 0.03)
+	local st = stroke(h, RCOLOR[c.r], 3)
+	make("ImageLabel", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Image = img, ScaleType = Enum.ScaleType.Fit }, h)
+	if kira then
+		holoLayer(h); shineBand(h, SILVERSEQ, 0.1, 3.2, 0.35); sparkles(h, 12, WHITE)
+		spinStroke(st, RAINBOW, 110); st.Thickness = 5
+	elseif c.r == "SSR" then
+		shineBand(h, GOLDSEQ, 0.1, 3.6, 0.35); sparkles(h, 7, Color3.fromRGB(255, 235, 150))
+		spinStroke(st, GOLDSEQ, 80); st.Thickness = 4
+	elseif c.r == "SR" then
+		shineBand(h, SILVERSEQ, 0.08, 4.2, 0.45)
+	end
+	local sc = make("UIScale", { Scale = 0.86 }, h)
+	TweenService:Create(sc, TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	place(label(v, (kira and "🌈 " or "") .. c.name .. "  [" .. c.r .. "]" .. (kira and "  キラ版" or ""), { TextColor3 = kira and Color3.fromRGB(235, 220, 255) or GOLD, TextStrokeTransparency = 0.2, ZIndex = 72 }, 30), 0.1, 0.905, 0.8, 0.055)
+	place(label(v, "タップでもどる", { TextColor3 = MUTED, ZIndex = 72 }, 16), 0.3, 0.955, 0.4, 0.035)
+	v.Activated:Connect(function() sfx("click"); v:Destroy() end)
+end
+
 local function showDetail(id, kira, others)
 	local c = D.cards[id]
 	local ov = openOverlay()
 	local pnl = panel(ov, 0.12, 0.08, 0.76, 0.84); pnl.ZIndex = 51
 	if kira == nil and not others then kira = P and C.kiraOf(P, id) > 0 end
 	local cf = place(cardFrame(pnl, id, { kira = kira and true or false, mine = not others }), 0.04, 0.06, cardW(0.88 * 0.84) / 0.76, 0.88)
+	if Images.cards[id] then
+		local chip = place(label(cf, "🔍 大きく見る", { BackgroundColor3 = Color3.fromRGB(0, 0, 0), BackgroundTransparency = 0.3, ZIndex = 53 }, 16), 0.46, 0.69, 0.5, 0.08)
+		corner(chip, 0.4)
+		local zb = make("TextButton", { Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 53 }, cf)
+		zb.Activated:Connect(function() showArt(id, kira) end)
+	end
 	local tx = place(make("Frame", { BackgroundTransparency = 1 }, pnl), 0.47, 0.05, 0.5, 0.78)
 	make("UIListLayout", { Padding = UDim.new(0.02, 0), SortOrder = Enum.SortOrder.LayoutOrder }, tx)
 	local function line(text, h, color, max)
@@ -929,7 +987,7 @@ end
 local function copyOffer(o) local n = {} for k, v in pairs(o or {}) do n[k] = v end return n end
 local function cardRow(parent, x, y, w, h)
 	local row = place(make("ScrollingFrame", { BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 4, ScrollingDirection = Enum.ScrollingDirection.X,
-		AutomaticCanvasSize = Enum.AutomaticSize.X, CanvasSize = UDim2.new(0, 0, 0, 0) }, parent), x, y, w, h)
+		AutomaticCanvasSize = Enum.AutomaticSize.X, CanvasSize = UDim2.new(0, 0, 1, 0) }, parent), x, y, w, h)
 	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, row)
 	return row
 end
@@ -1464,7 +1522,7 @@ local function playCutin(ci)
 	end)
 end
 
-if _G.GENJU_TEST then _G.GENJU_TEST.cutin = playCutin end
+if _G.GENJU_TEST then _G.GENJU_TEST.cutin = playCutin; _G.GENJU_TEST.showArt = showArt; _G.GENJU_TEST.bgm = function() return bgmNow end end
 
 local function sideInfo(s, x, y, w, h, isCpu)
 	local p = panel(arena, x, y, w, h); p.ZIndex = 21
@@ -1501,7 +1559,7 @@ local function finishBattle(out)
 		local b1 = place(button(ov, "もう一度", PURPLE, function() closeOverlay(); startBattle() end, 26), 0.28, 0.7, 0.2, 0.11); b1.ZIndex = 51
 	end
 	local b2 = place(button(ov, "もどる", GOLD, function()
-		closeOverlay(); arena.Visible = false; topbar.Visible = true; nav.Visible = true; content.Visible = true; B = nil; go(pvp and "trade" or "battle")
+		closeOverlay(); arena.Visible = false; topbar.Visible = true; nav.Visible = true; content.Visible = true; B = nil; setBgm("home"); go(pvp and "trade" or "battle")
 	end, 26), pvp and 0.4 or 0.52, 0.7, 0.2, 0.11); b2.ZIndex = 51
 end
 
@@ -1595,7 +1653,7 @@ renderBattle = function()
 	-- 手札
 	local hh = 0.135
 	local hand = place(make("ScrollingFrame", { BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 4, ZIndex = 21,
-		ScrollingDirection = Enum.ScrollingDirection.X, AutomaticCanvasSize = Enum.AutomaticSize.X, CanvasSize = UDim2.new(0, 0, 0, 0) }, arena), 0.2, 0.855, 0.79, hh)
+		ScrollingDirection = Enum.ScrollingDirection.X, AutomaticCanvasSize = Enum.AutomaticSize.X, CanvasSize = UDim2.new(0, 0, 1, 0) }, arena), 0.2, 0.855, 0.79, hh)
 	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, hand)
 	for i, id in ipairs(me.hand) do
 		local c = D.cards[id]
@@ -1674,7 +1732,7 @@ battleState.OnClientEvent:Connect(function(snap)
 		if not snap.pvp or snap.reward then return end
 		closeOverlay(); TV = nil; renderTradeWin(); reqBar.Visible = false
 		B = {}
-		topbar.Visible = false; nav.Visible = false; content.Visible = false; arena.Visible = true
+		topbar.Visible = false; nav.Visible = false; content.Visible = false; arena.Visible = true; setBgm("battle")
 		sfx("flip")
 	end
 	local keep = { tutorial = B.tutorial, surr = B.surr }
@@ -1701,15 +1759,40 @@ startBattle = function()
 	acting = false
 	B = res.snap
 	B.tutorial = (P.stats and P.stats.battles or 0) <= 2 -- はじめの2回はヒントを出す
-	topbar.Visible = false; nav.Visible = false; content.Visible = false; arena.Visible = true
+	topbar.Visible = false; nav.Visible = false; content.Visible = false; arena.Visible = true; setBgm("battle")
 	renderBattle()
 end
 
 -- ---------- はじまり ----------
-local loading = place(label(stage, "よみこみ中…", { TextColor3 = MUTED }, 30), 0.3, 0.45, 0.4, 0.1)
+-- タイトル画面（メインの絵とロゴ）
+local titleF = make("TextButton", { Text = "", AutoButtonColor = false, Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(6, 3, 18), BorderSizePixel = 0, ZIndex = 85 }, gui)
+if Images.title then
+	local ti = make("ImageLabel", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Image = Images.title, ScaleType = Enum.ScaleType.Crop }, titleF)
+	local sc = make("UIScale", { Scale = 1 }, ti)
+	TweenService:Create(sc, TweenInfo.new(14, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Scale = 1.07 }):Play()
+else
+	place(label(titleF, "幻獣覚醒", { TextColor3 = GOLD }, 90), 0.2, 0.25, 0.6, 0.2)
+end
+local shade = make("Frame", { Size = UDim2.fromScale(1, 0.4), Position = UDim2.fromScale(0, 0.6), BackgroundColor3 = Color3.fromRGB(0, 0, 0), BorderSizePixel = 0 }, titleF)
+make("UIGradient", { Rotation = 90, Transparency = nseq({ { 0, 1 }, { 1, 0.25 } }) }, shade)
+local sparkF = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 }, titleF)
+sparkles(sparkF, 14, Color3.fromRGB(255, 240, 200))
+local tapL = make("TextLabel", { BackgroundTransparency = 1, Text = "よみこみ中…", TextScaled = true, Font = FONT, TextColor3 = WHITE, TextStrokeTransparency = 0.3,
+	AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.88), Size = UDim2.fromScale(0.6, 0.065) }, titleF)
+make("UITextSizeConstraint", { MaxTextSize = 44 }, tapL)
+fxReg[tapL] = function(t) tapL.TextTransparency = 0.15 + 0.35 * (0.5 + 0.5 * math.sin(t * 3)) end
+
 local first = call("get")
-loading:Destroy()
 go("home")
+local titleReady = false
+tapL.Text = "▶ タップしてスタート"
+titleReady = true
+titleF.Activated:Connect(function()
+	if not titleReady then return end
+	titleReady = false
+	sfx("rare"); flash(true); setBgm("home")
+	titleF:Destroy()
+end)
 if first and P.stats and (P.stats.packs or 0) == 0 then
 	local ov = openOverlay()
 	place(label(ov, "ようこそ、幻獣テイマー！", { TextColor3 = GOLD, ZIndex = 51 }, 50), 0.15, 0.18, 0.7, 0.14)
