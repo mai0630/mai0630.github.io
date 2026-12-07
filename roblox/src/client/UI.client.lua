@@ -2369,19 +2369,38 @@ renderBattle = function()
 			nb.ZIndex = 52
 			return
 		end
+		if B.mode then return end
+		-- 幻獣：出す前に、HP・技・必要なエネルギー・ダメージを見せて「出しますか？」
+		local function ask(question, okText, why, onOk)
+			showDetail(id, (B.kiraMe or {})[id] and true or false, true, function(pnl, shown)
+				local tx0 = 0.05 + cardW(0.8 * 0.9) / 0.88
+				local x = place(button(pnl, "やめる", GRAY, closeOverlay, 22), 0.81, 0.86, 0.16, 0.1); x.ZIndex = 52
+				if shown ~= id then return end -- 覚醒前・後のカードを見ているときは「やめる」だけ
+				place(label(pnl, why and ("⚠️ " .. why) or question, { ZIndex = 52, TextColor3 = why and Color3.fromRGB(255, 140, 140) or GOLD, TextXAlignment = Enum.TextXAlignment.Left }, 18), tx0, 0.85, 0.26, 0.11)
+				local b = place(button(pnl, okText, GOLD, function() closeOverlay(); if not why then onOk() end end, 24), tx0 + 0.27, 0.86, 0.2, 0.1)
+				b.ZIndex = 52
+				setEnabled(b, why == nil)
+			end)
+		end
 		if c.from then
-			if B.phase == "setup" then toast("覚醒カードはバトルが始まってから使えます"); return end
-			if not myTurn or B.mode then if not B.mode then showDetail(id) end return end
-			if B.turn <= 2 then toast("最初のターンは覚醒できません"); return end
-			if #Battle.awakenTargets(B, "me", id) == 0 then toast("覚醒できる" .. D.cards[c.from].name .. "が場にいません（出したばかりの幻獣は次の番から）"); return end
-			B.mode = "awaken"; B.pendingIdx = i; B.log = "覚醒させる" .. D.cards[c.from].name .. "を選んでね"; renderBattle()
+			local why
+			if B.phase == "setup" then why = "覚醒カードはバトルが始まってから使えます"
+			elseif not myTurn then why = "自分の番に使えます"
+			elseif B.turn <= 2 then why = "最初のターンは覚醒できません"
+			elseif #Battle.awakenTargets(B, "me", id) == 0 then why = "覚醒できる" .. D.cards[c.from].name .. "が場にいません（出したばかりの幻獣は次の番から）" end
+			ask(D.cards[c.from].name .. "を覚醒させますか？", "✨ 覚醒させる！", why, function()
+				B.mode = "awaken"; B.pendingIdx = i; B.log = "覚醒させる" .. D.cards[c.from].name .. "を選んでね"; renderBattle()
+			end)
 			return
 		end
+		local why
 		if not Battle.canPlay(B) then
-			if myTurn and not B.mode and #me.bench >= 3 then toast("ベンチがいっぱいです") elseif not B.mode then showDetail(id) end
-			return
+			if not myTurn then why = "自分の番に出せます"
+			elseif #me.bench >= 3 then why = "ベンチがいっぱいです"
+			else why = "いまは出せません" end
 		end
-		sfx("flip"); send("play", i)
+		local where = me.active and "ベンチ" or "バトル場"
+		ask("この幻獣を" .. where .. "に出しますか？", "出す！", why, function() sfx("flip"); send("play", i) end)
 	end
 	for i, id in ipairs(me.hand) do
 		local can = canUse(id)

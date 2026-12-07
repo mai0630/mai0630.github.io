@@ -202,7 +202,8 @@ local function useHand(h)
 	M.click(h)
 	if not h._destroyed and h.Parent then M.click(h) end
 	if has("使いますか") or has("出しますか") then CONFIRMS = (CONFIRMS or 0) + 1 end
-	local ok = M.button(gui, "使う！") or M.button(gui, "出す！")
+	if has("幻獣を") and has("に出しますか") then MON_ASK = (MON_ASK or 0) + 1 end
+	local ok = M.button(gui, "使う！") or M.button(gui, "出す！") or M.button(gui, "覚醒させる！")
 	if ok then M.click(ok) elseif M.button(gui, "やめる") then M.click(M.button(gui, "やめる")) end
 end
 local function playBattle(diffText, deckText)
@@ -289,7 +290,8 @@ local r2, s2 = playBattle("上級", "星と月夜")
 print("battle2", r2, s2)
 
 assert(TUT, "tutorial hint shown")
-print("item/field confirms", CONFIRMS or 0)
+print("item/field confirms", CONFIRMS or 0, "monster asks", MON_ASK or 0)
+assert((MON_ASK or 0) > 0, "monster play asks first")
 -- ずる対策：画面から「勝った」と送ってもコインは増えない
 local api = game:GetService("ReplicatedStorage"):FindFirstChild("Api")
 local before = M.store.data.u_1 and M.store.data.u_1.coins
