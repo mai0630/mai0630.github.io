@@ -680,7 +680,7 @@ function actions.gift(player, p, uid, id)
 	dailyCheck(p)
 	if (p.daily.gifts or 0) >= C.GIFT_PER_DAY then return { err = "プレゼントは1日" .. C.GIFT_PER_DAY .. "回までです" } end
 	if type(id) ~= "string" or not D.cards[id] then return { err = "?" } end
-	if (p.cards[id] or 0) < 2 then return { err = "プレゼントできるのはダブっているカードだけです" } end
+	if (p.cards[id] or 0) < C.GIFT_MIN_OWN then return { err = "プレゼントできるのは3枚以上持っているカードだけです" } end
 	local friend
 	for _, f in ipairs(friendsOf(player)) do if f.uid == uid then friend = f end end
 	if not friend then return { err = "フレンドにだけプレゼントできます" } end

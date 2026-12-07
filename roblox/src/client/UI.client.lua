@@ -867,12 +867,12 @@ local function giftModal(friend)
 		if #(res.friends or {}) == 0 then place(label(pnl, "Roblox のフレンドがいません", { TextColor3 = MUTED, ZIndex = 52 }, 22), 0.1, 0.4, 0.8, 0.1) end
 		return
 	end
-	place(label(pnl, "🎁 " .. friend.name .. " におくるカード（ダブりから1枚）", { TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 52 }, 24), 0.04, 0.03, 0.74, 0.09)
-	place(label(pnl, "相手がオフラインでも、次にあそんだときに届きます", { TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 52 }, 16), 0.04, 0.12, 0.9, 0.05)
+	place(label(pnl, "🎁 " .. friend.name .. " におくるカード（3枚目から1枚）", { TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 52 }, 24), 0.04, 0.03, 0.74, 0.09)
+	place(label(pnl, "相手がオフラインでも、次にあそんだときに届きます（デッキ用に2枚は残ります）", { TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 52 }, 16), 0.04, 0.12, 0.9, 0.05)
 	local ids = {}
-	for id, n in pairs(P.cards) do if n >= 2 and D.cards[id] then table.insert(ids, id) end end
+	for id, n in pairs(P.cards) do if n >= C.GIFT_MIN_OWN and D.cards[id] then table.insert(ids, id) end end
 	table.sort(ids, function(a, b) return D.cards[a].order < D.cards[b].order end)
-	if #ids == 0 then place(label(pnl, "ダブっているカードがありません", { TextColor3 = MUTED, ZIndex = 52 }, 22), 0.1, 0.4, 0.8, 0.1) end
+	if #ids == 0 then place(label(pnl, "3枚以上持っているカードがありません", { TextColor3 = MUTED, ZIndex = 52 }, 22), 0.1, 0.4, 0.8, 0.1) end
 	local row = cardRow(pnl, 0.04, 0.2, 0.92, 0.42); row.ZIndex = 52
 	local pick
 	local info = place(label(pnl, "カードをえらんでね", { ZIndex = 52 }, 22), 0.04, 0.66, 0.92, 0.08)
