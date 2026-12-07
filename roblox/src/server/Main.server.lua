@@ -234,7 +234,8 @@ local function snapshot(B, viewer)
 	for uid in pairs(B.koUids or {}) do table.insert(ko, uid) end
 	local pops = {}
 	for i, p in ipairs(B.pops) do pops[i] = { uid = p.uid, text = p.text, heal = p.heal } end
-	return { d = B.d, pvp = B.pvp, field = B.field, turn = B.turn, cur = cur, phase = B.phase, mode = mode, busy = B.busy, log = log,
+	local cutin = B.cutin and { id = B.cutin.id, n = B.cutin.n, who = flipped and Battle.flipW(B.cutin.who) or B.cutin.who }
+	return { d = B.d, pvp = B.pvp, field = B.field, cutin = cutin, turn = B.turn, cur = cur, phase = B.phase, mode = mode, busy = B.busy, log = log,
 		result = result, pops = pops, ko = ko, attacker = B.attacker, flash = B.flash, kos = kos,
 		readyMe = B.ready and B.ready[viewer] or nil, readyOpp = B.ready and B.ready[Battle.otherView(viewer)] or nil,
 		me = sideSnap(me, true), cpu = sideSnap(op, false) }

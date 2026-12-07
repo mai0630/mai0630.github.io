@@ -430,6 +430,12 @@ doAttack = function(B, who, i)
 	B.busy = true; B.mode = nil
 	local who_s = (who == "me") and "" or "相手の"
 	log(B, who_s .. card(atk.id).name .. "の「" .. a.n .. "」！")
+	-- 覚醒した幻獣の技は、カットイン演出を見せる
+	if card(atk.id).from then
+		B.cutin = { id = atk.id, n = a.n, who = who }
+		step(B, 1.6)
+		B.cutin = nil
+	end
 	B.attacker = atk.uid
 	step(B, 0.45)
 	B.attacker = nil

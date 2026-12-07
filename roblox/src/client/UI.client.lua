@@ -1120,6 +1120,73 @@ local function showPops()
 	if B.flash then flash(B.flash == "SSR"); sfx("ssr"); B.flash = nil end
 end
 
+-- 覚醒した幻獣の技：カットイン演出（約1.4秒）
+local function playCutin(ci)
+	local c = D.cards[ci.id]
+	if not c then return end
+	local mine = ci.who == "me"
+	local col = elColor(c.el)
+	local root = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(0, 0, 0), BackgroundTransparency = 1, ZIndex = 80, ClipsDescendants = true }, gui)
+	TweenService:Create(root, TweenInfo.new(0.15), { BackgroundTransparency = 0.35 }):Play()
+	-- ななめの帯
+	local band = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(1.6, 0.46), Position = UDim2.fromScale(mine and -0.8 or 1.8, 0.5),
+		Rotation = mine and -8 or 8, BackgroundColor3 = col, BorderSizePixel = 0, ZIndex = 81 }, root)
+	stroke(band, GOLD, 4)
+	make("UIGradient", { Color = ColorSequence.new(col:Lerp(Color3.fromRGB(0, 0, 0), 0.55), col:Lerp(WHITE, 0.25)) }, band)
+	TweenService:Create(band, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = UDim2.fromScale(0.5, 0.5) }):Play()
+	-- スピード線
+	for k = 1, 10 do
+		local y = 0.3 + (k - 1) * 0.045 + (math.random() - 0.5) * 0.02
+		local ln = make("Frame", { Size = UDim2.fromScale(0.25 + math.random() * 0.3, 0.006), Position = UDim2.fromScale(mine and 1.1 or -0.6, y),
+			BackgroundColor3 = WHITE, BackgroundTransparency = 0.2, BorderSizePixel = 0, ZIndex = 82 }, root)
+		TweenService:Create(ln, TweenInfo.new(0.35 + math.random() * 0.4, Enum.EasingStyle.Linear, Enum.EasingDirection.In, 3), { Position = UDim2.fromScale(mine and -0.6 or 1.1, y) }):Play()
+	end
+	-- 幻獣の絵（横から飛びこんで、少しずつ近づく）
+	local img = Images.cards[ci.id]
+	local art
+	if img then
+		art = make("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, Image = img, ScaleType = Enum.ScaleType.Crop, ZIndex = 83 }, root)
+	else
+		art = label(root, ICON[c.el], { AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 83 }, 200)
+	end
+	art.Size = UDim2.fromScale(0.36, 0.86)
+	local ax = mine and 0.3 or 0.7
+	art.Position = UDim2.fromScale(mine and 1.3 or -0.3, 0.5)
+	stroke(art, GOLD, 4)
+	TweenService:Create(art, TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Position = UDim2.fromScale(ax, 0.5) }):Play()
+	task.delay(0.3, function()
+		if art.Parent then TweenService:Create(art, TweenInfo.new(1.0, Enum.EasingStyle.Linear), { Size = UDim2.fromScale(0.4, 0.95) }):Play() end
+	end)
+	-- 名前と技名
+	local tx = mine and 0.5 or 0.04
+	local who = mine and "" or "相手の"
+	local nm = place(label(root, who .. c.name, { ZIndex = 84, TextColor3 = WHITE, TextStrokeTransparency = 0, TextXAlignment = mine and Enum.TextXAlignment.Left or Enum.TextXAlignment.Right }, 34), tx, 0.3, 0.46, 0.09)
+	local tech = place(label(root, "「" .. ci.n .. "」！", { ZIndex = 84, TextColor3 = GOLD, TextStrokeTransparency = 0, TextXAlignment = mine and Enum.TextXAlignment.Left or Enum.TextXAlignment.Right }, 90), tx, 0.4, 0.46, 0.22)
+	local sc = make("UIScale", { Scale = 2.2 }, tech)
+	tech.TextTransparency = 1
+	task.delay(0.25, function()
+		if not tech.Parent then return end
+		tech.TextTransparency = 0
+		TweenService:Create(sc, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+		sfx("rare")
+		-- 画面をゆらす
+		task.spawn(function()
+			local p0 = root.Position
+			for k = 1, 6 do root.Position = p0 + UDim2.fromScale((k % 2 == 0) and 0.008 or -0.008, (k % 3 == 0) and 0.006 or -0.004); task.wait(0.03) end
+			root.Position = p0
+		end)
+	end)
+	task.delay(0.45, function() if nm.Parent then nm.TextTransparency = 0 end end)
+	nm.TextTransparency = 1
+	-- おわり：フラッシュして消える
+	task.delay(1.3, function()
+		flash(false)
+		if root.Parent then root:Destroy() end
+	end)
+end
+
+if _G.GENJU_TEST then _G.GENJU_TEST.cutin = playCutin end
+
 local function sideInfo(s, x, y, w, h, isCpu)
 	local p = panel(arena, x, y, w, h); p.ZIndex = 21
 	local dots = ""
@@ -1341,6 +1408,7 @@ battleState.OnClientEvent:Connect(function(snap)
 	end
 	acting = false; actToken = nil
 	renderBattle()
+	if snap.cutin then local ok, e = pcall(playCutin, snap.cutin); if not ok then warn("[genju] cutin " .. tostring(e)) end end
 	if snap.reward then
 		local rw = snap.reward
 		task.delay(0.8, function() finishBattle(rw) end)

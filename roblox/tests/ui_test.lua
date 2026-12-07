@@ -8,6 +8,7 @@ local function noErr(where) if #M.errors > 0 then fail("errors at " .. where) en
 
 dofile("roblox/src/server/Main.server.lua")
 game:GetService("Players").PlayerAdded:Fire(M.player)
+_G.GENJU_TEST = _G.GENJU_TEST or {}
 dofile("roblox/src/client/UI.client.lua")
 noErr("start")
 local pg = M.player:FindFirstChild("PlayerGui")
@@ -198,6 +199,14 @@ for k, v in pairs(M.store.data) do print("key", k, v.coins, v.stats and v.stats.
 assert(saved and saved.stats.battles == 3, "saved data")
 print("saved coins", saved.coins, "packs", saved.stats.packs, "wins", saved.stats.wins)
 noErr("end")
+-- 覚醒の技のカットイン（自分・相手）
+for _, who in ipairs({ "me", "cpu" }) do
+	_G.GENJU_TEST.cutin({ id = "a_fire_fox", n = "テスト技", who = who })
+	assert(has("「テスト技」！"), "cutin shown " .. who)
+	M.runDelayed()
+	assert(not has("「テスト技」！"), "cutin removed " .. who)
+end
+noErr("cutin")
 print("sounds played", #M.played)
 assert(#M.played > 20, "sounds")
 print("UI OK")
