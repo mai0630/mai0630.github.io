@@ -178,6 +178,36 @@ def publish(args):
     r.raise_for_status()
 
 
+def thumbs(args):
+    """ゲームページのサムネイル（roblox/assets/store/thumb_*.jpg）を入れる。いまの1枚目は残して、うしろに足す"""
+    import glob
+    files = sorted(glob.glob(os.path.join(ROOT, 'assets', 'store', 'thumb_[0-9]_*.jpg')))  # 1枚目（タイトル）はもう入っている
+    r = requests.get(f'{API}/assets/v1/assets/{args.place}?readMask=previews', headers=HEAD, timeout=30)
+    r.raise_for_status()
+    old = r.json().get('previews', [])
+    keep = old[:1]
+    new = []
+    for path in files:
+        with open(path, 'rb') as f:
+            data = f.read()
+        req = {'assetType': 'Image', 'displayName': 'genju_' + os.path.basename(path)[:-4], 'description': 'Genju Kakusei thumbnail',
+               'creationContext': {'creator': {'userId': str(args.user)}}}
+        r = requests.post(f'{API}/assets/v1/assets', headers=HEAD, timeout=60,
+                          files={'request': (None, json.dumps(req), 'application/json'),
+                                 'fileContent': (os.path.basename(path), data, 'image/jpeg')})
+        if r.status_code >= 400:
+            print('upload failed', path, r.status_code, r.text[:500]); sys.exit(1)
+        op = r.json()
+        aid = op['response']['assetId'] if op.get('done') else wait_op(op['path'])
+        print('uploaded', os.path.basename(path), aid, flush=True)
+        new.append({'asset': f'assets/{aid}', 'altText': '幻獣覚醒'})
+    req = {'assetId': str(args.place), 'previews': keep + new}
+    r = requests.patch(f'{API}/assets/v1/assets/{args.place}?updateMask=previews', headers=HEAD, timeout=60,
+                       files={'request': (None, json.dumps(req), 'application/json')})
+    print(r.status_code, r.text[:800])
+    r.raise_for_status()
+
+
 def grant(args):
     """音のデータをこのゲームで使えるようにする（Asset Permissions の書きこみ権限が必要）"""
     m = load_map()
@@ -196,5 +226,6 @@ if __name__ == '__main__':
     u = sub.add_parser('upload'); u.add_argument('--user'); u.add_argument('--group'); u.add_argument('--type', default='Image')
     p = sub.add_parser('publish'); p.add_argument('--universe', required=True); p.add_argument('--place', required=True)
     g = sub.add_parser('grant'); g.add_argument('--universe', required=True)
+    t = sub.add_parser('thumbs'); t.add_argument('--place', required=True); t.add_argument('--user', required=True)
     a = ap.parse_args()
-    {'upload': upload, 'publish': publish, 'grant': grant}[a.cmd](a)
+    {'upload': upload, 'publish': publish, 'grant': grant, 'thumbs': thumbs}[a.cmd](a)
