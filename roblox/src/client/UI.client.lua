@@ -339,8 +339,18 @@ local function cardFrame(parent, id, opts)
 			corner(nb, 0.3)
 			place(label(nb, locked and "？？？" or c.name, nil, 18), 0.04, 0.05, 0.92, 0.9)
 		end
-		local rb = place(label(f, c.r, { BackgroundColor3 = RCOLOR[c.r], TextColor3 = Color3.fromRGB(30, 20, 40) }, 14), 0.04, 0.03, 0.3, 0.09)
-		corner(rb, 0.4)
+		if opts.battle then
+			-- バトル中は、必殺技（カットイン）があるSR・SSRだけ金色のバッジ
+			if c.r == "SR" or c.r == "SSR" then
+				local rb = place(label(f, "✨" .. c.r, { BackgroundColor3 = GOLD, TextColor3 = Color3.fromRGB(60, 30, 0), ZIndex = 8 }, 16), 0.03, 0.03, 0.44, 0.11)
+				corner(rb, 0.4)
+				make("UIGradient", { Color = ColorSequence.new(Color3.fromRGB(255, 246, 190), Color3.fromRGB(230, 160, 30)), Rotation = 90 }, rb)
+				make("UIStroke", { Color = WHITE, Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, rb)
+			end
+		else
+			local rb = place(label(f, c.r, { BackgroundColor3 = RCOLOR[c.r], TextColor3 = Color3.fromRGB(30, 20, 40) }, 14), 0.04, 0.03, 0.3, 0.09)
+			corner(rb, 0.4)
+		end
 		if c.from and not locked then
 			local ab = place(label(f, "覚醒", { BackgroundColor3 = GOLD, TextColor3 = Color3.fromRGB(58, 35, 0) }, 14), 0.04, 0.13, 0.3, 0.08)
 			corner(ab, 0.4)
@@ -544,7 +554,7 @@ local function showDetail(id, kira, others, extra)
 		for _, a in ipairs(c.atks) do for _, e in ipairs(a.cost) do if e == "any" then anyCost = true end end end
 		if anyCost then line("⚪ は、どの属性のエネルギーでもOK（" .. ICON[c.el] .. " は" .. C.EL[c.el].n .. "エネルギーだけ）", 0.045, MUTED, 16) end
 		local w = C.weakOf(c.el)
-		line("弱点 " .. ICON[w] .. "+20 ・ にげる " .. (c.rt > 0 and string.rep("⚪", c.rt) or "なし") .. (c.r == "SSR" and " ・ 倒されると相手に2ポイント" or ""), 0.055, MUTED)
+		line("弱点 " .. ICON[w] .. "+20 ・ 交代 " .. (c.rt > 0 and string.rep("⚪", c.rt) or "なし") .. (c.r == "SSR" and " ・ 倒されると相手に2ポイント" or ""), 0.055, MUTED)
 	end
 	line("「" .. (c.fl or "") .. "」", 0.07, MUTED, 17)
 	if D.lore[id] then line("🤫 ひみつ：" .. D.lore[id], 0.09, Color3.fromRGB(255, 200, 230), 17) end
@@ -1884,7 +1894,7 @@ end
 local function monWidget(m, side, where, x, y, h)
 	local w = cardW(h)
 	local pick = B.mode and Battle.pickable(B, side, where, m)
-	local f, st = cardFrame(arena, m.id, { button = true, noHp = true, mine = side == "me", kira = ((side == "me") and B.kiraMe or B.kiraOpp or {})[m.id] and true or false })
+	local f, st = cardFrame(arena, m.id, { button = true, noHp = true, battle = true, mine = side == "me", kira = ((side == "me") and B.kiraMe or B.kiraOpp or {})[m.id] and true or false })
 	place(f, x, y, w, h); f.ZIndex = 21
 	if pick then st.Color = GOLD; st.Thickness = 4 end
 	local maxHp = D.cards[m.id].hp
@@ -2237,14 +2247,14 @@ renderBattle = function()
 	elseif me.active then
 		local atks = D.cards[me.active.id].atks
 		for i, a in ipairs(atks) do
-			local txt = costText(a.cost) .. "  " .. a.n .. "  " .. ((a.d > 0) and tostring(a.d) or "") .. (a.fx and ("\n" .. string.format(C.FX[a.fx], a.v)) or "")
+			local txt = costText(a.cost) .. "  " .. (Battle.isSpecial(me.active.id, i) and "✨" or "") .. a.n .. "  " .. ((a.d > 0) and tostring(a.d) or "") .. (a.fx and ("\n" .. string.format(C.FX[a.fx], a.v)) or "")
 			local ab = place(button(arena, txt, PURPLE, function() send("attack", i) end, 20), rx, 0.2 + (i - 1) * 0.125, rw, 0.115)
 			ab.ZIndex = 22
 			setEnabled(ab, myTurn and Battle.canPay(me.active.en, a.cost))
 		end
 		place(label(arena, "⚪ ＝ どの属性のエネルギーでもOK　" .. ICON[D.cards[me.active.id].el] .. " ＝ " .. C.EL[D.cards[me.active.id].el].n .. "エネルギーだけ", { ZIndex = 22, TextColor3 = MUTED }, 15), rx, 0.555, rw, 0.035)
 		local rt = Battle.rtCost(B, "me")
-		local rb = place(button(arena, "にげる " .. ((rt > 0) and string.rep("⚪", rt) or "（0）"), PANEL, function()
+		local rb = place(button(arena, "🔄 交代 " .. ((rt > 0) and string.rep("⚪", rt) or "（0）"), PANEL, function()
 			B.mode = "retreat"; B.log = "交代するベンチの幻獣を選んでね"; renderBattle()
 		end, 18), rx, 0.46, rw * 0.48, 0.09); rb.ZIndex = 22
 		stroke(rb)
@@ -2404,13 +2414,22 @@ renderBattle = function()
 	end
 	for i, id in ipairs(me.hand) do
 		local can = canUse(id)
-		local cf, cst = cardFrame(arena, id, { button = true, kira = (B.kiraMe or {})[id] and true or false })
+		local cf, cst = cardFrame(arena, id, { button = true, battle = true, kira = (B.kiraMe or {})[id] and true or false })
 		local h = { cf = cf, can = can, id = id }
 		cards[i] = h
 		if can then
+			-- 出せるカード：金のふちが回って、ふわっと光る
 			cst.Color = GOLD; cst.Thickness = 3.5
 			local g = make("UIGradient", { Color = GOLDSEQ }, cst)
-			fxReg[g] = function(t) g.Rotation = (t * 120) % 360 end
+			local glow = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(255, 230, 140), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 7 }, cf)
+			corner(glow, 0.07)
+			make("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(0.45, 1), NumberSequenceKeypoint.new(1, 0.35) }), Rotation = 90 }, glow)
+			fxReg[g] = function(t)
+				g.Rotation = (t * 120) % 360
+				local v = (math.sin(t * 4) + 1) / 2
+				cst.Thickness = 3.5 + v * 3
+				glow.BackgroundTransparency = 0.55 + (1 - v) * 0.4
+			end
 		else
 			corner(make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(0, 0, 0), BackgroundTransparency = 0.5, BorderSizePixel = 0, ZIndex = 2 }, cf), 0.07)
 		end

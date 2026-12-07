@@ -125,6 +125,16 @@ function M.otherLog(text)
 end
 
 function M.myTurn(B) return B.phase == "play" and B.cur == "me" and not B.busy end
+-- 必殺技：覚醒した幻獣の技すべてと、SR・SSRのいちばん強い技（カットイン演出つき）
+function M.isSpecial(id, i)
+	local c = card(id)
+	if not c or not c.atks or not c.atks[i] then return false end
+	if c.from then return true end
+	if c.r ~= "SR" and c.r ~= "SSR" then return false end
+	local best = 1
+	for k, a in ipairs(c.atks) do if a.d >= c.atks[best].d then best = k end end
+	return best == i and c.atks[i].d > 0
+end
 function M.rtCost(B, w) local s = B[w]; if s.freeRt or not s.active then return 0 end return card(s.active.id).rt end
 
 function M.canPay(en, cost)
@@ -431,7 +441,7 @@ doAttack = function(B, who, i)
 	local who_s = (who == "me") and "" or "相手の"
 	log(B, who_s .. card(atk.id).name .. "の「" .. a.n .. "」！")
 	-- 覚醒した幻獣の技は、カットイン演出を見せる
-	if card(atk.id).from then
+	if M.isSpecial(atk.id, i) then
 		B.cutin = { id = atk.id, n = a.n, who = who }
 		step(B, 1.6)
 		B.cutin = nil

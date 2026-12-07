@@ -68,7 +68,7 @@ D.list = {
   {id = "a_thunder_wolf", s = 5, r = "SSR", el = "thunder", name = "覚醒ライガ", hp = 170, rt = 1, fl = "雷そのものとなった狼。遠吠えひとつで嵐を呼ぶ。", item = false, from = "thunder_wolf", atks = {{n = "雷光の牙", cost = {"thunder", "any"}, d = 70}, {n = "天雷のいかずち", cost = {"thunder", "thunder", "any", "any"}, d = 160, fx = "discard", v = 2}}},
   {id = "a_white_dragon", s = 5, r = "SSR", el = "light", name = "覚醒ハクギンリュウ", hp = 200, rt = 3, fl = "聖なる翼を得た白銀の竜。その光は夜空を昼に変える。", item = false, from = "white_dragon", atks = {{n = "聖なる翼", cost = {"light", "any", "any"}, d = 90, fx = "healAll", v = 20}, {n = "セイクリッドノヴァ", cost = {"light", "light", "any", "any", "any"}, d = 200, fx = "discard", v = 3}}},
   {id = "i_potion", s = 4, r = "N", name = "回復の秘薬", fx = "healAct", v = 30, fl = "森の花から作った赤いくすり。", item = true, atks = {}, itemText = "自分のバトル場の幻獣のHPを30回復する"},
-  {id = "i_feather", s = 4, r = "N", name = "交代の羽", fx = "freeRt", v = 0, fl = "風をまとう羽。持つと体が軽くなる。", item = true, atks = {}, itemText = "このターン、自分の幻獣の「にげる」に必要なエネルギーが0になる"},
+  {id = "i_feather", s = 4, r = "N", name = "交代の羽", fx = "freeRt", v = 0, fl = "風をまとう羽。持つと体が軽くなる。", item = true, atks = {}, itemText = "このターン、自分の幻獣の「交代」に必要なエネルギーが0になる"},
   {id = "i_stardrop", s = 4, r = "N", name = "星のしずく", fx = "draw", v = 2, fl = "オーロラの夜に降る星のかけら。", item = true, atks = {}, itemText = "山札からカードを2枚引く"},
   {id = "i_spring", s = 4, r = "R", name = "潮流のポーション", fx = "healAll", v = 20, fl = "星の泉からくんだ水。仲間みんなを元気にする。", item = true, atks = {}, itemText = "自分の幻獣全員のHPを20回復する"},
   {id = "i_book", s = 4, r = "R", name = "森の魔導書", fx = "energy", v = 1, fl = "森の魔法が記された本。読むと力がわいてくる。", item = true, atks = {}, itemText = "自分のバトル場の幻獣に、エネルギーを1個つける（デッキのタイプから）"},
