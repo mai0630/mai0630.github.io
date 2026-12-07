@@ -344,7 +344,7 @@ return {
 		holo = "rbxassetid://83570340417269",
 	},
 	pack = "rbxassetid://112985057167183",
-	pack2 = "rbxassetid://92635847490145",
+	pack2 = "rbxassetid://82455731416945",
 	pack3 = "rbxassetid://115169146903863",
 	pack4 = "rbxassetid://97654438931772",
 	title = "rbxassetid://100374981351913",

@@ -97,7 +97,7 @@ def sources():
         out.append(('tex_' + k, os.path.join(ROOT, 'assets', 'fx', k + '.png')))     # 3Dカードの光
     out.append(('title', os.path.join(ROOT, 'assets', 'store', 'thumb_1920x1080.jpg')))  # タイトル画面
     out.append(('pack', os.path.join(ROOT, 'assets', 'premium_pack.png')))        # はじまりのパック（通常）
-    out.append(('pack2', os.path.join(REPO, 'genju', 'img', 'pack2.webp')))       # はじまりのパック（プレミアム）
+    out.append(('pack2', os.path.join(ROOT, 'assets', 'pack_base_premium.png')))  # はじまりのパック（プレミアム）
     p4 = os.path.join(ROOT, 'assets', 'pack_tsuki_premium.png')
     if os.path.exists(p4):
         out.append(('pack4', p4))                                                 # 月影と雷鳴パック（プレミアム）
