@@ -14,6 +14,7 @@ C.DECK_SIZE = 20
 -- テストプレイ用：この名前のプレイヤーが次に入ったとき、1回だけコインをあげる
 C.GRANTS = {
 	{ id = "kaito_coin_1", name = "kaito_170307", coins = 3000 },
+	{ id = "kaito_coin_2", name = "kaito_170307", coins = 50000 },
 }
 C.DECK_MIN_MON = 8 -- 幻獣カード（どうぐ・場所いがい）は8枚以上
 
