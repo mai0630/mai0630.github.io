@@ -495,7 +495,7 @@ local function showDetail(id, kira, others, extra)
 	if kira == nil and not others then kira = P and C.kiraOf(P, id) > 0 end
 	local ch = 0.8
 	local cw = cardW(ch * 0.9) / 0.88
-	local cf = place(cardFrame(pnl, id, { kira = kira and true or false, mine = not others, noName = true }), 0.03, 0.04, cw, ch)
+	local cf = place(cardFrame(pnl, id, { kira = kira and true or false, mine = not others, noName = true, noHp = true }), 0.03, 0.04, cw, ch)
 	if Images.cards[id] then
 		local chip = place(label(cf, "🔍 大きく見る", { BackgroundColor3 = Color3.fromRGB(0, 0, 0), BackgroundTransparency = 0.3, ZIndex = 53 }, 16), 0.46, 0.89, 0.5, 0.08)
 		corner(chip, 0.4)
@@ -716,6 +716,83 @@ local function revealPack(res, again)
 		end
 	end
 	local burst
+	-- SSR が出たとき：必殺技のようなカットイン
+	local function ssrCutin(c)
+		local col = elColor(c.el or "any")
+		local root = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(0, 0, 0), BackgroundTransparency = 0.15, ZIndex = 70, ClipsDescendants = true }, ov)
+		local band = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(1.6, 0.5), Position = UDim2.fromScale(-0.8, 0.5), Rotation = -8,
+			BackgroundColor3 = col, BorderSizePixel = 0, ZIndex = 71 }, root)
+		stroke(band, GOLD, 4)
+		make("UIGradient", { Color = ColorSequence.new(col:Lerp(Color3.fromRGB(0, 0, 0), 0.55), col:Lerp(WHITE, 0.3)) }, band)
+		TweenService:Create(band, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = UDim2.fromScale(0.5, 0.5) }):Play()
+		for k = 1, 12 do
+			local y = 0.25 + (k - 1) * 0.045
+			local ln = make("Frame", { Size = UDim2.fromScale(0.25 + math.random() * 0.3, 0.006), Position = UDim2.fromScale(1.1, y),
+				BackgroundColor3 = WHITE, BackgroundTransparency = 0.2, BorderSizePixel = 0, ZIndex = 72 }, root)
+			TweenService:Create(ln, TweenInfo.new(0.3 + math.random() * 0.3, Enum.EasingStyle.Linear, Enum.EasingDirection.In, 4), { Position = UDim2.fromScale(-0.6, y) }):Play()
+		end
+		local big = place(label(root, "SSR", { ZIndex = 74, TextColor3 = GOLD, TextStrokeTransparency = 0, TextTransparency = 1 }, 160), 0.1, 0.24, 0.8, 0.36)
+		make("UIGradient", { Color = GOLDSEQ, Rotation = 90 }, big)
+		local sc = make("UIScale", { Scale = 3 }, big)
+		local sub = place(label(root, "✨ 超レア幻獣が あらわれた！ ✨", { ZIndex = 74, TextStrokeTransparency = 0, TextTransparency = 1 }, 40), 0.1, 0.6, 0.8, 0.1)
+		sfx("special")
+		task.wait(0.25)
+		big.TextTransparency = 0
+		TweenService:Create(sc, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+		task.spawn(function()
+			for k = 1, 8 do root.Position = UDim2.fromScale((k % 2 == 0) and 0.01 or -0.01, (k % 3 == 0) and 0.008 or -0.006); task.wait(0.03) end
+			root.Position = UDim2.fromScale(0, 0)
+		end)
+		task.wait(0.35)
+		sub.TextTransparency = 0
+		task.wait(0.9)
+		flash(true)
+		root:Destroy()
+	end
+	-- パックから出たカードを見栄えよく：大きなレア度・HP・名前の帯
+	local function showcase(id, kira, new)
+		local c = D.cards[id]
+		local h = 0.7
+		local holder = place(make("Frame", { BackgroundTransparency = 1, ZIndex = 52 }, ov), 0.5 - cardW(h) / 2, 0.08, cardW(h), h)
+		local cf = cardFrame(holder, id, { mine = true, kira = kira, noText = true })
+		cf.Size = UDim2.fromScale(1, 1); cf.ZIndex = 52
+		-- レア度（左上）
+		local rb = place(label(cf, c.r, { BackgroundColor3 = RCOLOR[c.r], TextColor3 = Color3.fromRGB(30, 20, 40), ZIndex = 55 }, 40), 0.04, 0.03, (#c.r >= 3) and 0.3 or 0.22, 0.09)
+		corner(rb, 0.35); make("UIStroke", { Color = WHITE, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, rb)
+		if c.r == "SSR" or c.r == "SR" then make("UIGradient", { Color = ColorSequence.new(RCOLOR[c.r]:Lerp(WHITE, 0.45), RCOLOR[c.r]), Rotation = 90 }, rb) end
+		-- HP（右上）
+		if not c.item and not c.field then
+			local hp = place(label(cf, "HP " .. c.hp, { BackgroundColor3 = Color3.fromRGB(0, 0, 0), BackgroundTransparency = 0.35, TextStrokeTransparency = 0.4, ZIndex = 55 }, 36), 0.6, 0.03, 0.36, 0.09)
+			corner(hp, 0.35)
+		end
+		-- 名前の帯（下）
+		local plate = place(make("Frame", { BackgroundColor3 = Color3.fromRGB(10, 6, 30), BorderSizePixel = 0, ZIndex = 54 }, cf), 0, 0.74, 1, 0.26)
+		make("UIGradient", { Rotation = 90, Transparency = nseq({ { 0, 1 }, { 0.35, 0.25 }, { 1, 0.05 } }) }, plate)
+		local accent = place(make("Frame", { BackgroundColor3 = WHITE, BorderSizePixel = 0, ZIndex = 55 }, plate), 0.08, 0.3, 0.84, 0.025)
+		make("UIGradient", { Color = ColorSequence.new(elColor(c.el or "any"), GOLD), Transparency = nseq({ { 0, 1 }, { 0.5, 0 }, { 1, 1 } }) }, accent)
+		place(label(plate, c.name, { ZIndex = 56, TextStrokeTransparency = 0.2, TextColor3 = (c.r == "SSR") and Color3.fromRGB(255, 236, 160) or WHITE }, 44), 0.05, 0.36, 0.9, 0.36)
+		local kind = c.item and "🎒 どうぐカード" or (c.field and "🏞️ 場所カード") or (ICON[c.el] .. " " .. C.EL[c.el].n .. "属性" .. (c.from and "・覚醒" or ""))
+		place(label(plate, kind, { ZIndex = 56, TextColor3 = MUTED }, 22), 0.05, 0.74, 0.9, 0.2)
+		-- NEW：光の筋がカードの上をすべり、NEW! の札がはずむ
+		if new then
+			local sweep = make("Frame", { BackgroundColor3 = WHITE, BorderSizePixel = 0, Size = UDim2.fromScale(0.35, 1.6), AnchorPoint = Vector2.new(0.5, 0.5), Rotation = 20, ZIndex = 57 }, cf)
+			make("UIGradient", { Transparency = nseq({ { 0, 1 }, { 0.5, 0.45 }, { 1, 1 } }) }, sweep)
+			fxReg[sweep] = function(t) local u = (t % 2.2) / 1.1; sweep.Position = UDim2.fromScale(-0.4 + 1.8 * math.min(u, 1), 0.5); sweep.Visible = u <= 1 end
+			local nb = make("TextLabel", { Text = "NEW!", TextScaled = true, Font = FONT, TextColor3 = WHITE, TextStrokeTransparency = 0.2, BackgroundColor3 = RED,
+				AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.92, 0.0), Size = UDim2.fromScale(0.34, 0.09), Rotation = 12, ZIndex = 60 }, holder)
+			corner(nb, 0.4); make("UIStroke", { Color = GOLD, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, nb)
+			make("UIGradient", { Color = ColorSequence.new(Color3.fromRGB(255, 120, 120), Color3.fromRGB(220, 30, 60)), Rotation = 90 }, nb)
+			local ns = make("UIScale", { Scale = 1 }, nb)
+			fxReg[nb] = function(t) ns.Scale = 1 + 0.08 * math.sin(t * 6) end
+			-- まわりの光
+			local glow = make("Frame", { BackgroundColor3 = GOLD, BackgroundTransparency = 0.6, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1.08, 1.06), ZIndex = 51 }, holder)
+			corner(glow, 0.09)
+			make("UIGradient", { Color = RAINBOW, Rotation = 0 }, glow)
+			fxReg[glow] = function(t) glow.BackgroundTransparency = 0.55 + 0.25 * math.sin(t * 4) end
+		end
+		return holder
+	end
 	local function showCard()
 		if shown then shown:Destroy() end
 		if burst then burst:Destroy(); burst = nil end
@@ -723,14 +800,18 @@ local function revealPack(res, again)
 		local c = D.cards[id]
 		local h = 0.7
 		local kira = isKira[idx] and true or false
+		if c.r == "SSR" then
+			phase = "flying"
+			ssrCutin(c)
+			phase = "cards"
+		end
 		if kira then burst = kiraBurst(ov, 0.5, 0.08 + h / 2) end
-		shown = place(cardFrame(ov, id, { mine = true, kira = kira }), 0.5 - cardW(h) / 2, 0.08, cardW(h), h)
-		shown.ZIndex = 52
-		hint.Text = idx .. " / " .. #ids .. "　なぞるかタップで次へ" .. (isNew[idx] and "　✨NEW" or "")
+		shown = showcase(id, kira, isNew[idx])
+		hint.Text = idx .. " / " .. #ids .. "　なぞるかタップで次へ"
 		if kira then sfx("ssr"); task.delay(0.25, function() sfx("rare") end)
-		elseif c.r == "SSR" then flash(true); toast("SSR " .. c.name .. "!!"); sfx("ssr")
+		elseif c.r == "SSR" then sfx("ssr")
 		elseif c.r == "SR" then flash(false); sfx("rare")
-		else sfx("flip") end
+		else sfx(isNew[idx] and "get" or "flip") end
 		shown.Size = UDim2.fromScale(cardW(h) * 0.85, h * 0.85)
 		TweenService:Create(shown, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Size = UDim2.fromScale(cardW(h), h) }):Play()
 	end
@@ -1877,7 +1958,7 @@ local function playCutin(ci)
 	end)
 end
 
-if _G.GENJU_TEST then _G.GENJU_TEST.cutin = playCutin; _G.GENJU_TEST.showArt = showArt; _G.GENJU_TEST.bgm = function() return bgmNow end end
+if _G.GENJU_TEST then _G.GENJU_TEST.reveal = revealPack; _G.GENJU_TEST.cutin = playCutin; _G.GENJU_TEST.showArt = showArt; _G.GENJU_TEST.bgm = function() return bgmNow end end
 
 local function sideInfo(s, x, y, w, h, isCpu)
 	local p = panel(arena, x, y, w, h); p.ZIndex = 21
