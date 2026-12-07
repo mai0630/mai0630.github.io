@@ -642,7 +642,8 @@ local function revealPack(res, again)
 	local pk = make("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.1), Size = UDim2.fromScale(0.3, 0.64), ZIndex = 51 }, ov)
 	make("UIAspectRatioConstraint", { AspectRatio = PACK_ASPECT[imgKey] or 0.8, AspectType = Enum.AspectType.FitWithinMaxSize }, pk)
 	local function part(y0, y1)
-		local clip = make("Frame", { BackgroundTransparency = 1, ClipsDescendants = true, Position = UDim2.fromScale(0, y0), Size = UDim2.fromScale(1, y1 - y0), ZIndex = 51 }, pk)
+		-- CanvasGroup は回転しても はみ出した部分をきちんと切る（Frame だと回転中に絵ぜんぶが見えてしまう）
+		local clip = make("CanvasGroup", { BackgroundTransparency = 1, ClipsDescendants = true, Position = UDim2.fromScale(0, y0), Size = UDim2.fromScale(1, y1 - y0), ZIndex = 51 }, pk)
 		local im = packImage(clip, res.kind, res.pack)
 		im.Position = UDim2.fromScale(0, -y0 / (y1 - y0)); im.Size = UDim2.fromScale(1, 1 / (y1 - y0)); im.ZIndex = 51
 		return clip
@@ -730,7 +731,8 @@ local function revealPack(res, again)
 		sfx("tear"); if bestR >= 2 then sfx("rare") end
 		-- 切れた上の部分がとんでいく
 		TweenService:Create(top, TweenInfo.new(0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-			{ Position = UDim2.fromScale(0.55 * dir, -0.5), Rotation = 28 * dir }):Play()
+			{ Position = UDim2.fromScale(0.45 * dir, -0.35), Rotation = 35 * dir }):Play()
+		TweenService:Create(top, TweenInfo.new(0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { GroupTransparency = 1 }):Play()
 		TweenService:Create(cut, TweenInfo.new(0.3), { BackgroundTransparency = 1 }):Play()
 		-- 中から光があふれる
 		local light = make("Frame", { BackgroundColor3 = Color3.fromRGB(255, 245, 210), BorderSizePixel = 0, Position = UDim2.fromScale(0.05, TOP - 0.02), Size = UDim2.fromScale(0.9, 0.05), ZIndex = 52 }, pk)
@@ -1713,43 +1715,13 @@ local function monWidget(m, side, where, x, y, h)
 		if not counts[e] then counts[e] = 0; table.insert(order, e) end
 		counts[e] = counts[e] + 1
 	end
-	local strip = place(make("Frame", { BackgroundColor3 = Color3.fromRGB(0, 0, 0), BackgroundTransparency = 0.3, BorderSizePixel = 0, ZIndex = 4 }, f), 0.03, 0.58, 0.94, 0.15)
-	corner(strip, 0.3)
-	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0.03, 0) }, strip)
-	if #order == 0 then
-		local nl = make("TextLabel", { BackgroundTransparency = 1, Text = "エネルギーなし", TextScaled = true, Font = FONT, TextColor3 = MUTED, Size = UDim2.fromScale(0.9, 0.6), ZIndex = 5 }, strip)
-		make("UITextSizeConstraint", { MaxTextSize = 14 }, nl)
-	end
+	local strip = place(make("Frame", { BackgroundTransparency = 1, ZIndex = 4 }, f), 0.03, 0.62, 0.94, 0.11)
+	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Left, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0.02, 0) }, strip)
 	for _, e in ipairs(order) do
-		local chip = make("TextLabel", { Size = UDim2.fromScale(counts[e] > 1 and 0.42 or 0.26, 0.86), BackgroundColor3 = elColor(e), Text = ICON[e] .. (counts[e] > 1 and ("×" .. counts[e]) or ""),
+		local chip = make("TextLabel", { Size = UDim2.fromScale(counts[e] > 1 and 0.34 or 0.2, 1), BackgroundColor3 = elColor(e), BackgroundTransparency = 0.1, Text = ICON[e] .. (counts[e] > 1 and ("×" .. counts[e]) or ""),
 			TextScaled = true, Font = FONT, TextColor3 = WHITE, TextStrokeTransparency = 0.3, ZIndex = 5 }, strip)
 		corner(chip, 0.5)
 		make("UIStroke", { Color = WHITE, Thickness = 1, Transparency = 0.3 }, chip)
-	end
-	-- 次の技まで、あと何のエネルギーがいるか（自分の幻獣だけ）
-	if side == "me" then
-		local need
-		for _, a in ipairs(D.cards[m.id].atks) do
-			if not Battle.canPay(m.en, a.cost) then
-				local pool = {}
-				for _, e in ipairs(m.en) do table.insert(pool, e) end
-				local miss, anyN = {}, 0
-				for _, cst in ipairs(a.cost) do
-					if cst == "any" then anyN = anyN + 1
-					else
-						local k = table.find(pool, cst)
-						if k then table.remove(pool, k) else table.insert(miss, ICON[cst]) end
-					end
-				end
-				for _ = 1, math.max(0, anyN - #pool) do table.insert(miss, ICON.any) end
-				need = "あと " .. table.concat(miss)
-				break
-			end
-		end
-		if need then
-			local nl = place(label(f, need, { BackgroundColor3 = Color3.fromRGB(30, 20, 60), BackgroundTransparency = 0.15, TextColor3 = GOLD, ZIndex = 5 }, 14), 0.04, 0.15, 0.92, 0.11)
-			corner(nl, 0.4)
-		end
 	end
 	if B.koUids and B.koUids[m.uid] then
 		make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(0, 0, 0), BackgroundTransparency = 0.35, ZIndex = 25 }, f)
