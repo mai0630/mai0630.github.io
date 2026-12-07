@@ -6,6 +6,7 @@ local StarterGui = game:GetService("StarterGui")
 local SoundService = game:GetService("SoundService")
 local RunService = game:GetService("RunService")
 local MarketplaceService = game:GetService("MarketplaceService")
+local UserInputService = game:GetService("UserInputService")
 
 local player = Players.LocalPlayer
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -195,6 +196,41 @@ RunService.Heartbeat:Connect(function()
 		if obj.Parent then fn(t) else fxReg[obj] = nil end
 	end
 end)
+
+-- 指（マウス）でなぞる操作。btn を押したところから動かした量を cb.move(dx, dy) に渡す
+-- 戻り値の recent() は「いまのタップはなぞった後だった」（Activated で無視するため）
+local function dragOn(btn, cb)
+	local st = { down = false, moved = false, endAt = -1 }
+	local sx, sy = 0, 0
+	local conns = {}
+	local function alive()
+		if btn.Parent then return true end
+		for _, c in ipairs(conns) do c:Disconnect() end
+		return false
+	end
+	local function isPress(i) return i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch end
+	local function isMove(i) return i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch end
+	btn.InputBegan:Connect(function(i)
+		if not isPress(i) or st.down then return end
+		st.down, st.moved = true, false
+		sx, sy = i.Position.X, i.Position.Y
+		if cb.start then cb.start() end
+	end)
+	table.insert(conns, UserInputService.InputChanged:Connect(function(i)
+		if not alive() or not st.down or not isMove(i) then return end
+		local dx, dy = i.Position.X - sx, i.Position.Y - sy
+		if math.abs(dx) + math.abs(dy) > 12 then st.moved = true end
+		if cb.move then cb.move(dx, dy) end
+	end))
+	table.insert(conns, UserInputService.InputEnded:Connect(function(i)
+		if not alive() or not st.down or not isPress(i) then return end
+		st.down = false
+		if st.moved then st.endAt = os.clock() end
+		if cb.stop then cb.stop(i.Position.X - sx, i.Position.Y - sy, st.moved) end
+	end))
+	function st.recent() return st.moved and (st.down or os.clock() - st.endAt < 0.4) end
+	return st
+end
 local function nseq(pts)
 	local kp = {}
 	for i, p in ipairs(pts) do kp[i] = NumberSequenceKeypoint.new(p[1], p[2]) end
@@ -358,23 +394,37 @@ soundModal = function()
 	end, 26), 0.35, 0.85, 0.3, 0.11)
 	cb.ZIndex = 52
 end
--- ---------- カードの絵を大きく見る ----------
+-- ---------- カードの絵を大きく見る（指でなぞると、カードがかたむいて光が動く） ----------
 local function showArt(id, kira)
 	local c = D.cards[id]
 	local img = (Images.full and Images.full[id]) or Images.cards[id]
 	if not img then return end
 	sfx("click")
+	local aspect = (Images.aspect and Images.aspect[id]) or 0.72
 	local v = make("TextButton", { Text = "", AutoButtonColor = false, Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(4, 2, 12), BackgroundTransparency = 0.04, ZIndex = 70 }, overlay)
-	local glow = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.47), Size = UDim2.fromScale(0.95, 0.9), BackgroundColor3 = kira and Color3.fromRGB(200, 170, 255) or RCOLOR[c.r], BackgroundTransparency = 0.82, ZIndex = 70 }, v)
+	local glow = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.46), Size = UDim2.fromScale(0.95, 0.9), BackgroundColor3 = kira and Color3.fromRGB(200, 170, 255) or RCOLOR[c.r], BackgroundTransparency = 0.82, ZIndex = 70 }, v)
 	corner(glow, 0.06)
 	make("UIGradient", { Transparency = nseq({ { 0, 1 }, { 0.5, 0.2 }, { 1, 1 } }), Rotation = 90 }, glow)
-	local h = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.47), Size = UDim2.fromScale(0.92, 0.84), BackgroundColor3 = Color3.fromRGB(24, 16, 56), BorderSizePixel = 0, ClipsDescendants = true, ZIndex = 71 }, v)
-	make("UIAspectRatioConstraint", { AspectRatio = (Images.aspect and Images.aspect[id]) or 0.72, AspectType = Enum.AspectType.FitWithinMaxSize }, h)
-	corner(h, 0.03)
+	local BASE = UDim2.fromScale(0.5, 0.46)
+	local function box(parent, color, tr)
+		local f = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = BASE, Size = UDim2.fromScale(0.9, 0.82), BackgroundColor3 = color, BackgroundTransparency = tr, BorderSizePixel = 0, ZIndex = 71 }, parent)
+		make("UIAspectRatioConstraint", { AspectRatio = aspect, AspectType = Enum.AspectType.FitWithinMaxSize }, f)
+		corner(f, 0.03)
+		return f
+	end
+	local shadow = box(v, Color3.fromRGB(0, 0, 0), 0.45)
+	local h = box(v, Color3.fromRGB(24, 16, 56), 0)
+	h.ClipsDescendants = true
 	local st = stroke(h, RCOLOR[c.r], 3)
-	make("ImageLabel", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Image = img, ScaleType = Enum.ScaleType.Fit }, h)
+	-- 絵は少し大きめにして、かたむきと反対にずらす（奥行き）
+	local art = make("ImageLabel", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1.06, 1.06), Image = img, ScaleType = Enum.ScaleType.Crop }, h)
+	-- キラ版：かたむけると虹色が流れる
+	local holo, holoG
 	if kira then
-		holoLayer(h); shineBand(h, SILVERSEQ, 0.1, 3.2, 0.35); sparkles(h, 12, WHITE)
+		holo = fxLayer(h)
+		holoG = make("UIGradient", { Color = RAINBOW, Rotation = 45,
+			Transparency = nseq({ { 0, 0.72 }, { 0.15, 0.9 }, { 0.3, 0.62 }, { 0.45, 0.88 }, { 0.6, 0.6 }, { 0.75, 0.9 }, { 0.9, 0.66 }, { 1, 0.85 } }) }, holo)
+		shineBand(h, SILVERSEQ, 0.08, 3.4, 0.4); sparkles(h, 12, WHITE)
 		spinStroke(st, RAINBOW, 110); st.Thickness = 5
 	elseif c.r == "SSR" then
 		shineBand(h, GOLDSEQ, 0.1, 3.6, 0.35); sparkles(h, 7, Color3.fromRGB(255, 235, 150))
@@ -382,11 +432,49 @@ local function showArt(id, kira)
 	elseif c.r == "SR" then
 		shineBand(h, SILVERSEQ, 0.08, 4.2, 0.45)
 	end
+	-- 光の反射（どのカードにも。かたむきに合わせて動く）
+	local glare = fxLayer(h)
+	local gA = kira and 0.35 or (c.r == "SSR" and 0.45 or 0.62)
+	local glareG = make("UIGradient", { Rotation = 35, Color = kira and SILVERSEQ or ColorSequence.new(WHITE),
+		Transparency = nseq({ { 0, 1 }, { 0.36, 1 }, { 0.47, gA + 0.2 }, { 0.5, gA }, { 0.53, gA + 0.2 }, { 0.64, 1 }, { 1, 1 } }) }, glare)
 	local sc = make("UIScale", { Scale = 0.86 }, h)
+	local sc2 = make("UIScale", { Scale = 0.86 }, shadow)
 	TweenService:Create(sc, TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
-	place(label(v, (kira and "🌈 " or "") .. c.name .. "  [" .. c.r .. "]" .. (kira and "  キラ版" or ""), { TextColor3 = kira and Color3.fromRGB(235, 220, 255) or GOLD, TextStrokeTransparency = 0.2, ZIndex = 72 }, 30), 0.1, 0.905, 0.8, 0.055)
-	place(label(v, "タップでもどる", { TextColor3 = MUTED, ZIndex = 72 }, 16), 0.3, 0.955, 0.4, 0.035)
-	v.Activated:Connect(function() sfx("click"); v:Destroy() end)
+	TweenService:Create(sc2, TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	-- かたむき
+	local tx, ty, cx, cy, holding = 0, 0, 0, 0, false
+	local drag = dragOn(v, {
+		start = function() holding = true end,
+		move = function(dx, dy)
+			local w = math.max(200, v.AbsoluteSize.X * 0.28)
+			tx = math.max(-1, math.min(1, dx / w)); ty = math.max(-1, math.min(1, dy / w))
+		end,
+		stop = function() holding = false; tx, ty = 0, 0 end,
+	})
+	fxReg[h] = function(t)
+		local gx, gy = tx, ty
+		if not holding then gx, gy = math.sin(t * 0.8) * 0.18, math.cos(t * 0.6) * 0.12 end -- さわっていない時はゆらゆら
+		cx = cx + (gx - cx) * 0.14; cy = cy + (gy - cy) * 0.14
+		h.Rotation = cx * 4
+		h.Position = BASE + UDim2.fromScale(cx * 0.012, cy * 0.012)
+		shadow.Rotation = h.Rotation
+		shadow.Position = BASE + UDim2.fromScale(-cx * 0.02, 0.018 - cy * 0.015)
+		art.Position = UDim2.fromScale(0.5 - cx * 0.025, 0.5 - cy * 0.025)
+		glareG.Rotation = 35 + cx * 18
+		glareG.Offset = Vector2.new(cx * 0.85, cy * 0.6)
+		if holoG then
+			local m = math.min(1, math.abs(cx) + math.abs(cy))
+			holoG.Offset = Vector2.new(cx * 0.7 + math.sin(t * 0.3) * 0.08, cy * 0.5)
+			holoG.Rotation = 45 + cx * 35 - cy * 20
+			holo.BackgroundTransparency = 0.3 - 0.25 * m
+		end
+	end
+	place(label(v, (kira and "🌈 " or "") .. c.name .. "  [" .. c.r .. "]" .. (kira and "  キラ版" or ""), { TextColor3 = kira and Color3.fromRGB(235, 220, 255) or GOLD, TextStrokeTransparency = 0.2, ZIndex = 72 }, 30), 0.1, 0.895, 0.8, 0.055)
+	place(label(v, "👆 指でなぞると かたむくよ ・ タップでもどる", { TextColor3 = MUTED, ZIndex = 72 }, 16), 0.2, 0.95, 0.6, 0.035)
+	v.Activated:Connect(function()
+		if drag.recent() then return end
+		sfx("click"); v:Destroy()
+	end)
 end
 
 local function showDetail(id, kira, others)
@@ -489,6 +577,7 @@ end
 -- ---------- パック開封 ----------
 local openPackFlow
 local PACK_IMG = { base = "pack", tsuki = "pack3" }
+local PACK_ASPECT = { pack = 0.876, pack2 = 0.743, pack3 = 0.679 } -- パックの絵の よこ÷たて
 local function packName(pack)
 	for _, k in ipairs(D.packs) do if k.id == pack then return k.n end end
 	return "幻獣覚醒パック"
@@ -535,9 +624,37 @@ end
 local function revealPack(res, again)
 	local ov = openOverlay()
 	local ids, isNew, isKira = res.ids, res.isNew, res.kira or {}
-	-- 1) パックをタップして開ける
-	local pk = place(packImage(ov, res.kind, res.pack), 0.38, 0.12, 0.24, 0.62); pk.ZIndex = 51
-	local hint = place(label(ov, "タップして開ける！", { ZIndex = 52 }, 30), 0.3, 0.78, 0.4, 0.08)
+	-- 1) パックの上のラインを指でなぞって開ける
+	local imgKey = (res.kind == "premium") and "pack2" or PACK_IMG[res.pack or "base"] or "pack"
+	local TOP = 0.12 -- 切り取る部分（上 12%）
+	local pk = make("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.1), Size = UDim2.fromScale(0.3, 0.64), ZIndex = 51 }, ov)
+	make("UIAspectRatioConstraint", { AspectRatio = PACK_ASPECT[imgKey] or 0.8, AspectType = Enum.AspectType.FitWithinMaxSize }, pk)
+	local function part(y0, y1)
+		local clip = make("Frame", { BackgroundTransparency = 1, ClipsDescendants = true, Position = UDim2.fromScale(0, y0), Size = UDim2.fromScale(1, y1 - y0), ZIndex = 51 }, pk)
+		local im = packImage(clip, res.kind, res.pack)
+		im.Position = UDim2.fromScale(0, -y0 / (y1 - y0)); im.Size = UDim2.fromScale(1, 1 / (y1 - y0)); im.ZIndex = 51
+		return clip
+	end
+	local bottom, top = part(TOP, 1), part(0, TOP)
+	-- 切り取り線（点線）と、なぞった光
+	local guide = make("Frame", { BackgroundTransparency = 1, Position = UDim2.fromScale(0.02, TOP - 0.006), Size = UDim2.fromScale(0.96, 0.012), ZIndex = 53 }, pk)
+	for k = 0, 15 do
+		make("Frame", { BackgroundColor3 = WHITE, BackgroundTransparency = 0.25, BorderSizePixel = 0, Position = UDim2.fromScale(k / 16, 0), Size = UDim2.fromScale(0.035, 1), ZIndex = 53 }, guide)
+	end
+	local cut = make("Frame", { BackgroundColor3 = WHITE, BorderSizePixel = 0, Position = UDim2.fromScale(0, TOP - 0.012), Size = UDim2.fromScale(0, 0.024), ZIndex = 54 }, pk)
+	make("UIGradient", { Color = GOLDSEQ, Transparency = nseq({ { 0, 0.6 }, { 0.85, 0 }, { 1, 0 } }) }, cut)
+	corner(cut, 0.5)
+	local tip = make("TextLabel", { BackgroundTransparency = 1, Text = "✦", TextScaled = true, Font = FONT, TextColor3 = Color3.fromRGB(255, 245, 200), AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0, TOP), Size = UDim2.fromScale(0.16, 0.1), TextTransparency = 1, ZIndex = 55 }, pk)
+	local finger = make("TextLabel", { BackgroundTransparency = 1, Text = "👆", TextScaled = true, Font = FONT, AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.fromScale(0.1, TOP + 0.02), Size = UDim2.fromScale(0.2, 0.12), ZIndex = 55 }, pk)
+	fxReg[finger] = function(t)
+		local u = (t % 1.8) / 1.4
+		finger.Position = UDim2.fromScale(0.08 + 0.84 * math.min(1, u), TOP + 0.02)
+		finger.TextTransparency = (u > 1) and 1 or 0.1
+	end
+	fxReg[tip] = function(t) tip.Rotation = (t * 200) % 360 end
+	local hint = place(label(ov, "👉 パックの上の線を、指でなぞって開けよう！", { ZIndex = 52, TextStrokeTransparency = 0.3 }, 28), 0.2, 0.78, 0.6, 0.08)
 	local tap = make("TextButton", { Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 60 }, ov)
 	local idx, phase = 0, "pack"
 	local bestR = 0
@@ -575,7 +692,7 @@ local function revealPack(res, again)
 		if kira then burst = kiraBurst(ov, 0.5, 0.08 + h / 2) end
 		shown = place(cardFrame(ov, id, { mine = true, kira = kira }), 0.5 - cardW(h) / 2, 0.08, cardW(h), h)
 		shown.ZIndex = 52
-		hint.Text = idx .. " / " .. #ids .. "　タップで次へ" .. (isNew[idx] and "　✨NEW" or "")
+		hint.Text = idx .. " / " .. #ids .. "　なぞるかタップで次へ" .. (isNew[idx] and "　✨NEW" or "")
 		if kira then sfx("ssr"); task.delay(0.25, function() sfx("rare") end)
 		elseif c.r == "SSR" then flash(true); toast("SSR " .. c.name .. "!!"); sfx("ssr")
 		elseif c.r == "SR" then flash(false); sfx("rare")
@@ -583,22 +700,99 @@ local function revealPack(res, again)
 		shown.Size = UDim2.fromScale(cardW(h) * 0.85, h * 0.85)
 		TweenService:Create(shown, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Size = UDim2.fromScale(cardW(h), h) }):Play()
 	end
-	tap.Activated:Connect(function()
-		if phase == "pack" then
-			phase = "opening"
-			local p0 = pk.Position
-			for k = 1, 6 do
-				pk.Position = p0 + UDim2.fromScale((k % 2 == 0) and 0.006 or -0.006, 0)
-				task.wait(0.05)
+	-- パックを開ける（線を最後までなぞったとき）
+	local progress = 0
+	local function setProgress(u)
+		progress = u
+		cut.Size = UDim2.fromScale(u, 0.024)
+		tip.Position = UDim2.fromScale(u, TOP)
+		tip.TextTransparency = (u > 0.01) and 0 or 1
+		pk.Rotation = math.sin(u * 30) * u * 1.5
+	end
+	local function tear(dir)
+		if phase ~= "pack" and phase ~= "swipe" then return end
+		phase = "opening"
+		fxReg[finger] = nil; finger:Destroy(); guide:Destroy(); tip:Destroy()
+		setProgress(1); pk.Rotation = 0
+		flash(bestR >= 3)
+		sfx("tear"); if bestR >= 2 then sfx("rare") end
+		-- 切れた上の部分がとんでいく
+		TweenService:Create(top, TweenInfo.new(0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+			{ Position = UDim2.fromScale(0.55 * dir, -0.5), Rotation = 28 * dir }):Play()
+		TweenService:Create(cut, TweenInfo.new(0.3), { BackgroundTransparency = 1 }):Play()
+		-- 中から光があふれる
+		local light = make("Frame", { BackgroundColor3 = Color3.fromRGB(255, 245, 210), BorderSizePixel = 0, Position = UDim2.fromScale(0.05, TOP - 0.02), Size = UDim2.fromScale(0.9, 0.05), ZIndex = 52 }, pk)
+		make("UIGradient", { Rotation = 90, Transparency = nseq({ { 0, 1 }, { 0.5, 0 }, { 1, 1 } }) }, light)
+		TweenService:Create(light, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = UDim2.fromScale(0.9, 0.35), Position = UDim2.fromScale(0.05, TOP - 0.17) }):Play()
+		task.wait(0.45)
+		TweenService:Create(pk, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Position = UDim2.fromScale(0.5, 1.1) }):Play()
+		task.wait(0.3)
+		if res.god then toast("✨ キラキラパック！ 5枚ぜんぶSR以上！ ✨")
+		elseif res.pity then toast("天井！ " .. res.pity .. "確定！") end
+		pk:Destroy(); phase = "cards"; idx = 1; showCard()
+	end
+	-- 次のカードへ（なぞった方向にカードがとんでいく）
+	local function nextCard(dir)
+		if phase ~= "cards" then return end
+		local old = shown
+		shown = nil
+		if old then
+			phase = "flying"
+			TweenService:Create(old, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+				{ Position = old.Position + UDim2.fromScale(0.7 * dir, 0.05), Rotation = 25 * dir }):Play()
+			task.delay(0.22, function() if old then old:Destroy() end end)
+			phase = "cards"
+		end
+		idx = idx + 1
+		if idx > #ids then tap:Destroy(); summary() else showCard() end
+	end
+	local cardBase
+	local drag = dragOn(tap, {
+		start = function()
+			if phase == "cards" and shown then cardBase = shown.Position end
+		end,
+		move = function(dx, dy)
+			if phase == "pack" or phase == "swipe" then
+				local w = math.max(60, pk.AbsoluteSize.X * 0.9)
+				local u = math.min(1, math.max(progress, math.abs(dx) / w))
+				if u > progress + 0.08 then sfx("click") end
+				phase = "swipe"
+				setProgress(u)
+				if u >= 0.85 then tear(dx >= 0 and 1 or -1) end
+			elseif phase == "cards" and shown and cardBase then
+				shown.Position = cardBase + UDim2.fromOffset(dx, dy * 0.25)
+				shown.Rotation = dx / 25
 			end
-			flash(bestR >= 3)
-			sfx("tear"); if bestR >= 2 then sfx("rare") end
-			if res.god then toast("✨ キラキラパック！ 5枚ぜんぶSR以上！ ✨")
-			elseif res.pity then toast("天井！ " .. res.pity .. "確定！") end
-			pk:Destroy(); phase = "cards"; idx = 1; showCard()
+		end,
+		stop = function(dx)
+			if phase == "swipe" then
+				phase = "pack"
+				local from = progress
+				task.spawn(function() -- 途中でやめたら線がもどる
+					for k = 1, 8 do if phase ~= "pack" then return end setProgress(from * (1 - k / 8)); task.wait(0.02) end
+				end)
+			elseif phase == "cards" and shown and cardBase then
+				if math.abs(dx) > math.max(60, ov.AbsoluteSize.X * 0.12) then nextCard(dx >= 0 and 1 or -1)
+				else
+					TweenService:Create(shown, TweenInfo.new(0.2, Enum.EasingStyle.Back), { Position = cardBase, Rotation = 0 }):Play()
+				end
+				cardBase = nil
+			end
+		end,
+	})
+	local taps = 0
+	tap.Activated:Connect(function()
+		if drag.recent() then return end
+		if phase == "pack" then
+			-- なぞるのがむずかしい人のために：3回タップでも開く
+			taps = taps + 1
+			if taps >= 3 then tear(1) return end
+			hint.Text = "👉 線を、左から右へ指でスーッとなぞってね！（3回タップでも開くよ）"
+			local p0 = pk.Position
+			for k = 1, 6 do pk.Position = p0 + UDim2.fromScale((k % 2 == 0) and 0.006 or -0.006, 0); task.wait(0.04) end
+			pk.Position = p0
 		elseif phase == "cards" then
-			idx = idx + 1
-			if idx > #ids then tap:Destroy(); summary() else showCard() end
+			nextCard(-1)
 		end
 	end)
 	local skip = place(button(ov, "スキップ", GRAY, function() if phase ~= "done" then tap:Destroy(); summary() end end, 18), 0.86, 0.04, 0.11, 0.07)

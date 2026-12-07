@@ -29,6 +29,15 @@ assert(_G.GENJU_TEST.bgm() == "home", "home bgm")
 -- 絵を大きく見る（キラ版）
 _G.GENJU_TEST.showArt("star_whale", true); noErr("art")
 assert(has("キラ版") and has("タップでもどる"), "art viewer")
+local viewer = M.find(gui, function(c) return c.ClassName == "TextButton" and c.ZIndex == 70 end)[1]
+viewer.InputBegan:Fire({ UserInputType = Enum.UserInputType.Touch, Position = { X = 100, Y = 100 } })
+game:GetService("UserInputService").InputChanged:Fire({ UserInputType = Enum.UserInputType.Touch, Position = { X = 260, Y = 150 } })
+for _ = 1, 5 do game:GetService("RunService").Heartbeat:Fire() end
+noErr("tilt")
+local tilted = M.find(viewer, function(c) return c.ClassName == "Frame" and (c.Rotation or 0) > 0.5 end)
+assert(#tilted >= 1, "card tilts while dragging")
+game:GetService("UserInputService").InputEnded:Fire({ UserInputType = Enum.UserInputType.Touch, Position = { X = 260, Y = 150 } })
+assert(has("タップでもどる"), "drag does not close")
 M.click(M.find(gui, function(c) return c.ClassName == "TextButton" and c.ZIndex == 70 end)[1]); noErr("art close")
 assert(not has("タップでもどる"), "art closed")
 
@@ -57,12 +66,26 @@ assert(#M.played > before, "se plays with :Play()")
 
 
 -- パックを開ける
+local openN = 0
 local function openFlow(startText)
 	M.click(btn(startText)); noErr("open " .. startText)
-	local stage = gui:FindFirstChild("Frame") -- bg
-	for _ = 1, 8 do
+	openN = openN + 1
+	local function tapBtn() return M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text == "" and c.ZIndex == 60 end)[1] end
+	assert(has("なぞって開けよう"), "swipe hint")
+	if openN % 2 == 1 then
+		-- 途中までなぞってやめる → まだ開かない
+		M.swipe(tapBtn(), 20); noErr("half swipe")
+		assert(not has("1 / 5"), "half swipe keeps pack")
+		-- 最後までなぞる → 開く
+		M.swipe(tapBtn(), 900); noErr("swipe open")
+		assert(has("1 / 5"), "swipe opened pack")
+		-- カードを指でとばして次へ
+		M.swipe(tapBtn(), -600); noErr("fling card")
+		assert(has("2 / 5"), "fling next card")
+	end
+	for _ = 1, 20 do
 		if has("ゲットしたカード") then break end
-		local tap = M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text == "" and c.ZIndex == 60 end)[1]
+		local tap = tapBtn()
 		if not tap then break end
 		M.click(tap)
 	end

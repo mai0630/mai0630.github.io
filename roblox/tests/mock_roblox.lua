@@ -67,7 +67,7 @@ M.friends = {}
 function methods:IsFriendsWith(uid) return M.friends[uid] == true end
 local function newInst(cls)
 	M.created = M.created + 1
-	local o = { _p = { ClassName = cls, Name = cls }, _children = {}, _attr = {}, Activated = Signal() }
+	local o = { _p = { ClassName = cls, Name = cls }, _children = {}, _attr = {}, Activated = Signal(), InputBegan = Signal() }
 	o._p.AbsoluteSize = Vector2.new(800, 450)
 	return setmetatable(o, Inst)
 end
@@ -92,6 +92,16 @@ Instance = { new = function(cls) return newInst(cls) end }
 local services = {}
 local function svc(name) local s = services[name]; if not s then s = newInst(name); s.Name = name; services[name] = s end return s end
 game = { GetService = function(_, n) return svc(n) end, BindToClose = function() end }
+local UIS = svc("UserInputService")
+UIS.InputChanged = Signal(); UIS.InputEnded = Signal()
+-- 指でなぞる（btn を押して dx, dy 動かして離す）
+function M.swipe(btn, dx, dy, steps)
+	local T = Enum.UserInputType.Touch
+	btn.InputBegan:Fire({ UserInputType = T, Position = { X = 100, Y = 100 } })
+	steps = steps or 4
+	for k = 1, steps do UIS.InputChanged:Fire({ UserInputType = T, Position = { X = 100 + dx * k / steps, Y = 100 + (dy or 0) * k / steps } }) end
+	UIS.InputEnded:Fire({ UserInputType = T, Position = { X = 100 + dx, Y = 100 + (dy or 0) } })
+end
 local Players = svc("Players")
 Players.PlayerAdded = Signal()
 Players.PlayerRemoving = Signal()
