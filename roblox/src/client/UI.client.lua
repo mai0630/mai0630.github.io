@@ -855,7 +855,7 @@ local function revealPack(res, again)
 			corner(nb, 0.4); make("UIStroke", { Color = GOLD, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, nb)
 			make("UIGradient", { Color = ColorSequence.new(Color3.fromRGB(255, 120, 120), Color3.fromRGB(220, 30, 60)), Rotation = 90 }, nb)
 			local ns = make("UIScale", { Scale = 1 }, nb)
-			fxReg[nb] = function(t) ns.Scale = 1 + 0.08 * math.sin(t * 6) end
+			fxReg[ns] = function(t) ns.Scale = 1 + 0.08 * math.sin(t * 6) end
 			-- まわりの光
 			local glow = make("Frame", { BackgroundColor3 = GOLD, BackgroundTransparency = 0.6, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5),
 				Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1.08, 1.06), ZIndex = 51 }, holder)
@@ -1182,7 +1182,7 @@ DK.summary3d = function(ov, ids, isKira, isNew)
 		info()
 	end)
 	local tan15 = math.tan(math.rad(15))
-	fxReg[vp] = function(t)
+	fxReg[area] = function(t) -- area は関数の中で使うので、弱い表から消えない（vp だと消えて止まっていた）
 		local asz = area.AbsoluteSize
 		local aspect = (asz.Y > 0) and (asz.X / asz.Y) or 0.8
 		local dist = math.max((H / 2 + 1.6) / tan15, (W / 2 + 1.6) / (tan15 * aspect))
