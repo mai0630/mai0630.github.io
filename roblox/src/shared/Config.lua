@@ -7,6 +7,7 @@ C.CPU_MISS = { easy = 0.45, mid = 0.25, hard = 0.12, legend = 0 } -- CPUの「�
 C.PACK_MAX = 2              -- 無料パックは最大2つまでたまる
 C.START_COINS = 300         -- はじめてのプレゼント
 C.PRICE = { normal = 100, premium = 300 }
+C.RT_MAX = 1 -- 交代に使うエネルギーの上限
 C.COIN_WIN = { easy = 30, mid = 50, hard = 80, legend = 150 }
 -- 伝説級のCPUだけの力：ときどき、エネルギーを1ターンに2つつけられる
 C.CPU_EXTRA_EN = { legend = 0.6 } -- エネルギーをもう1つつける確率

@@ -135,7 +135,8 @@ function M.isSpecial(id, i)
 	for k, a in ipairs(c.atks) do if a.d >= c.atks[best].d then best = k end end
 	return best == i and c.atks[i].d > 0
 end
-function M.rtCost(B, w) local s = B[w]; if s.freeRt or not s.active then return 0 end return card(s.active.id).rt end
+-- 交代に使うエネルギーは、どの幻獣も最大1つ（0の幻獣は0のまま）
+function M.rtCost(B, w) local s = B[w]; if s.freeRt or not s.active then return 0 end return math.min(C.RT_MAX or 1, card(s.active.id).rt) end
 
 function M.canPay(en, cost)
 	local pool = copy(en)

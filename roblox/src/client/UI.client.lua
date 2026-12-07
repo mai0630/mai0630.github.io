@@ -551,7 +551,7 @@ local function showDetail(id, kira, others, extra)
 		for _, a in ipairs(c.atks) do for _, e in ipairs(a.cost) do if e == "any" then anyCost = true end end end
 		if anyCost then line("⚪ は、どの属性のエネルギーでもOK（" .. ICON[c.el] .. " は" .. C.EL[c.el].n .. "エネルギーだけ）", 0.045, MUTED, 16) end
 		local w = C.weakOf(c.el)
-		line("弱点 " .. ICON[w] .. "+20 ・ 交代 " .. (c.rt > 0 and string.rep("⚪", c.rt) or "なし") .. (c.r == "SSR" and " ・ 倒されると相手に2ポイント" or ""), 0.055, MUTED)
+		line("弱点 " .. ICON[w] .. "+20 ・ 交代 " .. (c.rt > 0 and string.rep("⚪", math.min(C.RT_MAX or 1, c.rt)) or "なし") .. (c.r == "SSR" and " ・ 倒されると相手に2ポイント" or ""), 0.055, MUTED)
 	end
 	line("「" .. (c.fl or "") .. "」", 0.07, MUTED, 17)
 	if D.lore[id] then line("🤫 ひみつ：" .. D.lore[id], 0.09, Color3.fromRGB(255, 200, 230), 17) end
