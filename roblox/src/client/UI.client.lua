@@ -2026,15 +2026,15 @@ DK.STAGES = {
 	ice = { Color3.fromRGB(10, 20, 50), Color3.fromRGB(90, 140, 190), Color3.fromRGB(240, 250, 255), 0.5 },
 }
 function DK.stage()
-	if not B.stageKey then
+	if not DK.stageKey then
 		local keys = {}
 		for k in pairs(Images.stages or {}) do table.insert(keys, k) end
 		if #keys == 0 then for k in pairs(DK.STAGES) do table.insert(keys, k) end end
 		table.sort(keys)
-		B.stageKey = keys[math.random(#keys)]
+		DK.stageKey = keys[math.random(#keys)]
 		task.spawn(DK.intro)
 	end
-	local key = B.stageKey
+	local key = DK.stageKey
 	local img = Images.stages and Images.stages[key]
 	if img then
 		make("ImageLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Image = img, ScaleType = Enum.ScaleType.Crop, ZIndex = 20 }, arena)
@@ -2050,8 +2050,8 @@ DK.STAGE_NAMES = { fire = "🔥 灼熱の火山", water = "💧 蒼き滝の湖"
 	light = "✨ 天空の聖域", dark = "🌙 月夜の森", ice = "❄️ オーロラの氷洞" }
 -- バトルが始まるときの演出：ステージ名がドーンと出る
 function DK.intro()
-	if not B or not B.stageKey then return end
-	local key = B.stageKey
+	if not DK.stageKey then return end
+	local key = DK.stageKey
 	local pal = DK.STAGES[key] or DK.STAGES.dark
 	local root = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(0, 0, 0), BackgroundTransparency = 0.25, ZIndex = 85, Active = true, ClipsDescendants = true }, gui)
 	-- ななめの光の帯が左右から
@@ -2395,6 +2395,7 @@ battleState.OnClientEvent:Connect(function(snap)
 		if not snap.pvp or snap.reward then return end
 		closeOverlay(); TV = nil; renderTradeWin(); reqBar.Visible = false
 		B = {}
+		DK.stageKey = nil -- 新しいバトルでステージを選びなおす
 		topbar.Visible = false; nav.Visible = false; content.Visible = false; arena.Visible = true; setBgm("battle")
 		sfx("flip")
 	end
@@ -2422,6 +2423,7 @@ startBattle = function()
 	acting = false
 	B = res.snap
 	B.tutorial = (P.stats and P.stats.battles or 0) <= 2 -- はじめの2回はヒントを出す
+	DK.stageKey = nil -- 新しいバトルでステージを選びなおす
 	topbar.Visible = false; nav.Visible = false; content.Visible = false; arena.Visible = true; setBgm("battle")
 	renderBattle()
 end
