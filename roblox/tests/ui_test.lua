@@ -8,7 +8,7 @@ local function noErr(where) if #M.errors > 0 then fail("errors at " .. where) en
 
 -- 時計を止める：はじめは「月影と雷鳴パック」の時間（3時間ごとに交代）
 local realTime, timeOff = os.time, 0
-local T0 = 10800 * 160001 -- 奇数番目の枠 = 2つ目のパック
+local T0 = 10800 * 160000 -- 3で割ると1余る枠 = 2つ目のパック
 os.time = function(t) if t then return realTime(t) end return T0 + timeOff end
 local Cfg = require(game:GetService("ReplicatedStorage"):FindFirstChild("Shared"):FindFirstChild("Config"))
 Cfg.PASSES[1].id = 111; Cfg.PASSES[2].id = 222
@@ -107,13 +107,13 @@ end
 openFlow("無料パックを開ける")
 openFlow("無料パックを開ける")
 assert(has("パック回復中"), "no more free packs")
-assert(has("いまは「月影と雷鳴パック」の時間") and has("で「はじまりのパック」に交代"), "rotation banner")
+assert(has("いまは「月影と雷鳴パック」の時間") and has("で「氷と雪の王国パック」に交代"), "rotation banner")
 openFlow("月影と雷鳴パック　💰")
 assert(has("💰 200"), "coins after buy")
 M.click(btn("📊 確率")); noErr("odds"); assert(has("月影と雷鳴パック：SSR 3種") and has("3 時間ごと"), "odds text"); M.click(btn("とじる"))
-timeOff = 10800 -- 3時間たつと「はじまりのパック」に交代
+timeOff = 10800 -- 3時間たつと「氷と雪の王国パック」に交代
 openFlow("月影と雷鳴パック　💰") -- 古い画面のボタンでも、サーバーはいまのパックを開ける
-assert(has("いまは「はじまりのパック」の時間") and has("はじまりのパック　💰"), "rotated to base pack")
+assert(has("いまは「氷と雪の王国パック」の時間") and has("氷と雪の王国パック　💰"), "rotated to yuki pack")
 -- 図鑑
 M.click(M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text == "📖 図鑑" end)[1]); noErr("book")
 assert(has("図鑑　"), "book title")

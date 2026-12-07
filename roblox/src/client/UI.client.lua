@@ -609,9 +609,9 @@ end
 
 -- ---------- パック開封 ----------
 local openPackFlow
-local PACK_IMG = { base = "pack", tsuki = "pack3" }
-local PREM_IMG = { base = "pack2", tsuki = "pack4" } -- プレミアムパックの絵（パックごと）
-local PACK_ASPECT = { pack = 0.743, pack2 = 0.667, pack3 = 0.679, pack4 = 0.667 } -- パックの絵の よこ÷たて
+local PACK_IMG = { base = "pack", tsuki = "pack3", yuki = "pack5" }
+local PREM_IMG = { base = "pack2", tsuki = "pack4", yuki = "pack6" } -- プレミアムパックの絵（パックごと）
+local PACK_ASPECT = { pack = 0.743, pack2 = 0.667, pack3 = 0.679, pack4 = 0.667, pack5 = 0.667, pack6 = 0.667 } -- パックの絵の よこ÷たて
 local function packName(pack)
 	for _, k in ipairs(D.packs) do if k.id == pack then return k.n end end
 	return "幻獣覚醒パック"
@@ -1140,7 +1140,7 @@ renderBook = function()
 	local tabs = { { "all", "ぜんぶ" } }
 	for _, k in ipairs(D.packs) do table.insert(tabs, { k.id, k.n }) end
 	for i, t in ipairs(tabs) do
-		local b = place(button(bookPage, t[2], (bookPack == t[1]) and GOLD or PANEL, function() bookPack = t[1]; renderBook() end, 18), (i - 1) * 0.2, 0.1, 0.19, 0.07)
+		local b = place(button(bookPage, t[2], (bookPack == t[1]) and GOLD or PANEL, function() bookPack = t[1]; renderBook() end, 16), (i - 1) * 0.153, 0.1, 0.147, 0.07)
 		stroke(b)
 	end
 	for i, f in ipairs(FILTERS) do

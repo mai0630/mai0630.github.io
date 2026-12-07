@@ -72,7 +72,7 @@ def write_images_lua(m):
     for k in sorted(x for x in m if x.startswith('tex_')):
         lines.append(f'\t\t{k[4:]} = "rbxassetid://{m[k]}",')
     lines.append('\t},')
-    for k in ('pack', 'pack2', 'pack3', 'pack4', 'title'):
+    for k in ('pack', 'pack2', 'pack3', 'pack4', 'pack5', 'pack6', 'title'):
         lines.append(f'\t{k} = ' + (f'"rbxassetid://{m[k]}",' if k in m else 'nil,'))
     lines.append('}')
     with open(os.path.join(ROOT, 'src', 'shared', 'Images.lua'), 'w', encoding='utf-8') as f:
@@ -110,6 +110,8 @@ def sources():
     if os.path.exists(p4):
         out.append(('pack4', p4))                                                 # 月影と雷鳴パック（プレミアム）
     out.append(('pack3', os.path.join(ROOT, 'assets', 'pack_tsuki.png')))         # 月影と雷鳴パック
+    out.append(('pack5', os.path.join(ROOT, 'assets', 'pack_yuki.png')))          # 氷と雪の王国パック
+    out.append(('pack6', os.path.join(ROOT, 'assets', 'pack_yuki_premium.png')))  # 氷と雪の王国パック（プレミアム）
     sdir = os.path.join(ROOT, 'assets', 'sfx')
     for fn in sorted(os.listdir(sdir)):
         if fn.endswith('.wav'):
