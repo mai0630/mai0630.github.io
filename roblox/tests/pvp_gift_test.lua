@@ -60,7 +60,7 @@ check(not M.store.data.m_9, "no mail to offline friend")
 check(M.store.data.u_1.cards.fire_fox == 2, "card removed and saved")
 M.click(btn("🎁 フレンドにプレゼント"))
 check(has("今日のプレゼントはもう送りました"), "one per day")
-M.click(btn("とじる"))
+M.click(btn("閉じる"))
 -- 2人目から（同じサーバーにいるのですぐ届く）
 check(as2("gift", 3, "star_owl").err, "not a friend")
 check(as2("gift", 1, "panda").err, "not a dupe")
@@ -131,21 +131,21 @@ startPvp()
 local r1, st = playPvp()
 print("pvp1", r1, st)
 check(not btn("もう一度"), "no rematch button in pvp")
-M.click(btn("もどる")); noErr("back")
+M.click(btn("戻る")); noErr("back")
 
 
 -- 2人目が降参
 startPvp()
 act.OnServerEvent:Fire(p2, "surrender"); M.runDelayed()
 check(has("VICTORY"), "p2 surrender -> win")
-M.click(btn("もどる"))
+M.click(btn("戻る"))
 
 -- 2人目が抜ける
 startPvp()
 
 Players.PlayerRemoving:Fire(p2); M.runDelayed(); noErr("leave")
 check(has("VICTORY"), "p2 left -> win")
-M.click(btn("もどる"))
+M.click(btn("戻る"))
 print("coins after", coinsNow())
 Players.PlayerRemoving:Fire(M.player)
 local u1 = M.store.data.u_1

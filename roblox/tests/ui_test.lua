@@ -38,7 +38,7 @@ assert(_G.GENJU_TEST.bgm() == "home", "home bgm")
 
 -- 絵を大きく見る（キラ版）
 _G.GENJU_TEST.showArt("star_whale", true); noErr("art")
-assert(has("キラ版") and has("タップでもどる"), "art viewer")
+assert(has("キラ版") and has("タップで戻る"), "art viewer")
 local viewer = M.find(gui, function(c) return c.ClassName == "TextButton" and c.ZIndex == 70 end)[1]
 local touch = M.find(viewer, function(c) return c.ClassName == "TextButton" and c.ZIndex == 73 end)[1]
 touch.InputBegan:Fire({ UserInputType = Enum.UserInputType.Touch, Position = { X = 100, Y = 100 } })
@@ -48,13 +48,13 @@ noErr("tilt")
 local part = M.find(viewer, function(c) return c.ClassName == "Part" and c.Size and c.Size.Z == 0.2 end)[1]
 assert(part and part.CFrame and math.abs(part.CFrame.ry or 0) > 0.05, "3D card tilts while dragging")
 game:GetService("UserInputService").InputEnded:Fire({ UserInputType = Enum.UserInputType.Touch, Position = { X = 260, Y = 150 } })
-assert(has("タップでもどる"), "drag does not close")
+assert(has("タップで戻る"), "drag does not close")
 M.click(M.find(gui, function(c) return c.ClassName == "TextButton" and c.ZIndex == 73 end)[1]); noErr("art close")
-assert(not has("タップでもどる"), "art closed")
+assert(not has("タップで戻る"), "art closed")
 
 -- ようこそ
 assert(has("ようこそ"), "welcome")
-M.click(btn("はじめる")); noErr("welcome")
+M.click(btn("始める")); noErr("welcome")
 assert(has("💰 300"), "coins 300")
 
 -- 音の設定
@@ -67,11 +67,11 @@ M.click(segs[3]); noErr("bgm vol")
 assert(has("3 / 10"), "bgm vol 3")
 M.click(btn("ON")); noErr("bgm off") -- 1つ目の ON は BGM
 assert(has("OFF"), "bgm off shown")
-M.click(btn("とじる")); noErr("sound close")
+M.click(btn("閉じる")); noErr("sound close")
 assert(M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text == "🔊" end)[1], "icon stays on (se on)")
 M.click(M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text == "🔊" end)[1])
 M.click(btn("OFF")); noErr("bgm on again")
-M.click(btn("とじる"))
+M.click(btn("閉じる"))
 assert(#M.played > before, "se plays with :Play()")
 
 
@@ -91,7 +91,7 @@ local function openFlow(startText)
 		M.swipe(tapBtn(), 900); noErr("swipe open")
 		STACKS = (STACKS or 0) + 1
 		-- 1枚ずつ見る前の束：長押しして動かすとかたむく（タップでは進まない）、タップでカードへ
-		assert(has("束を横からのぞける") and has("のこり 5枚"), "stack shown before cards")
+		assert(has("束を横からのぞける") and has("残り 5枚"), "stack shown before cards")
 		game:GetService("RunService").Heartbeat:Fire(0.016); noErr("stack frame")
 		local vps = M.find(gui, function(c) return c.ClassName == "ViewportFrame" end)
 		local decals = M.find(vps[#vps], function(c) return c.ClassName == "Decal" and c.ZIndex == 1 end)
@@ -120,7 +120,7 @@ local function openFlow(startText)
 		-- カードを指でとばして次へ
 		M.swipe(tapBtn(), -600); noErr("fling card")
 		-- 1枚見たら、のこり4枚の束にもどる（3Dで動かせる）
-		assert(has("のこり 4枚"), "back to the remaining stack")
+		assert(has("残り 4枚"), "back to the remaining stack")
 		local vps2 = M.find(gui, function(c) return c.ClassName == "ViewportFrame" end)
 		assert(#M.find(vps2[#vps2], function(c) return c.ClassName == "Decal" and c.ZIndex == 1 end) == 4, "4 cards left in the stack")
 		game:GetService("RunService").Heartbeat:Fire(0.016); noErr("stack 4 frame")
@@ -135,7 +135,7 @@ local function openFlow(startText)
 	end
 	noErr("reveal")
 	assert(has("ゲットしたカード"), "summary shown")
-	M.click(btn("とじる"))
+	M.click(btn("閉じる"))
 end
 openFlow("無料パックを開ける")
 openFlow("無料パックを開ける")
@@ -143,7 +143,7 @@ assert(has("パック回復中"), "no more free packs")
 assert(has("いまは「月影と雷鳴パック」の時間") and has("で「氷と雪の王国パック」に交代"), "rotation banner")
 openFlow("月影と雷鳴パック　💰")
 assert(has("💰 200"), "coins after buy")
-M.click(btn("📊 確率")); noErr("odds"); assert(has("月影と雷鳴パック") and has("3種") and has("3 時間ごと") and has("0.1%（1000回に1回）") and has("0.01%（1万回に1回）") and has("5枚ぜんぶ SSR"), "odds tables"); M.click(btn("とじる"))
+M.click(btn("📊 確率")); noErr("odds"); assert(has("月影と雷鳴パック") and has("3種") and has("3 時間ごと") and has("0.1%（1000回に1回）") and has("0.01%（1万回に1回）") and has("5枚全部 SSR"), "odds tables"); M.click(btn("閉じる"))
 timeOff = 10800 -- 3時間たつと「氷と雪の王国パック」に交代
 openFlow("月影と雷鳴パック　💰") -- 古い画面のボタンでも、サーバーはいまのパックを開ける
 assert(has("いまは「氷と雪の王国パック」の時間") and has("氷と雪の王国パック　💰"), "rotated to yuki pack")
@@ -152,25 +152,25 @@ M.click(M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text ==
 assert(has("図鑑　"), "book title")
 assert(has("覚醒あり") and has("から"), "book evo tags")
 M.click(btn("SSR")); M.click(btn("すべて")); noErr("filters")
-M.click(btn("月影と雷鳴パック")); assert(has("図鑑　"), "book tab"); M.click(btn("どうぐ・場所")); M.click(btn("ぜんぶ")); M.click(btn("すべて")); noErr("book tabs")
+M.click(btn("月影と雷鳴パック")); assert(has("図鑑　"), "book tab"); M.click(btn("どうぐ・場所")); M.click(btn("全部")); M.click(btn("すべて")); noErr("book tabs")
 local owned = M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text == "" and #c.Activated.fns > 0 and c.ZIndex ~= 60 end)
 M.click(owned[1]); noErr("detail")
-assert(has("とじる"), "detail open")
-M.click(btn("とじる"))
+assert(has("閉じる"), "detail open")
+M.click(btn("閉じる"))
 
 -- ショップ
 M.click(M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text == "💰 ショップ" end)[1]); noErr("shop")
 assert(has("カード交換所") and has("天井"), "shop page")
 game:GetService("RunService").Heartbeat:Fire(0.016)
-assert(has("入れかわり") and has("💰60"), "exchange lineup with timer")
-local function exBtns() return M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text == "" and #M.find(c, function(x) return x.Text == "未所持" or x.Text == "交換ずみ" or tostring(x.Text):sub(1, 6) == "所持" end) > 0 end) end
+assert(has("入れ替わり") and has("💰60"), "exchange lineup with timer")
+local function exBtns() return M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text == "" and #M.find(c, function(x) return x.Text == "未所持" or x.Text == "交換済み" or tostring(x.Text):sub(1, 6) == "所持" end) > 0 end) end
 local exCards = exBtns()
 assert(#exCards == 6, "6 cards in the exchange " .. #exCards)
 M.click(exCards[1]); noErr("exchange modal") -- 1枚目は N（💰60）
 M.click(btn(" で交換")); noErr("exchange")
 assert(has("💰 40"), "coins after exchange")
-assert(has("交換ずみ"), "bought once per rotation")
-M.click(exBtns()[1]); assert(has("交換ずみ") and not btn(" で交換"), "cannot buy twice"); M.click(btn("やめる"))
+assert(has("交換済み"), "bought once per rotation")
+M.click(exBtns()[1]); assert(has("交換済み") and not btn(" で交換"), "cannot buy twice"); M.click(btn("やめる"))
 -- サーバーも、いま出ていないカードは交換させない
 do
 	local Cf = require(game:GetService("ReplicatedStorage"):FindFirstChild("Shared"):FindFirstChild("Config"))
@@ -199,7 +199,7 @@ do
 			assert(has("タップで見る"), "evo target detail")
 			found = true
 		end
-		if btn("とじる") then M.click(btn("とじる")) end
+		if btn("閉じる") then M.click(btn("閉じる")) end
 		if found then break end
 	end
 	assert(found, "evo link found")
@@ -251,7 +251,7 @@ do
 	M.click(btn("マイデッキ1"))
 	M.click(btn("デッキを作る"))
 end
-M.click(btn("もどる"))
+M.click(btn("戻る"))
 
 -- バトル
 local COLORS = {}
@@ -339,7 +339,7 @@ local function playBattle(diffText, deckText)
 	noErr("battle end")
 	assert(#M.find(gui, function(c) return c.Text == "― STAGE ―" end) == nIntro, "intro only once per battle")
 	local result = has("VICTORY") and "win" or (has("DEFEAT") and "lose" or "draw")
-	M.click(btn("もどる")); noErr("back")
+	M.click(btn("戻る")); noErr("back")
 	return result, steps
 end
 local r1, s1 = playBattle("初級", "紅蓮")
@@ -361,7 +361,7 @@ do
 		if n > 3000 then fail("auto battle did not finish") end
 	end
 	print("auto battle", has("VICTORY") and "win" or "lose/draw", n)
-	M.click(btn("もどる")); noErr("auto back")
+	M.click(btn("戻る")); noErr("auto back")
 	_G.GENJU_TEST.DK.auto = false; _G.GENJU_TEST.DK.speed = 1
 end
 
@@ -391,7 +391,7 @@ end
 M.click(btn("準備完了")); M.runDelayed()
 M.click(btn("降参")); M.click(btn("もう一度で降参")); M.runDelayed(); noErr("surrender")
 assert(has("DEFEAT"), "surrender defeat")
-M.click(btn("もどる"))
+M.click(btn("戻る"))
 assert(coinsNow() == c0, "no coins for surrender")
 print("surrender ok", c0)
 -- コインとセーブ
@@ -410,7 +410,7 @@ M.ownedPasses[1] = { [111] = true }
 game:GetService("MarketplaceService").PromptGamePassPurchaseFinished:Fire(M.player, 111, true)
 M.runDelayed(); noErr("bought")
 assert(has("✅ 持っています"), "owned shown")
-M.click(btn("とじる"))
+M.click(btn("閉じる"))
 local after = goldStrokes()
 assert(after > before, "gold frames " .. before .. " -> " .. after)
 -- 光る演出が毎フレーム動いてもエラーにならない
@@ -426,13 +426,13 @@ do
 	local tapLayer = M.find(gui, function(c) return c.ClassName == "TextButton" and c.ZIndex == 60 and c.Text == "" end)[1]
 	assert(tapLayer, "pack 1 shown")
 	M.click(btn("スキップ")); noErr("skip pack 1")
-	assert(btn("次のパックへ（2/10）") and btn("のこりをまとめて見る"), "series buttons")
+	assert(btn("次のパックへ（2/10）") and btn("残りをまとめて見る"), "series buttons")
 	M.click(btn("次のパックへ（2/10）")); noErr("pack 2")
 	M.click(btn("スキップ")); noErr("skip pack 2")
-	M.click(btn("のこりをまとめて見る")); noErr("bulk")
-	assert(has("のこり 8パック（40枚）"), "bulk view")
+	M.click(btn("残りをまとめて見る")); noErr("bulk")
+	assert(has("残り 8パック（40枚）"), "bulk view")
 	for _, pr in pairs(_G.GENJU_TEST.profiles) do assert(pr.coins == 5000 - Cfg.PRICE.normal * 10, "paid 10 packs " .. pr.coins) end
-	M.click(btn("とじる")); noErr("bulk close")
+	M.click(btn("閉じる")); noErr("bulk close")
 	print("10 packs ok")
 end
 game:GetService("Players").PlayerRemoving:Fire(M.player)
@@ -459,7 +459,7 @@ do
 	for _ = 1, 4 do if not has("NEW!") then M.advance(1); M.click(tapLayer) end end; noErr("reveal tear")
 	assert(has("NEW!") and has("HP 180") and has("ホシミクジラ"), "showcase SSR new")
 	M.click(tapLayer); noErr("reveal next")
-	assert(has("のこり 1枚"), "last card waits in the stack")
+	assert(has("残り 1枚"), "last card waits in the stack")
 	M.advance(1); M.click(tapLayer); noErr("reveal last")
 	assert(has("HP 80") or has("HP "), "showcase second")
 	print("pack showcase ok")

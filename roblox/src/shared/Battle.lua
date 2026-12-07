@@ -512,7 +512,7 @@ doAttack = function(B, who, i)
 		if o.active == m then o.active = nil else table.remove(o.bench, indexOf(o.bench, m)) end
 	end
 	s.points = s.points + gained
-	if #kos > 0 then log(B, table.concat(names, "・") .. "をたおした！ " .. (who == "me" and "あなた" or "相手") .. "に+" .. gained .. "ポイント") end
+	if #kos > 0 then log(B, table.concat(names, "・") .. "を倒した！ " .. (who == "me" and "あなた" or "相手") .. "に+" .. gained .. "ポイント") end
 	if s.points >= 3 or (not o.active and #o.bench == 0) then
 		step(B, 0.6)
 		return finish(B, (who == "me") and "win" or "lose")

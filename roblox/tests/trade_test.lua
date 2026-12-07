@@ -24,20 +24,20 @@ local function btn(p) return M.button(gui, p) end
 
 -- トレードのページ
 M.click(M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text == "🤝 トレード" end)[1]); noErr("page")
-check(has("同じサーバーの人") and has("Friend") and has("今日のこり 5回"), "trade page")
+check(has("同じサーバーの人") and has("Friend") and has("今日残り 5回"), "trade page")
 check(has("図鑑 3/"), "kinds shown")
 -- 相手の図鑑を見る
 M.click(btn("📖 見る")); noErr("peek")
 check(has("Friend の図鑑　3 / "), "peek title")
 M.click(btn("自分が持っていないカード")); noErr("peek new")
 check(#M.find(gui, function(c) return c.Text == "持ってない！" and M.visible(c) end) == 2, "two cards I don't own")
-M.click(btn("とじる"))
+M.click(btn("閉じる"))
 -- ランキング
 M.click(btn("🏆 ランキング")); noErr("ranking")
 check(has("🏆 ランキング") and has("あなた："), "ranking modal")
 M.click(btn("図鑑の種類")); noErr("ranking kinds")
 check(has("Friend") and has("Tester"), "both ranked " .. tostring(has("Tester")))
-M.click(btn("とじる"))
+M.click(btn("閉じる"))
 check(as1("ranking", "xx").err, "bad ranking kind")
 check(as1("peekBook", 999).err, "peek missing player")
 
@@ -91,8 +91,8 @@ M.runDelayed(); noErr("finish")
 check(has("トレード成立"), "done")
 check(M.store.data.u_1.cards.white_dragon == 1 and M.store.data.u_1.cards.star_owl == 1 and M.store.data.u_1.cards.fire_fox == 1, "p1 saved cards")
 check(M.store.data.u_2.cards.fire_fox == 2 and M.store.data.u_2.cards.white_dragon == 1 and M.store.data.u_2.cards.star_owl == 19, "p2 saved cards")
-M.click(btn("とじる")); noErr("close")
-check(has("今日のこり 4回") and has("もらった："), "log and count")
+M.click(btn("閉じる")); noErr("close")
+check(has("今日残り 4回") and has("もらった："), "log and count")
 
 -- 受け付けない
 M.click(btn("受け付けない")); noErr("mode")
@@ -111,7 +111,7 @@ for k = 1, 4 do
 	check(as2("tradeSet", { star_owl = 1 }).err == nil, "set " .. k)
 	as1("tradeOk"); as2("tradeOk")
 	M.runDelayed()
-	M.click(btn("とじる"))
+	M.click(btn("閉じる"))
 end
 noErr("loop")
 local r = as1("tradeRequest", 2)
@@ -146,7 +146,7 @@ if pandaCard then
 	M.click(btn("⭐ お気に入り")); noErr("fav")
 	local list = as2("tradeList").players
 	check(list[1].fav == "panda" and list[1].favKira == true, "fav visible to others")
-	M.click(btn("とじる"))
+	M.click(btn("閉じる"))
 else
 	check(as1("setFav", "panda").ok, "set fav")
 end

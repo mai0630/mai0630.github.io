@@ -278,7 +278,7 @@ function actions.exchange(player, p, id)
 	local c = D.cards[id]
 	if type(id) ~= "string" or not c then return { err = "?" } end
 	local ids, slot = C.exchangeAt(D, os.time())
-	if not table.find(ids, id) then return { err = "このカードはいま交換所に出ていません（入れかわりました）" } end
+	if not table.find(ids, id) then return { err = "このカードはいま交換所に出ていません（入れ替わりました）" } end
 	if type(p.exch) ~= "table" or p.exch.slot ~= slot then p.exch = { slot = slot, bought = {} } end
 	if p.exch.bought[id] then return { err = "このカードは、今回はもう交換しました" } end
 	local price = C.EXCH[c.r]
@@ -704,7 +704,7 @@ function actions.ranking(player, p, kind)
 	local c = rankCache[kind]
 	if not c or os.clock() - c.t > 60 then
 		local ok, page = pcall(function() return rankStores[kind]:GetSortedAsync(false, 10):GetCurrentPage() end)
-		if not ok then return { err = "ランキングを読みこめませんでした" } end
+		if not ok then return { err = "ランキングを読み込めませんでした" } end
 		local list = {}
 		for i, e in ipairs(page) do
 			local uid = tonumber(e.key)
@@ -767,7 +767,7 @@ end
 function actions.tradeOk(player, p)
 	local t = tradeOf[player]
 	if not t or t.state ~= "open" then return { err = "?" } end
-	if C.tradeCount(t.offer[t.a]) + C.tradeCount(t.offer[t.b]) == 0 then return { err = "カードをえらんでね" } end
+	if C.tradeCount(t.offer[t.a]) + C.tradeCount(t.offer[t.b]) == 0 then return { err = "カードを選んでね" } end
 	t.ok[player] = true
 	if t.ok[t.a] and t.ok[t.b] then
 		t.state = "confirm"
@@ -901,7 +901,7 @@ function actions.gift(player, p, uid, id)
 		end
 		if not ok or full then
 			p.cards[id] = p.cards[id] + 1; p.daily.gifts = p.daily.gifts - 1 -- とどけられなかったので返す
-			return { err = full and "相手のポストがいっぱいです" or "送れませんでした。あとでためしてね" }
+			return { err = full and "相手のポストがいっぱいです" or "送れませんでした。あとで試してね" }
 		end
 	end
 	giftLog(p, { t = g.t, to = friend.name, id = id })
@@ -922,7 +922,7 @@ api.OnServerInvoke = function(player, action, arg1, arg2)
 	local p = profiles[player]
 	local t0 = os.clock()
 	while not p and os.clock() - t0 < 15 do task.wait(0.2); p = profiles[player] end
-	if not p then return { err = "データを読みこめませんでした" } end
+	if not p then return { err = "データを読み込めませんでした" } end
 	local f = actions[action]
 	if type(f) ~= "function" then return { err = "?" } end
 	local ok, res = pcall(f, player, p, arg1, arg2)

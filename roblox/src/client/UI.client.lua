@@ -413,8 +413,8 @@ soundModal = function()
 		task.delay(0.3, function() sfx("get") end)
 	end, 16), 0.05, 0.85, 0.25, 0.1)
 	tb2.ZIndex = 52
-	place(label(pnl, "音のチェック：読みこみ " .. ok .. " / " .. total .. "　BGM " .. playing, { TextColor3 = (ok == total and total > 0) and Color3.fromRGB(120, 230, 150) or Color3.fromRGB(255, 140, 140), ZIndex = 52 }, 16), 0.05, 0.785, 0.9, 0.045)
-	local cb = place(button(pnl, "とじる", GOLD, function()
+	place(label(pnl, "音のチェック：読み込み " .. ok .. " / " .. total .. "　BGM " .. playing, { TextColor3 = (ok == total and total > 0) and Color3.fromRGB(120, 230, 150) or Color3.fromRGB(255, 140, 140), ZIndex = 52 }, 16), 0.05, 0.785, 0.9, 0.045)
+	local cb = place(button(pnl, "閉じる", GOLD, function()
 		closeOverlay()
 		call("setSound", snd)
 	end, 26), 0.6, 0.85, 0.3, 0.11)
@@ -488,7 +488,7 @@ local function showArt(id, kira)
 		end
 	end
 	place(label(v, (kira and "🌈 " or "") .. c.name .. "  [" .. c.r .. "]" .. (kira and "  キラ版" or ""), { TextColor3 = kira and Color3.fromRGB(235, 220, 255) or GOLD, TextStrokeTransparency = 0.2, ZIndex = 72 }, 30), 0.1, 0.895, 0.8, 0.055)
-	place(label(v, "👆 指でなぞると かたむくよ ・ タップでもどる", { TextColor3 = MUTED, ZIndex = 72 }, 16), 0.2, 0.95, 0.6, 0.035)
+	place(label(v, "👆 指でなぞると 傾くよ ・ タップで戻る", { TextColor3 = MUTED, ZIndex = 72 }, 16), 0.2, 0.95, 0.6, 0.035)
 	touch.Activated:Connect(function()
 		if drag.recent() then return end
 		sfx("click"); v:Destroy()
@@ -533,7 +533,7 @@ local function showDetail(id, kira, others, extra)
 	elseif c.field then
 		line("場所カード", 0.055, MUTED)
 		line("🏞️ " .. (c.itemText or ""), 0.16)
-		line("自分の番に手札から出せます。場所は1つだけで、新しい場所を出すと入れかわります。", 0.12, MUTED)
+		line("自分の番に手札から出せます。場所は1つだけで、新しい場所を出すと入れ替わります。", 0.12, MUTED)
 	else
 		line(ICON[c.el] .. C.EL[c.el].n .. "属性 ・ HP " .. c.hp .. (c.from and " ・ 覚醒した幻獣" or " ・ 覚醒前の幻獣"), 0.055, MUTED)
 		if c.from then
@@ -568,7 +568,7 @@ local function showDetail(id, kira, others, extra)
 		end, 18), tx0 + 0.26, 0.86, 0.18, 0.1)
 		fb.ZIndex = 52
 	end
-	local close = place(button(pnl, "とじる", GOLD, closeOverlay), 0.79, 0.86, 0.18, 0.1)
+	local close = place(button(pnl, "閉じる", GOLD, closeOverlay), 0.79, 0.86, 0.18, 0.1)
 	close.ZIndex = 52
 end
 
@@ -580,7 +580,7 @@ local current = "home"
 
 call = function(action, a1, a2)
 	local ok, res = pcall(function() return api:InvokeServer(action, a1, a2) end)
-	if not ok or type(res) ~= "table" then toast("通信エラー。もう一度ためしてね"); return nil end
+	if not ok or type(res) ~= "table" then toast("通信エラー。もう一度試してね"); return nil end
 	if res.profile then P = res.profile; myPasses = P.passes or {}; gotAt = os.clock() end
 	if res.err then toast(res.err) end
 	return res
@@ -825,7 +825,7 @@ local function revealPack(res, again)
 				end
 			end
 		end
-		local b1 = place(button(ov, "とじる", GOLD, function() closeOverlay(); go(current) end), 0.52, 0.85, 0.16, 0.1); b1.ZIndex = 51
+		local b1 = place(button(ov, "閉じる", GOLD, function() closeOverlay(); go(current) end), 0.52, 0.85, 0.16, 0.1); b1.ZIndex = 51
 		if again then
 			local b2 = place(button(ov, again.text, PURPLE, function() closeOverlay(); again.fn() end), 0.3, 0.85, 0.2, 0.1); b2.ZIndex = 51
 			if again.alt then
@@ -868,7 +868,7 @@ local function revealPack(res, again)
 		local big = place(label(root, "SSR", { ZIndex = 74, TextColor3 = GOLD, TextStrokeTransparency = 0, TextTransparency = 1 }, 160), 0.48, 0.22, 0.5, 0.34)
 		make("UIGradient", { Color = GOLDSEQ, Rotation = 90 }, big)
 		local sc = make("UIScale", { Scale = 3 }, big)
-		local sub = place(label(root, "✨ " .. c.name .. " が あらわれた！", { ZIndex = 74, TextStrokeTransparency = 0, TextTransparency = 1 }, 40), 0.48, 0.58, 0.5, 0.12)
+		local sub = place(label(root, "✨ " .. c.name .. " が 現れた！", { ZIndex = 74, TextStrokeTransparency = 0, TextTransparency = 1 }, 40), 0.48, 0.58, 0.5, 0.12)
 		sfx("special")
 		task.wait(0.25)
 		big.TextTransparency = 0
@@ -981,8 +981,8 @@ local function revealPack(res, again)
 		task.wait(0.45)
 		TweenService:Create(pk, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Position = UDim2.fromScale(0.5, 1.1) }):Play()
 		task.wait(0.3)
-		if res.legend then toast("🌈👑 伝説のSSRパック！！ 5枚ぜんぶSSR！！ 👑🌈"); flash(true); sfx("ssr")
-		elseif res.god then toast("✨ キラキラパック！ 5枚ぜんぶSR以上！ ✨")
+		if res.legend then toast("🌈👑 伝説のSSRパック！！ 5枚全部SSR！！ 👑🌈"); flash(true); sfx("ssr")
+		elseif res.god then toast("✨ キラキラパック！ 5枚全部SR以上！ ✨")
 		elseif res.pity then toast("天井！ " .. res.pity .. "確定！") end
 		pk:Destroy(); if halo then halo:Destroy() end
 		-- 1枚ずつ見る前に、5枚の束でドキドキ：横からのぞくと、キラ・SSRのふちが虹色に光る
@@ -1068,7 +1068,7 @@ DK.bulkView = function(list, from)
 	local ov = openOverlay()
 	local n, god, legend = 0, 0, 0
 	for i = from, #list do n = n + #list[i].ids; if list[i].legend then legend = legend + 1 elseif list[i].god then god = god + 1 end end
-	place(label(ov, "📦 のこり " .. (#list - from + 1) .. "パック（" .. n .. "枚）", { ZIndex = 51, TextColor3 = GOLD }, 30), 0.2, 0.02, 0.6, 0.07)
+	place(label(ov, "📦 残り " .. (#list - from + 1) .. "パック（" .. n .. "枚）", { ZIndex = 51, TextColor3 = GOLD }, 30), 0.2, 0.02, 0.6, 0.07)
 	if legend + god > 0 then
 		place(label(ov, (legend > 0 and ("👑 伝説のSSRパック ×" .. legend .. "　") or "") .. (god > 0 and ("✨ キラキラパック ×" .. god) or ""), { ZIndex = 51, TextColor3 = WHITE, TextStrokeTransparency = 0.2 }, 22), 0.2, 0.09, 0.6, 0.05)
 		flash(true); sfx("ssr")
@@ -1100,13 +1100,13 @@ DK.bulkView = function(list, from)
 		end
 	end
 	sfx("get")
-	local b = place(button(ov, "とじる", GOLD, function() closeOverlay(); go(current) end), 0.42, 0.86, 0.16, 0.1); b.ZIndex = 51
+	local b = place(button(ov, "閉じる", GOLD, function() closeOverlay(); go(current) end), 0.42, 0.86, 0.16, 0.1); b.ZIndex = 51
 end
 DK.packSeries = function(list, i, kind)
 	local again
 	if i < #list then
 		again = { text = "次のパックへ（" .. (i + 1) .. "/" .. #list .. "）", fn = function() DK.packSeries(list, i + 1, kind) end,
-			alt = { text = "のこりをまとめて見る", fn = function() DK.bulkView(list, i + 1) end } }
+			alt = { text = "残りをまとめて見る", fn = function() DK.bulkView(list, i + 1) end } }
 	elseif P.coins >= C.PRICE[kind] * 10 then
 		again = { text = "もう10パック買う（💰" .. C.PRICE[kind] * 10 .. "）", fn = function() openPackFlow("buyPack10", kind) end }
 	end
@@ -1160,7 +1160,7 @@ passModal = function()
 		b.ZIndex = 53
 		setEnabled(b, not owned and ps.id > 0)
 	end
-	local x = place(button(pnl, "とじる", GOLD, closeOverlay, 22), 0.38, 0.88, 0.24, 0.09); x.ZIndex = 52
+	local x = place(button(pnl, "閉じる", GOLD, closeOverlay, 22), 0.38, 0.88, 0.24, 0.09); x.ZIndex = 52
 end
 corner(passBtn, 0.3)
 passBtn.Activated:Connect(function() sfx("click"); passModal() end)
@@ -1233,12 +1233,12 @@ local function oddsModal()
 	title("② とくべつなパック（パック1つごと）")
 	tbl({
 		{ "パック", "確率", "中身" },
-		{ "✨ キラキラパック", string.format("%.1f%%（1000回に1回）", C.GOD_RATE * 100), "5枚ぜんぶ SR以上" },
-		{ "👑 伝説のSSRパック", string.format("%.2f%%（1万回に1回）", C.SSR_PACK_RATE * 100), "5枚ぜんぶ SSR" },
+		{ "✨ キラキラパック", string.format("%.1f%%（1000回に1回）", C.GOD_RATE * 100), "5枚全部 SR以上" },
+		{ "👑 伝説のSSRパック", string.format("%.2f%%（1万回に1回）", C.SSR_PACK_RATE * 100), "5枚全部 SSR" },
 	}, { 0.34, 0.36, 0.3 }, function(r, c) if c == 1 then return r == 3 and GOLD or RCOLOR.SR end end)
 	note("・通常パックでもプレミアムパックでも出ます")
 	-- 3. 天井
-	title("③ 天井（出ないときのおまもり）")
+	title("③ 天井（出ないときのお守り）")
 	tbl({
 		{ "出ないまま", "その次のパックで" },
 		{ "SR以上が " .. (C.PITY_SR - 1) .. "パック", C.PITY_SR .. "パック目は SR 確定" },
@@ -1256,7 +1256,7 @@ local function oddsModal()
 	note("・同じレア度の中では、どのカードも同じ確率です。いま並んでいるパックのカードだけが出ます")
 	note(string.format("・パックは %d 時間ごとに %s の順で交代します", C.ROTATE_SEC / 3600, (function() local t = {} for _, k in ipairs(D.packs) do table.insert(t, k.n) end return table.concat(t, " → ") end)()))
 	note("・パックはコインと無料パックだけで開けます。Robux（お金）では売っていません")
-	local close = place(button(pnl, "とじる", GOLD, closeOverlay), 0.38, 0.885, 0.24, 0.09)
+	local close = place(button(pnl, "閉じる", GOLD, closeOverlay), 0.38, 0.885, 0.24, 0.09)
 	close.ZIndex = 52
 end
 
@@ -1391,7 +1391,7 @@ DK.packStack = function(ov, ids, isKira)
 		end
 	end
 	local hint = place(label(ov, "👆 長押しして指を動かすと、束を横からのぞけるよ。キラやSSRが入っていると、ふちが虹色に光る！", { ZIndex = 52, TextStrokeTransparency = 0.3 }, 22), 0.1, 0.8, 0.8, 0.06)
-	local hint2 = place(label(ov, "のこり " .. n .. "枚 ・ タップでカードを見る ▶", { ZIndex = 52, TextColor3 = GOLD }, 24), 0.25, 0.87, 0.5, 0.05)
+	local hint2 = place(label(ov, "残り " .. n .. "枚 ・ タップでカードを見る ▶", { ZIndex = 52, TextColor3 = GOLD }, 24), 0.25, 0.87, 0.5, 0.05)
 	return {
 		destroy = function() area:Destroy(); hint:Destroy(); hint2:Destroy() end,
 		recent = function() return drag.recent() end,
@@ -1439,7 +1439,7 @@ renderHome = function()
 	place(label(right, string.format("天井：SR以上確定まであと%dパック ・ SSR確定まであと%dパック", C.PITY_SR - (pt.sr or 0), C.PITY_SSR - (pt.ssr or 0)), { TextColor3 = GOLD }, 18), 0.04, 0.645, 0.92, 0.06)
 	local st = P.stats or {}
 	place(label(right, string.format("図鑑 %d/%d ・ バトル勝利 %d ・ 開けたパック %d", kinds(), #D.list, st.wins or 0, st.packs or 0), nil, 20), 0.04, 0.71, 0.92, 0.07)
-	place(label(right, "パックは3時間ごとに交代します（待てばまた回ってきます）。プレミアムパックは、いまのパックのカードがSR以上出やすくなります。無料パックは12時間ごとに1つ（最大2つ）。バトルで勝つとコイン（初級30・中級50・上級80、その日はじめての勝利は+50）。カードが20枚そろうと「おまかせデッキ」で戦えます", { TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top }, 16), 0.04, 0.8, 0.92, 0.18)
+	place(label(right, "パックは3時間ごとに交代します（待てばまた回ってきます）。プレミアムパックは、いまのパックのカードがSR以上出やすくなります。無料パックは12時間ごとに1つ（最大2つ）。バトルで勝つとコイン（初級30・中級50・上級80、その日初めての勝利は+50）。カードが20枚そろうと「おまかせデッキ」で戦えます", { TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top }, 16), 0.04, 0.8, 0.92, 0.18)
 	refreshTop()
 	tickTimer()
 end
@@ -1479,7 +1479,7 @@ renderBook = function()
 	place(label(bookPage, string.format("図鑑　%d / %d", have, total), { TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = GOLD }, 30), 0, 0, 0.3, 0.09)
 	local kb = place(button(bookPage, string.format("🌈 キラ図鑑　%d / %d", kiras, total), bookKira and PURPLE or PANEL, function() bookKira = not bookKira; renderBook() end, 18), 0.62, 0.1, 0.38, 0.07)
 	stroke(kb, bookKira and GOLD or LINE, 2)
-	local tabs = { { "all", "ぜんぶ" } }
+	local tabs = { { "all", "全部" } }
 	for _, k in ipairs(D.packs) do table.insert(tabs, { k.id, k.n }) end
 	for i, t in ipairs(tabs) do
 		local b = place(button(bookPage, t[2], (bookPack == t[1]) and GOLD or PANEL, function() bookPack = t[1]; renderBook() end, 16), (i - 1) * 0.153, 0.1, 0.147, 0.07)
@@ -1545,7 +1545,7 @@ local function exchangeModal(id0)
 			end
 		end, 22), 0.59, 0.86, 0.2, 0.1); b.ZIndex = 52 -- 右はしからならべる（画面の形で重ならないように）
 		local done = P.exch and P.exch.bought and P.exch.bought[id]
-		if done then b.Text = "交換ずみ" end
+		if done then b.Text = "交換済み" end
 		setEnabled(b, P.coins >= price and not done)
 		local x = place(button(pnl, "やめる", GOLD, closeOverlay, 22), 0.81, 0.86, 0.16, 0.1); x.ZIndex = 52
 	end)
@@ -1575,7 +1575,7 @@ renderShop = function()
 		place(label(l, "3枚以上持っているカードはありません", { TextColor3 = MUTED }, 18), 0.06, 0.3, 0.88, 0.1)
 	end
 	local pt = P.pity or {}
-	place(label(l, string.format("天井\nSR以上が出ないまま%dパック目は SR 確定（あと%d）\nSSRが出ないまま%dパック目は SSR 確定（あと%d）\nまれに5枚ぜんぶSR以上の「キラキラパック」も！",
+	place(label(l, string.format("天井\nSR以上が出ないまま%dパック目は SR 確定（あと%d）\nSSRが出ないまま%dパック目は SSR 確定（あと%d）\nまれに5枚全部SR以上の「キラキラパック」も！",
 		C.PITY_SR, C.PITY_SR - (pt.sr or 0), C.PITY_SSR, C.PITY_SSR - (pt.ssr or 0)), { TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top }, 17), 0.06, 0.66, 0.9, 0.32)
 	-- 交換所：時間で6枚が入れかわる（ほしいカードが出るかは運しだい）
 	local r = panel(shopPage, 0.36, 0, 0.64, 1)
@@ -1585,13 +1585,13 @@ renderShop = function()
 	local refreshing = false
 	fxReg[tl] = function()
 		local left = math.max(0, math.floor((ex.left or 0) - (os.clock() - gotAt)))
-		tl.Text = string.format("⏰ あと %d:%02d:%02d で入れかわり", math.floor(left / 3600), math.floor(left % 3600 / 60), left % 60)
+		tl.Text = string.format("⏰ あと %d:%02d:%02d で入れ替わり", math.floor(left / 3600), math.floor(left % 3600 / 60), left % 60)
 		if left <= 0 and not refreshing and os.clock() - gotAt > 5 then
 			refreshing = true
 			task.spawn(function() call("get"); if tl.Parent and current == "shop" then renderShop() end end)
 		end
 	end
-	place(label(r, "3時間ごとに6枚が入れかわるよ。ほしいカードが出るかは運しだい！ 6枚目には、ときどきSSRが出ることも…（1枚ずつ、1回だけ交換できます）",
+	place(label(r, "3時間ごとに6枚が入れ替わるよ。欲しいカードが出るかは運次第！ 6枚目には、ときどきSSRが出ることも…（1枚ずつ、1回だけ交換できます）",
 		{ TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true }, 16), 0.03, 0.12, 0.94, 0.1)
 	local n = #ex.ids
 	local gap = 0.015
@@ -1601,7 +1601,7 @@ renderShop = function()
 		local x = 0.03 + (i - 1) * (cw + gap)
 		local cf = place(cardFrame(r, id, { button = true }), x, 0.26, cw, 0.5)
 		local done = ex.bought and ex.bought[id]
-		local tagT = done and "交換ずみ" or ((owned(id) > 0) and ("所持" .. owned(id)) or "未所持")
+		local tagT = done and "交換済み" or ((owned(id) > 0) and ("所持" .. owned(id)) or "未所持")
 		local tag = place(label(cf, tagT, { BackgroundColor3 = done and GRAY or ((owned(id) > 0) and Color3.fromRGB(0, 0, 0) or RED), BackgroundTransparency = 0.2 }, 14), 0.5, 0.68, 0.46, 0.1)
 		corner(tag, 0.4)
 		if done then cf.BackgroundTransparency = 0.5 end
@@ -1613,7 +1613,7 @@ renderShop = function()
 		end
 		cf.Activated:Connect(function() exchangeModal(id) end)
 	end
-	if n == 0 then place(label(r, "読みこみ中…", { TextColor3 = MUTED }, 20), 0.03, 0.4, 0.94, 0.1) end
+	if n == 0 then place(label(r, "読み込み中…", { TextColor3 = MUTED }, 20), 0.03, 0.4, 0.94, 0.1) end
 end
 
 -- ---------- クエスト ----------
@@ -1652,7 +1652,7 @@ renderQuests = function()
 					renderQuests()
 				end, 20), 0.83, 0.15, 0.16, 0.7)
 			else
-				place(label(row, (st == "claimed") and "達成ずみ" or "ちょうせん中", { TextColor3 = MUTED }, 18), 0.83, 0.15, 0.16, 0.7)
+				place(label(row, (st == "claimed") and "達成済み" or "挑戦中", { TextColor3 = MUTED }, 18), 0.83, 0.15, 0.16, 0.7)
 			end
 		end
 	end
@@ -1774,7 +1774,7 @@ renderDeck = function()
 		renderDeck()
 	end, 18), 0.05, 0.8, 0.28, 0.08)
 	place(button(r, "クリア", PANEL, function() edit = { cards = {}, types = {} }; renderDeck() end, 18), 0.36, 0.8, 0.28, 0.08)
-	place(button(r, "もどる", PANEL, function() edit = nil; go("battle") end, 18), 0.67, 0.8, 0.28, 0.08)
+	place(button(r, "戻る", PANEL, function() edit = nil; go("battle") end, 18), 0.67, 0.8, 0.28, 0.08)
 	local sv = place(button(r, "💾 保存する", GOLD, function()
 		local res = call("saveDeck", { cards = edit.cards, types = edit.types }, DK.slot)
 		if res and res.ok then toast("デッキ" .. DK.slot .. "を保存しました！"); edit = nil; deckSel = "my" .. DK.slot; go("battle") end
@@ -1865,7 +1865,7 @@ local function renderTradeWin()
 				end)
 			end
 		end
-		if k == 0 then place(label(pnl, mine and "下のカードをタップして追加" or "まだえらんでいません", { TextColor3 = MUTED }, 20), 0.05, 0.45, 0.9, 0.2) end
+		if k == 0 then place(label(pnl, mine and "下のカードをタップして追加" or "まだ選んでいません", { TextColor3 = MUTED }, 20), 0.05, 0.45, 0.9, 0.2) end
 	end
 	offerBox(0.02, "あなたが出す", TV.mine, TV.okMine, true)
 	offerBox(0.51, "相手が出す", TV.theirs, TV.okTheirs, false)
@@ -1947,7 +1947,7 @@ local function tradeDone(data)
 	if k == 0 then place(label(ov, "（なし）", { TextColor3 = MUTED, ZIndex = 51 }, 24), 0.3, 0.45, 0.4, 0.08) end
 	place(label(ov, "出したカード：" .. offerText(data.give), { TextColor3 = MUTED, ZIndex = 51 }, 20), 0.15, 0.72, 0.7, 0.07)
 	flash(ssr); sfx(ssr and "ssr" or "get")
-	local b = place(button(ov, "とじる", GOLD, function() closeOverlay(); if current == "trade" then renderTrade() end end, 26), 0.4, 0.84, 0.2, 0.11); b.ZIndex = 51
+	local b = place(button(ov, "閉じる", GOLD, function() closeOverlay(); if current == "trade" then renderTrade() end end, 26), 0.4, 0.84, 0.2, 0.11); b.ZIndex = 51
 end
 
 -- プレゼントが届いた
@@ -1975,7 +1975,7 @@ local function giftModal(friend)
 	local ov = openOverlay()
 	local pnl = panel(ov, 0.08, 0.06, 0.84, 0.88); pnl.ZIndex = 51
 	local function close() closeOverlay(); if current == "trade" then renderTrade() end end
-	local x = place(button(pnl, "とじる", GRAY, close, 20), 0.8, 0.03, 0.17, 0.09); x.ZIndex = 52
+	local x = place(button(pnl, "閉じる", GRAY, close, 20), 0.8, 0.03, 0.17, 0.09); x.ZIndex = 52
 	if (res.left or 0) <= 0 then
 		place(label(pnl, "今日のプレゼントはもう送りました。また明日！", { ZIndex = 52 }, 26), 0.1, 0.4, 0.8, 0.12)
 		return
@@ -1989,7 +1989,7 @@ local function giftModal(friend)
 			local b = button(sf, "🟢 " .. f.name, PURPLE, function() giftModal(f) end, 18)
 			b.LayoutOrder = (f.online and 0 or 1000) + i; b.ZIndex = 53
 		end
-		if #(res.friends or {}) == 0 then place(label(pnl, "このサーバーにフレンドがいません。\nフレンドといっしょのサーバーで遊ぶと、ここに出てきます", { TextColor3 = MUTED, ZIndex = 52 }, 22), 0.1, 0.4, 0.8, 0.1) end
+		if #(res.friends or {}) == 0 then place(label(pnl, "このサーバーにフレンドがいません。\nフレンドと一緒のサーバーで遊ぶと、ここに出てきます", { TextColor3 = MUTED, ZIndex = 52 }, 22), 0.1, 0.4, 0.8, 0.1) end
 		return
 	end
 	place(label(pnl, "🎁 " .. friend.name .. " におくるカード（3枚目から1枚）", { TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 52 }, 24), 0.04, 0.03, 0.74, 0.09)
@@ -2000,7 +2000,7 @@ local function giftModal(friend)
 	if #ids == 0 then place(label(pnl, "3枚以上持っているカードがありません", { TextColor3 = MUTED, ZIndex = 52 }, 22), 0.1, 0.4, 0.8, 0.1) end
 	local row = cardRow(pnl, 0.04, 0.2, 0.92, 0.42); row.ZIndex = 52
 	local pick
-	local info = place(label(pnl, "カードをえらんでね", { ZIndex = 52 }, 22), 0.04, 0.66, 0.92, 0.08)
+	local info = place(label(pnl, "カードを選んでね", { ZIndex = 52 }, 22), 0.04, 0.66, 0.92, 0.08)
 	local sendB = place(button(pnl, "おくる", GOLD, function()
 		if not pick then return end
 		local r = call("gift", friend.uid, pick)
@@ -2041,7 +2041,7 @@ local function peekBook(uid, fallbackName, onlyNew)
 	local n = 0
 	for _ in pairs(res.cards) do n = n + 1 end
 	place(label(pnl, "📖 " .. (res.name or fallbackName) .. " の図鑑　" .. n .. " / " .. #D.list, { TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 52 }, 28), 0.03, 0.02, 0.5, 0.08)
-	local b1 = place(button(pnl, "ぜんぶ", onlyNew and PANEL or PURPLE, function() peekBook(uid, fallbackName, false) end, 18), 0.52, 0.025, 0.14, 0.07)
+	local b1 = place(button(pnl, "全部", onlyNew and PANEL or PURPLE, function() peekBook(uid, fallbackName, false) end, 18), 0.52, 0.025, 0.14, 0.07)
 	local b2 = place(button(pnl, "自分が持っていないカード", onlyNew and PURPLE or PANEL, function() peekBook(uid, fallbackName, true) end, 18), 0.67, 0.025, 0.3, 0.07)
 	b1.ZIndex = 52; b2.ZIndex = 52
 	local sf = place(make("ScrollingFrame", { BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 6, AutomaticCanvasSize = Enum.AutomaticSize.Y,
@@ -2075,7 +2075,7 @@ local function peekBook(uid, fallbackName, onlyNew)
 		end
 	end
 	if shown == 0 then place(label(pnl, "あなたが持っていないカードはありません", { TextColor3 = MUTED, ZIndex = 53 }, 22), 0.1, 0.4, 0.8, 0.1) end
-	local x = place(button(pnl, "とじる", GOLD, closeOverlay, 22), 0.38, 0.89, 0.24, 0.09); x.ZIndex = 52
+	local x = place(button(pnl, "閉じる", GOLD, closeOverlay, 22), 0.38, 0.89, 0.24, 0.09); x.ZIndex = 52
 end
 
 -- ランキング
@@ -2102,7 +2102,7 @@ local function rankingModal(kind)
 	end
 	if #res.list == 0 then place(label(pnl, "まだだれもいません", { TextColor3 = MUTED, ZIndex = 52 }, 22), 0.1, 0.4, 0.8, 0.1) end
 	place(label(pnl, "あなた：" .. (res.mine or 0) .. unit .. "（ランキングは少し遅れて更新されます）", { TextColor3 = MUTED, ZIndex = 52 }, 18), 0.04, 0.8, 0.92, 0.06)
-	local x = place(button(pnl, "とじる", GOLD, closeOverlay, 22), 0.38, 0.88, 0.24, 0.09); x.ZIndex = 52
+	local x = place(button(pnl, "閉じる", GOLD, closeOverlay, 22), 0.38, 0.88, 0.24, 0.09); x.ZIndex = 52
 end
 
 renderTrade = function()
@@ -2148,8 +2148,8 @@ renderTrade = function()
 	local rk = place(button(l, "🏆 ランキング", GOLD, function() rankingModal("wins") end, 20), 0.05, 0.87, 0.9, 0.1)
 	local r = panel(tradePage, 0.51, 0, 0.49, 1)
 	place(label(r, "トレード", { TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left }, 28), 0.05, 0.03, 0.4, 0.1)
-	place(label(r, "今日のこり " .. math.max(0, info.left) .. "回", { TextXAlignment = Enum.TextXAlignment.Right }, 22), 0.5, 0.03, 0.45, 0.1)
-	place(label(r, "・トレード：ダブっているカードだけ、1回" .. C.TRADE_MAX_CARDS .. "枚・1日" .. C.TRADE_PER_DAY .. "回まで。2人ともOKすると" .. C.TRADE_CONFIRM .. "秒後に成立\n・対戦：勝つと💰" .. C.COIN_PVP_WIN .. "（コインは1日" .. C.PVP_PER_DAY .. "回まで）。使うデッキはバトル画面でえらんだもの",
+	place(label(r, "今日残り " .. math.max(0, info.left) .. "回", { TextXAlignment = Enum.TextXAlignment.Right }, 22), 0.5, 0.03, 0.45, 0.1)
+	place(label(r, "・トレード：ダブっているカードだけ、1回" .. C.TRADE_MAX_CARDS .. "枚・1日" .. C.TRADE_PER_DAY .. "回まで。2人ともOKすると" .. C.TRADE_CONFIRM .. "秒後に成立\n・対戦：勝つと💰" .. C.COIN_PVP_WIN .. "（コインは1日" .. C.PVP_PER_DAY .. "回まで）。使うデッキはバトル画面で選んだもの",
 		{ TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top }, 16), 0.05, 0.13, 0.9, 0.17)
 	place(button(r, "🎁 フレンドにプレゼント（1日1枚）", GOLD, function() giftModal() end, 18), 0.05, 0.31, 0.9, 0.08)
 	place(label(r, "申し込みの受け付け（トレード・対戦）", { TextXAlignment = Enum.TextXAlignment.Left }, 18), 0.05, 0.41, 0.9, 0.06)
@@ -2201,7 +2201,7 @@ renderBattleSetup = function()
 	for _, k in ipairs(RENTAL_ORDER) do deckBtn(k, "レンタル：" .. D.rental[k].n) end
 	place(label(l, "カードが足りないうちはレンタルデッキで遊べます", { TextColor3 = MUTED }, 16), 0.05, y, 0.9, 0.08)
 	local r = panel(battlePage, 0.51, 0, 0.49, 1)
-	place(label(r, "相手をえらぶ", { TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left }, 28), 0.05, 0.03, 0.9, 0.1)
+	place(label(r, "相手を選ぶ", { TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left }, 28), 0.05, 0.03, 0.9, 0.1)
 	for i, dd in ipairs(DIFF_ORDER) do
 		local k = dd[1]
 		local locked = k == "legend" and ((P.stats and P.stats.dw or {}).hard or 0) < 1
@@ -2223,7 +2223,7 @@ local function updTimer()
 	if not (B and B.pvp and timerL and B.phase ~= "over") then return end
 	local left = math.max(0, math.floor((B.timeLeft or 0) - (os.clock() - (B.recvAt or os.clock()))))
 	local who = (B.phase == "setup") and "準備" or ((B.cur == "me") and "あなたの番" or "相手の番")
-	timerL.Text = "⏱ " .. who .. " のこり" .. left .. "秒"
+	timerL.Text = "⏱ " .. who .. " 残り" .. left .. "秒"
 	timerL.TextColor3 = (left <= 10) and RED or MUTED
 end
 local acting = false
@@ -2416,7 +2416,7 @@ local function finishBattle(out)
 	place(label(ov, B.me.points .. " − " .. B.cpu.points, { ZIndex = 51 }, 40), 0.3, 0.34, 0.4, 0.1)
 	if coin > 0 then
 		place(label(ov, "💰 +" .. coin, { TextColor3 = GOLD, ZIndex = 51 }, 50), 0.3, 0.46, 0.4, 0.11)
-		if out.first then place(label(ov, "今日はじめての勝利ボーナス +" .. C.COIN_FIRST_WIN .. "！", { TextColor3 = MUTED, ZIndex = 51 }, 22), 0.25, 0.57, 0.5, 0.06) end
+		if out.first then place(label(ov, "今日初めての勝利ボーナス +" .. C.COIN_FIRST_WIN .. "！", { TextColor3 = MUTED, ZIndex = 51 }, 22), 0.25, 0.57, 0.5, 0.06) end
 	end
 	local pvp = B.pvp
 	if pvp and coin == 0 and out.pvpLeft == 0 then
@@ -2425,7 +2425,7 @@ local function finishBattle(out)
 	if not pvp then
 		local b1 = place(button(ov, "もう一度", PURPLE, function() closeOverlay(); startBattle() end, 26), 0.28, 0.7, 0.2, 0.11); b1.ZIndex = 51
 	end
-	local b2 = place(button(ov, "もどる", GOLD, function()
+	local b2 = place(button(ov, "戻る", GOLD, function()
 		closeOverlay(); arena.Visible = false; topbar.Visible = true; nav.Visible = true; content.Visible = true; B = nil; setBgm("home"); go(pvp and "trade" or "battle")
 	end, 26), pvp and 0.4 or 0.52, 0.7, 0.2, 0.11); b2.ZIndex = 51
 end
@@ -2995,7 +2995,7 @@ function DK.opening(onDone)
 				local ls = make("UIScale", { Scale = 2.2 }, lg)
 				local sub = make("TextLabel", { BackgroundTransparency = 1, Text = "GENJUU  KAKUSEI", Font = FONT, TextScaled = true, TextColor3 = WHITE, TextTransparency = 1, TextStrokeTransparency = 1,
 					AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.31), Size = UDim2.fromScale(0.3, 0.045), ZIndex = 98 }, f)
-				local go2 = make("TextLabel", { BackgroundTransparency = 1, Text = "▶ タップして はじめよう", Font = FONT, TextScaled = true, TextColor3 = WHITE, TextTransparency = 1, TextStrokeTransparency = 0.3,
+				local go2 = make("TextLabel", { BackgroundTransparency = 1, Text = "▶ タップして 始めよう", Font = FONT, TextScaled = true, TextColor3 = WHITE, TextTransparency = 1, TextStrokeTransparency = 0.3,
 					AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.87), Size = UDim2.fromScale(0.5, 0.065), ZIndex = 98 }, f)
 				task.delay(0.6, function()
 					if not lg.Parent then return end
@@ -3034,7 +3034,7 @@ local shade = make("Frame", { Size = UDim2.fromScale(1, 0.4), Position = UDim2.f
 make("UIGradient", { Rotation = 90, Transparency = nseq({ { 0, 1 }, { 1, 0.25 } }) }, shade)
 local sparkF = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 }, titleF)
 sparkles(sparkF, 14, Color3.fromRGB(255, 240, 200))
-local tapL = make("TextLabel", { BackgroundTransparency = 1, Text = "よみこみ中…", TextScaled = true, Font = FONT, TextColor3 = WHITE, TextStrokeTransparency = 0.3,
+local tapL = make("TextLabel", { BackgroundTransparency = 1, Text = "読み込み中…", TextScaled = true, Font = FONT, TextColor3 = WHITE, TextStrokeTransparency = 0.3,
 	AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.88), Size = UDim2.fromScale(0.6, 0.065) }, titleF)
 make("UITextSizeConstraint", { MaxTextSize = 44 }, tapL)
 fxReg[tapL] = function(t) tapL.TextTransparency = 0.15 + 0.35 * (0.5 + 0.5 * math.sin(t * 3)) end
@@ -3072,8 +3072,8 @@ end
 if first and P.stats and (P.stats.packs or 0) == 0 then
 	local ov = openOverlay()
 	place(label(ov, "ようこそ、幻獣テイマー！", { TextColor3 = GOLD, ZIndex = 51 }, 50), 0.15, 0.18, 0.7, 0.14)
-	place(label(ov, "はじめてのプレゼント：💰" .. C.START_COINS .. " と 無料パック" .. C.PACK_MAX .. "つ！\nパックを開けてカードを集め、バトルでコインをかせごう。", { ZIndex = 51 }, 26), 0.15, 0.36, 0.7, 0.2)
-	local b = place(button(ov, "はじめる！", GOLD, closeOverlay, 30), 0.38, 0.64, 0.24, 0.12); b.ZIndex = 51
+	place(label(ov, "初めてのプレゼント：💰" .. C.START_COINS .. " と 無料パック" .. C.PACK_MAX .. "つ！\nパックを開けてカードを集め、バトルでコインをかせごう。", { ZIndex = 51 }, 26), 0.15, 0.36, 0.7, 0.2)
+	local b = place(button(ov, "始める！", GOLD, closeOverlay, 30), 0.38, 0.64, 0.24, 0.12); b.ZIndex = 51
 end
 task.spawn(function()
 	while true do
