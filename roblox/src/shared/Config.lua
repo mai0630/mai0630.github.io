@@ -3,11 +3,13 @@
 local C = {}
 
 C.PACK_INTERVAL = 12 * 3600 -- 無料パックの回復時間（秒）
-C.CPU_MISS = { easy = 0.45, mid = 0.25, hard = 0.12 } -- CPUの「うっかり」（エネルギーをちがう幻獣につける・弱い技を使う）
+C.CPU_MISS = { easy = 0.45, mid = 0.25, hard = 0.12, legend = 0 } -- CPUの「うっかり」（エネルギーをちがう幻獣につける・弱い技を使う）
 C.PACK_MAX = 2              -- 無料パックは最大2つまでたまる
 C.START_COINS = 300         -- はじめてのプレゼント
 C.PRICE = { normal = 100, premium = 300 }
-C.COIN_WIN = { easy = 30, mid = 50, hard = 80 }
+C.COIN_WIN = { easy = 30, mid = 50, hard = 80, legend = 150 }
+-- 伝説級のCPUだけの力：ときどき、エネルギーを1ターンに2つつけられる
+C.CPU_EXTRA_EN = { legend = 0.6 } -- エネルギーをもう1つつける確率
 C.COIN_FIRST_WIN = 50       -- その日はじめての勝利ボーナス
 C.COIN_LOSE = 10
 C.DECK_SIZE = 20
@@ -230,6 +232,7 @@ C.QUESTS = {
 	{ id = "q_win20",  cat = "normal", i = "⚔️", t = "バトルで20回勝つ",             src = "stats", key = "wins",    g = 20, r = { prem = 2 } },
 	{ id = "q_mid",    cat = "normal", i = "🦉", t = "中級のCPUに勝つ",              src = "dw",    key = "mid",     g = 1, r = { prem = 1 } },
 	{ id = "q_hard",   cat = "normal", i = "🐉", t = "上級のCPUに勝つ",              src = "dw",    key = "hard",    g = 1, r = { prem = 2 } },
+	{ id = "q_legend", cat = "normal", i = "👑", t = "伝説級のCPUに勝つ",            src = "dw",    key = "legend",  g = 1, r = { prem = 5 } },
 	{ id = "q_deck",   cat = "normal", i = "🃏", t = "マイデッキを作って保存する",    src = "deck",  key = "deck",    g = 1, r = { c = 100 } },
 	{ id = "q_awake",  cat = "normal", i = "✨", t = "バトルで幻獣を覚醒させる",      src = "stats", key = "awakens", g = 1, r = { c = 100 } },
 	{ id = "q_item",   cat = "normal", i = "🎒", t = "どうぐカードを5回使う",        src = "stats", key = "items",   g = 5, r = { c = 100 } },

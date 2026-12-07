@@ -641,6 +641,18 @@ cpuTurn = function(B)
 		if #c.bench > 0 and B.rng() < (C.CPU_MISS[B.d] or 0) then target = c.bench[math.floor(B.rng() * #c.bench) + 1] end
 		table.insert(target.en, c.energy); c.energy = nil
 		log(B, "相手は" .. card(target.id).name .. "にエネルギーをつけた"); step(B, 0.7)
+		-- 伝説級：もう1つ（大技がまだ打てない幻獣に）
+		if B.rng() < (C.CPU_EXTRA_EN[B.d] or 0) then
+			local t2 = act
+			if M.canPay(act.en, atks[#atks].cost) then
+				t2 = nil
+				for _, m in ipairs(c.bench) do local a2 = card(m.id).atks; if not M.canPay(m.en, a2[#a2].cost) then t2 = m; break end end
+			end
+			if t2 then
+				table.insert(t2.en, randEnergy(B, c))
+				log(B, "伝説の力！ 相手は" .. card(t2.id).name .. "にもう1つエネルギーをつけた"); step(B, 0.7)
+			end
+		end
 	end
 	if B.phase == "over" then return end
 	act = c.active

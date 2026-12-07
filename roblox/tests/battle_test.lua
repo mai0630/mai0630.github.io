@@ -26,10 +26,10 @@ math.randomseed(12345)
 local results, totals = {}, { turns = 0, awakens = 0, items = 0, swaps = 0 }
 local GAMES = tonumber(arg and arg[1]) or 300
 for g = 1, GAMES do
-	local diffs = { "easy", "mid", "hard" }
+	local diffs = { "easy", "mid", "hard", "legend" }
 	local rentals = { "blaze", "storm", "night" }
 	local rk = rentals[(g % 3) + 1]
-	local B = Bt.new({ myCards = D.rental[rk].cards, myTypes = D.rental[rk].types, diff = diffs[(g % 3) + 1], step = sane })
+	local B = Bt.new({ myCards = D.rental[rk].cards, myTypes = D.rental[rk].types, diff = diffs[(g % 4) + 1], step = sane })
 	-- 準備：基本の幻獣を出せるだけ出す
 	local i = 1
 	while i <= #B.me.hand do

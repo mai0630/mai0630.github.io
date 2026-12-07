@@ -1824,7 +1824,7 @@ renderTrade = function()
 end
 
 -- ---------- バトル準備 ----------
-local DIFF_ORDER = { { "easy", "🐣" }, { "mid", "🦉" }, { "hard", "🐉" } }
+local DIFF_ORDER = { { "easy", "🐣" }, { "mid", "🦉" }, { "hard", "🐉" }, { "legend", "👑" } }
 local RENTAL_ORDER = { "blaze", "storm", "night" }
 local startBattle
 renderBattleSetup = function()
@@ -1857,8 +1857,12 @@ renderBattleSetup = function()
 	place(label(r, "相手をえらぶ", { TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left }, 28), 0.05, 0.03, 0.9, 0.1)
 	for i, dd in ipairs(DIFF_ORDER) do
 		local k = dd[1]
-		local b = place(button(r, dd[2] .. " " .. D.diffs[k].n .. "：" .. D.diffs[k].cpu .. "（勝利 💰" .. C.COIN_WIN[k] .. "）", (diff == k) and PURPLE or PANEL, function() diff = k; renderBattleSetup() end, 20), 0.05, 0.15 + (i - 1) * 0.16, 0.9, 0.14)
-		stroke(b, (diff == k) and GOLD or LINE, 2)
+		local locked = k == "legend" and ((P.stats and P.stats.dw or {}).hard or 0) < 1
+		local txt = dd[2] .. " " .. D.diffs[k].n .. "：" .. D.diffs[k].cpu .. "（勝利 💰" .. C.COIN_WIN[k] .. "）"
+		if locked then txt = "🔒 伝説級：上級に1回勝つと挑戦できる" end
+		local b = place(button(r, txt, (diff == k) and ((k == "legend") and RED or PURPLE) or PANEL, function() diff = k; renderBattleSetup() end, 19), 0.05, 0.14 + (i - 1) * 0.12, 0.9, 0.105)
+		stroke(b, (diff == k or k == "legend") and GOLD or LINE, 2)
+		if locked then setEnabled(b, false); if diff == k then diff = "hard" end end
 	end
 	place(label(r, "ルール：エネルギーをつけて技で攻撃！ 相手を倒すと1ポイント（SSRは2）。先に3ポイントで勝ち。弱点を突くと+20", { TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left }, 16), 0.05, 0.64, 0.9, 0.14)
 	place(button(r, "⚔️ バトル開始", GOLD, function() startBattle() end, 30), 0.2, 0.8, 0.6, 0.16)

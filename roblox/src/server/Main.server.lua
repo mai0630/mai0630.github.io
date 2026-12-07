@@ -52,7 +52,7 @@ local function fresh()
 	return {
 		cards = {}, coins = C.START_COINS,
 		packBase = os.time() - C.PACK_INTERVAL * C.PACK_MAX,
-		stats = { wins = 0, battles = 0, packs = 0, kos = 0, loginDays = 0, awakens = 0, items = 0, dw = { easy = 0, mid = 0, hard = 0 } },
+		stats = { wins = 0, battles = 0, packs = 0, kos = 0, loginDays = 0, awakens = 0, items = 0, dw = { easy = 0, mid = 0, hard = 0, legend = 0 } },
 		daily = { date = "", wins = 0, battles = 0, packs = 0, kos = 0, trades = 0, gifts = 0, pvp = 0, claimed = {} },
 		pity = { sr = 0, ssr = 0 },
 		tickets = { prem = 0 },
@@ -377,6 +377,7 @@ end
 
 function actions.battleStart(player, p, diff, deckKey)
 	if not D.diffs[diff] then return { err = "?" } end
+	if diff == "legend" and ((p.stats.dw or {}).hard or 0) < 1 then return { err = "伝説級は、上級に1回勝つと遊べます" } end
 	if tradeOf[player] then return { err = "トレード中はバトルできません" } end
 	if battles[player] and battles[player].pvp then return { err = "対戦中です" } end
 	local deck = resolveDeck(p, deckKey)
