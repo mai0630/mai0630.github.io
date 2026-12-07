@@ -27,7 +27,7 @@ pcall(function() StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false
 -- ---------- 効果音とBGM ----------
 -- 音量は 0〜10（7 がふつう）。BGM と効果音は別々に ON/OFF できる
 local snd = { bgm = 7, se = 7, bgmOn = true, seOn = true }
-local VOL = { click = 0.25, flip = 0.35, rare = 0.45, ssr = 0.5, tear = 0.3, win = 0.4, lose = 0.4, hit = 0.4, heal = 0.35, get = 0.4, energy = 0.35, start = 0.6 }
+local VOL = { click = 0.25, flip = 0.35, rare = 0.45, ssr = 0.5, tear = 0.3, win = 0.4, lose = 0.4, hit = 0.4, heal = 0.35, get = 0.4, energy = 0.35, start = 0.6, bighit = 0.55, special = 0.6 }
 local soundObjs = {}
 local function seVol(name) return (VOL[name] or 0.4) * snd.se / 7 end
 local function sfxObj(name)
@@ -1728,9 +1728,15 @@ local function showPops()
 			end
 		end
 	end
-	local hit, heal = false, false
-	for _, p in ipairs(B.pops) do if p.heal then heal = true else hit = true end end
-	if hit then sfx("hit") elseif heal then sfx("heal") end
+	local hit, heal, big = false, false, false
+	for _, p in ipairs(B.pops) do
+		if p.heal then heal = true else
+			hit = true
+			local d = tonumber(tostring(p.text or ""):match("%d+"))
+			if d and d >= 60 then big = true end
+		end
+	end
+	if hit then sfx(big and "bighit" or "hit") elseif heal then sfx("heal") end
 	B.pops = {}
 	if B.flash then flash(B.flash == "SSR"); sfx("ssr"); B.flash = nil end
 end
@@ -1779,11 +1785,11 @@ local function playCutin(ci)
 	local tech = place(label(root, "「" .. ci.n .. "」！", { ZIndex = 84, TextColor3 = GOLD, TextStrokeTransparency = 0, TextXAlignment = mine and Enum.TextXAlignment.Left or Enum.TextXAlignment.Right }, 90), tx, 0.4, 0.46, 0.22)
 	local sc = make("UIScale", { Scale = 2.2 }, tech)
 	tech.TextTransparency = 1
+	sfx("special") -- ギュイーン → 技名が出るところで ドーン！
 	task.delay(0.25, function()
 		if not tech.Parent then return end
 		tech.TextTransparency = 0
 		TweenService:Create(sc, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
-		sfx("rare")
 		-- 画面をゆらす
 		task.spawn(function()
 			local p0 = root.Position
