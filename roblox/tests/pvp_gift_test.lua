@@ -32,6 +32,15 @@ local function nav(text) M.click(M.find(gui, function(c) return c.ClassName == "
 -- ===== プレゼント =====
 M.runDelayed(); noErr("mail")
 check(has("プレゼントが届いた") and has("Away から"), "offline gift arrived")
+-- 連打の上限
+local realClock = os.clock
+local fc = 99999.0
+os.clock = function() fc = fc + 0.001; return fc end
+local blocked = 0
+for _ = 1, 12 do local r = api.OnServerInvoke(M.player, "get"); if (r.err or "") == "ちょっと待ってね" then blocked = blocked + 1 end end
+os.clock = realClock
+check(blocked == 4, "rate limit " .. blocked)
+check(api.OnServerInvoke(M.player, "get").err == nil, "ok after a second")
 check(M.store.data.m_1 and #M.store.data.m_1 == 0, "mailbox emptied")
 M.click(btn("ありがとう")); noErr("thanks")
 

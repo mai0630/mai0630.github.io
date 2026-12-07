@@ -358,6 +358,34 @@ openPackFlow = function(action, kind)
 	revealPack(res, again)
 end
 
+-- ---------- 確率の表示 ----------
+local function oddsModal()
+	local ov = openOverlay()
+	local pnl = panel(ov, 0.15, 0.06, 0.7, 0.88); pnl.ZIndex = 51
+	place(label(pnl, "📊 パックの確率", { TextColor3 = GOLD, ZIndex = 52 }, 32), 0.04, 0.02, 0.92, 0.08)
+	local lines = {}
+	local function rates(kind)
+		local t = {}
+		for _, rp in ipairs(C.RATES[kind]) do table.insert(t, rp[1] .. " " .. rp[2] .. "%") end
+		return table.concat(t, " ・ ")
+	end
+	table.insert(lines, "【通常パック】1枚ごとに " .. rates("normal"))
+	table.insert(lines, "　5枚目は R 以上が必ず出ます（N のときは R になります）")
+	for _, k in ipairs(D.packs) do
+		local cnt = { N = 0, R = 0, SR = 0, SSR = 0 }
+		for _, c in ipairs(D.list) do if c.pk == k.id then cnt[c.r] = cnt[c.r] + 1 end end
+		table.insert(lines, string.format("　%s：SSR %d種・SR %d種・R %d種・N %d種（同じレア度の中ではどれも同じ確率）", k.n, cnt.SSR, cnt.SR, cnt.R, cnt.N))
+	end
+	table.insert(lines, "【プレミアムパック】1枚ごとに " .. rates("premium"))
+	table.insert(lines, "　すべてのパックのカードが出ます")
+	table.insert(lines, string.format("【キラキラパック】%.1f%% で、5枚すべてが SR 以上になります", C.GOD_RATE * 100))
+	table.insert(lines, string.format("【天井】SR 以上が出ないまま %d パック目は SR 確定、SSR が出ないまま %d パック目は SSR 確定", C.PITY_SR, C.PITY_SSR))
+	table.insert(lines, "※パックはコインと無料パックだけで開けます。Robux（お金）では売っていません")
+	local body = place(label(pnl, table.concat(lines, "\n"), { ZIndex = 52, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top }, 20), 0.05, 0.12, 0.9, 0.72)
+	local close = place(button(pnl, "とじる", GOLD, closeOverlay), 0.38, 0.87, 0.24, 0.09)
+	close.ZIndex = 52
+end
+
 -- ---------- ホーム ----------
 local timerL, freeBtn, tickTimer
 renderHome = function()
@@ -371,7 +399,9 @@ renderHome = function()
 	timerL = place(label(left, "", { TextColor3 = MUTED }, 22), 0.05, 0.66, 0.9, 0.08)
 	freeBtn = place(button(left, "", GOLD, function() openPackFlow("freePack") end, 28), 0.15, 0.77, 0.7, 0.16)
 	local right = panel(homePage, 0.44, 0, 0.56, 1)
-	place(label(right, "ショップ", { TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left }, 30), 0.04, 0.02, 0.5, 0.08)
+	place(label(right, "ショップ", { TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left }, 30), 0.04, 0.02, 0.3, 0.08)
+	local ob = place(button(right, "📊 確率", PANEL, oddsModal, 18), 0.36, 0.02, 0.2, 0.07)
+	stroke(ob)
 	place(packImage(right, "normal", selPack), 0.15, 0.1, 0.22, 0.38)
 	place(packImage(right, "premium"), 0.63, 0.1, 0.22, 0.38)
 	local b1 = place(button(right, "🎴 " .. packName(selPack) .. "　💰" .. C.PRICE.normal, PURPLE, function() openPackFlow("buyPack", "normal") end, 22), 0.04, 0.5, 0.44, 0.12)

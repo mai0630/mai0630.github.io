@@ -40,6 +40,7 @@ assert(has("パック回復中"), "no more free packs")
 openFlow("月影と雷鳴パック　💰")
 assert(has("💰 200"), "coins after buy")
 M.click(btn("はじまりのパック")); noErr("pick base pack")
+M.click(btn("📊 確率")); noErr("odds"); assert(has("月影と雷鳴パック：SSR 3種"), "odds text"); M.click(btn("とじる"))
 assert(has("はじまりのパック　💰"), "base pack selected")
 -- 図鑑
 M.click(M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text == "📖 図鑑" end)[1]); noErr("book")

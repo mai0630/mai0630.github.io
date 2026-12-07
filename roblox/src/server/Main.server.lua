@@ -24,6 +24,17 @@ local tradeEvt = Instance.new("RemoteEvent")
 tradeEvt.Name = "TradeEvt"
 tradeEvt.Parent = ReplicatedStorage
 
+-- 連打・ずる対策：1秒あたりの回数に上限
+local callCount = {}
+local function tooFast(player, kind, max)
+	local now = math.floor(os.clock())
+	local c = callCount[player]
+	if not c or c.t ~= now then c = { t = now }; callCount[player] = c end
+	c[kind] = (c[kind] or 0) + 1
+	return c[kind] > max
+end
+Players.PlayerRemoving:Connect(function(player) callCount[player] = nil end)
+
 local store
 local okStore = pcall(function() store = DataStoreService:GetDataStore("GenjuSave_v1") end)
 if not okStore then store = nil end
@@ -389,6 +400,7 @@ local function afterAct(b)
 end
 
 battleAct.OnServerEvent:Connect(function(player, action, a1, a2)
+	if tooFast(player, "battle", 20) then return end
 	local b = battles[player]
 	if not b or type(action) ~= "string" then return end
 	if action == "surrender" and b.running then b.quit = player; return end
@@ -721,6 +733,7 @@ task.spawn(function()
 end)
 
 api.OnServerInvoke = function(player, action, arg1, arg2)
+	if tooFast(player, "api", 8) then return { err = "ちょっと待ってね" } end
 	local p = profiles[player]
 	local t0 = os.clock()
 	while not p and os.clock() - t0 < 15 do task.wait(0.2); p = profiles[player] end
