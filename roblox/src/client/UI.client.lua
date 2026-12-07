@@ -2230,6 +2230,15 @@ renderBattle = function()
 		if acting or B.phase == "over" then return end
 		if B.surr then battleAct:FireServer("surrender") else B.surr = true; renderBattle(); task.delay(3, function() if B then B.surr = false end end) end
 	end, 16), 0.01, 0.86, 0.12, 0.07); sur.ZIndex = 22
+	-- オートバトル（コンピューター戦だけ）
+	if not B.pvp and B.phase ~= "over" then
+		local ab = place(button(arena, DK.auto and "🤖 オート中" or "🤖 オート", DK.auto and GOLD or PANEL, function()
+			DK.auto = not DK.auto; DK.autoSig = nil
+			toast(DK.auto and "🤖 オートバトル ON：自動で戦うよ（もう一度押すと止まる）" or "🤖 オートバトル OFF")
+			renderBattle(); DK.autoKick()
+		end, 16), 0.14, 0.86, 0.12, 0.07); ab.ZIndex = 22
+		stroke(ab, DK.auto and WHITE or GOLD, 2)
+	end
 	-- 右側：操作
 	local rx, rw = 0.63, 0.36
 	if B.phase == "setup" then
@@ -2481,6 +2490,74 @@ renderBattle = function()
 	showPops()
 end
 
+-- ---------- オートバトル：いまの盤面から、次にすることを1つ決める ----------
+DK.autoPick = function()
+	local me = B.me
+	local function basicIdx() for i, id in ipairs(me.hand) do if C.isBasic(D, id) then return i end end end
+	if B.mode == "replace" and B.cur == "me" then
+		local bi = 1
+		for i, m in ipairs(me.bench) do if m.hp > me.bench[bi].hp then bi = i end end
+		return "replace", bi
+	end
+	if B.phase == "setup" then
+		if B.readyMe then return nil end
+		local bi = basicIdx()
+		if bi and Battle.canPlay(B) and (not me.active or #me.bench < 3) then return "play", bi end
+		if me.active then return "ready" end
+		return nil
+	end
+	if not Battle.myTurn(B) or B.mode then return nil end
+	local bi = basicIdx()
+	if bi and Battle.canPlay(B) and #me.bench < 3 then return "play", bi end
+	for i, id in ipairs(me.hand) do
+		local c = D.cards[id]
+		if c.from then
+			local t = Battle.awakenTargets(B, "me", id)[1]
+			if t then return "awaken", i, t.uid end
+		end
+	end
+	local act = me.active
+	if not act then return "end" end
+	local mx = D.cards[act.id].hp
+	for i, id in ipairs(me.hand) do
+		local c = D.cards[id]
+		if c.item and Battle.itemBlock(B, "me", id) == nil then
+			if (c.fx == "healAct" and act.hp <= mx - c.v) or c.fx == "draw" then return "item", i end
+		end
+	end
+	if me.energy then
+		local atks = D.cards[act.id].atks
+		local target = act
+		if atks[#atks] and Battle.canPay(act.en, atks[#atks].cost) and #me.bench > 0 then
+			target = me.bench[1]
+			for _, m in ipairs(me.bench) do if #m.en > #target.en then target = m end end
+		end
+		return "energy", target.uid
+	end
+	local best, bd
+	for i, a in ipairs(D.cards[act.id].atks) do
+		if Battle.canPay(act.en, a.cost) and (not bd or a.d >= bd) then best, bd = i, a.d end
+	end
+	if best then return "attack", best end
+	return "end"
+end
+DK.autoKick = function()
+	if not (DK.auto and B and not B.pvp and B.phase ~= "over") then return end
+	local mine = B
+	task.delay(0.7, function()
+		if B ~= mine or acting or not DK.auto or B.phase == "over" then return end
+		local ok, a, x, y = pcall(DK.autoPick)
+		if not ok or not a then return end
+		-- 同じ盤面で同じことをくり返したら、ターン終了にする（止まらないための保険）
+		local sig = (B.turn or 0) .. a .. tostring(x) .. tostring(y) .. #B.me.hand .. tostring(B.me.energy)
+		if sig == DK.autoSig then
+			if Battle.myTurn(B) and a ~= "end" then a, x, y = "end", nil, nil else return end
+		end
+		DK.autoSig = sig
+		send(a, x, y)
+	end)
+end
+
 -- サーバーから盤面が届いた
 battleState.OnClientEvent:Connect(function(snap)
 	if type(snap) ~= "table" then return end
@@ -2503,6 +2580,7 @@ battleState.OnClientEvent:Connect(function(snap)
 	end
 	acting = false; actToken = nil
 	renderBattle()
+	DK.autoKick()
 	if snap.cutin then local ok, e = pcall(playCutin, snap.cutin); if not ok then warn("[genju] cutin " .. tostring(e)) end end
 	if snap.reward then
 		local rw = snap.reward
@@ -2520,6 +2598,7 @@ startBattle = function()
 	DK.stageKey = nil -- 新しいバトルでステージを選びなおす
 	topbar.Visible = false; nav.Visible = false; content.Visible = false; arena.Visible = true; setBgm("battle")
 	renderBattle()
+	DK.autoKick()
 end
 
 -- ---------- オープニング（紙芝居アニメ） ----------
@@ -2630,7 +2709,7 @@ function DK.opening(onDone)
 	end)
 	return root
 end
-if _G.GENJU_TEST then _G.GENJU_TEST.opening = DK.opening end
+if _G.GENJU_TEST then _G.GENJU_TEST.opening = DK.opening; _G.GENJU_TEST.DK = DK end
 
 -- ---------- はじまり ----------
 -- タイトル画面（メインの絵とロゴ）

@@ -292,6 +292,22 @@ local r1, s1 = playBattle("初級", "紅蓮")
 print("battle1", r1, s1, has("💰 "))
 local r2, s2 = playBattle("上級", "星と月夜")
 print("battle2", r2, s2)
+-- オートバトル：ボタンを押したら、さわらなくても最後まで戦える
+do
+	M.click(M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text == "⚔️ バトル" end)[1])
+	M.click(btn("中級")); M.click(btn("バトル開始")); noErr("auto start")
+	M.click(btn("🤖 オート")); noErr("auto on")
+	assert(btn("🤖 オート中"), "auto button on")
+	local n = 0
+	while not (has("VICTORY") or has("DEFEAT") or has("DRAW")) do
+		M.runDelayed(); noErr("auto " .. n)
+		n = n + 1
+		if n > 3000 then fail("auto battle did not finish") end
+	end
+	print("auto battle", has("VICTORY") and "win" or "lose/draw", n)
+	M.click(btn("もどる")); noErr("auto back")
+	_G.GENJU_TEST.DK.auto = false
+end
 
 assert(TUT, "tutorial hint shown")
 print("item/field confirms", CONFIRMS or 0, "monster asks", MON_ASK or 0)
@@ -345,7 +361,7 @@ game:GetService("RunService").Heartbeat:Fire(0.016); noErr("heartbeat")
 game:GetService("Players").PlayerRemoving:Fire(M.player)
 local saved = M.store.data.u_1
 for k, v in pairs(M.store.data) do print("key", k, v.coins, v.stats and v.stats.battles) end
-assert(saved and saved.stats.battles == 3, "saved data")
+assert(saved and saved.stats.battles == 4, "saved data")
 print("saved coins", saved.coins, "packs", saved.stats.packs, "wins", saved.stats.wins)
 noErr("end")
 -- 覚醒の技のカットイン（自分・相手）
