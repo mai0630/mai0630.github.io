@@ -11,6 +11,7 @@ C.COIN_WIN = { easy = 30, mid = 50, hard = 80 }
 C.COIN_FIRST_WIN = 50       -- その日はじめての勝利ボーナス
 C.COIN_LOSE = 10
 C.DECK_SIZE = 20
+C.DECK_MIN_MON = 8 -- 幻獣カード（どうぐ・場所いがい）は8枚以上
 
 C.RATES = {
 	normal = { { "N", 60 }, { "R", 27 }, { "SR", 10 }, { "SSR", 3 } },
@@ -154,27 +155,51 @@ function C.suggestTypes(D, cards)
 end
 
 -- 持っているカードから20枚のおまかせデッキを作る。作れなければ nil
-function C.autoDeck(D, owned)
+-- 2つの属性（＋どうぐ）だけで組み、いちばん強くなる属性の組み合わせを選ぶ
+local function buildAuto(D, owned, ok)
 	local pool = {}
 	for _, c in ipairs(D.list) do
-		if (owned[c.id] or 0) > 0 then table.insert(pool, c) end
+		if (owned[c.id] or 0) > 0 and ok(c) then table.insert(pool, c) end
 	end
 	local function score(c) return C.RORDER[c.r] * 1000 + (c.hp or 0) end
 	table.sort(pool, function(a, b) return score(a) > score(b) end)
-	local cards, n = {}, 0
+	local cards, n, mons, total = {}, 0, 0, 0
 	local function add(c, limit)
 		local have = cards[c.id] or 0
 		local k = math.min(2, owned[c.id]) - have
 		k = math.min(k, limit - n)
-		if k > 0 then cards[c.id] = have + k; n = n + k end
+		if k > 0 then
+			cards[c.id] = have + k; n = n + k
+			if not c.item and not c.field then mons = mons + k; total = total + score(c) * k end
+		end
 	end
 	for _, c in ipairs(pool) do if C.isBasic(D, c.id) then add(c, 14) end end
 	if n == 0 then return nil end
 	for _, c in ipairs(pool) do if c.from and cards[c.from] then add(c, 18) end end
 	for _, c in ipairs(pool) do if c.item or c.field then add(c, 20) end end
 	for _, c in ipairs(pool) do if C.isBasic(D, c.id) then add(c, 20) end end
-	if n < C.DECK_SIZE then return nil end
-	return { cards = cards, types = C.suggestTypes(D, cards) }
+	if n < C.DECK_SIZE or mons < C.DECK_MIN_MON then return nil end
+	return { cards = cards, types = C.suggestTypes(D, cards) }, total
+end
+
+function C.autoDeck(D, owned)
+	local els = {}
+	for e in pairs(C.EL) do if e ~= "any" then table.insert(els, e) end end
+	table.sort(els)
+	local best, bestScore
+	for i = 1, #els do
+		for j = i, #els do
+			local e1, e2 = els[i], els[j]
+			local deck, sc = buildAuto(D, owned, function(c)
+				if c.item then return true end
+				return c.el == e1 or c.el == e2
+			end)
+			if deck and (not bestScore or sc > bestScore) then best, bestScore = deck, sc end
+		end
+	end
+	if best then return best end
+	-- カードが少ないうちは、属性をまぜてでも作る
+	return (buildAuto(D, owned, function() return true end))
 end
 
 -- ---------- クエスト ----------
@@ -252,17 +277,19 @@ end
 -- 正しいデッキなら nil、だめなら理由
 function C.deckProblem(D, deck, owned)
 	if type(deck) ~= "table" or type(deck.cards) ~= "table" then return "デッキがありません" end
-	local n, basic = 0, false
+	local n, basic, mons = 0, false, 0
 	for id, k in pairs(deck.cards) do
 		local c = D.cards[id]
 		if not c or type(k) ~= "number" or k < 1 or k ~= math.floor(k) then return "おかしなカードがあります" end
 		if k > 2 then return c.name .. "は2枚までです" end
 		if k > (owned[id] or 0) then return c.name .. "が足りません" end
 		if C.isBasic(D, id) then basic = true end
+		if not c.item and not c.field then mons = mons + k end
 		n = n + k
 	end
 	if n ~= C.DECK_SIZE then return "デッキは" .. C.DECK_SIZE .. "枚にしてね（いま" .. n .. "枚）" end
 	if not basic then return "覚醒前の幻獣を1枚以上入れてね" end
+	if mons < C.DECK_MIN_MON then return "幻獣カードは" .. C.DECK_MIN_MON .. "枚以上入れてね（いま" .. mons .. "枚）" end
 	if type(deck.types) ~= "table" or #deck.types < 1 or #deck.types > 2 then return "エネルギーのタイプを1〜2つ選んでね" end
 	for _, t in ipairs(deck.types) do if not C.EL[t] or t == "any" then return "エネルギーのタイプがおかしいです" end end
 	return nil

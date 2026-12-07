@@ -333,9 +333,11 @@ local function cardFrame(parent, id, opts)
 		applyShine(f, st, c, kira, opts.mine and myPasses.gold)
 	end
 	if not opts.noText then
-		local nb = place(make("Frame", { BackgroundColor3 = Color3.fromRGB(0, 0, 0), BackgroundTransparency = 0.35, BorderSizePixel = 0 }, f), 0, 0.8, 1, 0.2)
-		corner(nb, 0.3)
-		place(label(nb, locked and "？？？" or c.name, nil, 18), 0.04, 0.05, 0.92, 0.9)
+		if not opts.noName then
+			local nb = place(make("Frame", { BackgroundColor3 = Color3.fromRGB(0, 0, 0), BackgroundTransparency = 0.35, BorderSizePixel = 0 }, f), 0, 0.8, 1, 0.2)
+			corner(nb, 0.3)
+			place(label(nb, locked and "？？？" or c.name, nil, 18), 0.04, 0.05, 0.92, 0.9)
+		end
 		local rb = place(label(f, c.r, { BackgroundColor3 = RCOLOR[c.r], TextColor3 = Color3.fromRGB(30, 20, 40) }, 14), 0.04, 0.03, 0.3, 0.09)
 		corner(rb, 0.4)
 		if c.from and not locked then
@@ -489,9 +491,9 @@ local function showDetail(id, kira, others)
 	local ov = openOverlay()
 	local pnl = panel(ov, 0.12, 0.08, 0.76, 0.84); pnl.ZIndex = 51
 	if kira == nil and not others then kira = P and C.kiraOf(P, id) > 0 end
-	local cf = place(cardFrame(pnl, id, { kira = kira and true or false, mine = not others }), 0.04, 0.06, cardW(0.88 * 0.84) / 0.76, 0.88)
+	local cf = place(cardFrame(pnl, id, { kira = kira and true or false, mine = not others, noName = true }), 0.04, 0.06, cardW(0.88 * 0.84) / 0.76, 0.88)
 	if Images.cards[id] then
-		local chip = place(label(cf, "🔍 大きく見る", { BackgroundColor3 = Color3.fromRGB(0, 0, 0), BackgroundTransparency = 0.3, ZIndex = 53 }, 16), 0.46, 0.69, 0.5, 0.08)
+		local chip = place(label(cf, "🔍 大きく見る", { BackgroundColor3 = Color3.fromRGB(0, 0, 0), BackgroundTransparency = 0.3, ZIndex = 53 }, 16), 0.46, 0.89, 0.5, 0.08)
 		corner(chip, 0.4)
 		local zb = make("TextButton", { Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 53 }, cf)
 		zb.Activated:Connect(function() showArt(id, kira) end)
@@ -1197,7 +1199,9 @@ renderDeck = function()
 		end, 16), 0.05 + (k - 1) * 0.31, 0.01, 0.29, 0.06)
 		stroke(tb, (DK.slot == k) and GOLD or LINE, (DK.slot == k) and 2 or 1)
 	end
-	place(label(r, "デッキ" .. DK.slot .. "  " .. n .. " / " .. C.DECK_SIZE, { TextColor3 = (n == C.DECK_SIZE) and GOLD or WHITE, TextXAlignment = Enum.TextXAlignment.Left }, 24), 0.05, 0.075, 0.9, 0.05)
+	local mons = 0
+	for id, k in pairs(edit.cards) do local cc = D.cards[id]; if cc and not cc.item and not cc.field then mons = mons + k end end
+	place(label(r, "デッキ" .. DK.slot .. "  " .. n .. " / " .. C.DECK_SIZE .. "　　幻獣 " .. mons .. "枚" .. (mons < C.DECK_MIN_MON and ("（" .. C.DECK_MIN_MON .. "枚以上いるよ）") or ""), { TextColor3 = (n == C.DECK_SIZE and mons >= C.DECK_MIN_MON) and GOLD or WHITE, TextXAlignment = Enum.TextXAlignment.Left }, 24), 0.05, 0.075, 0.9, 0.05)
 	place(label(r, "エネルギーのタイプ（2つまで）", { TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left }, 16), 0.05, 0.125, 0.9, 0.035)
 	for i, el in ipairs(C.ELEMENTS) do
 		local on = table.find(edit.types, el) ~= nil

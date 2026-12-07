@@ -344,4 +344,25 @@ for _, q in ipairs(C.QUESTS) do
 	if q.id == "q_kiraAll" or q.id == "q_kindAll" then check(q.g == #D.list, "all goal " .. q.id) end
 end
 check(C.questProgress(D, { src = "kiras" }, { cards = { panda = 1 }, kira = { panda = 3, fire_fox = 1 } }) == 1, "kira progress")
+-- 幻獣8枚以上ルール / おまかせは2属性
+do
+	local own, cards, n = {}, {}, 0
+	for _, c in ipairs(D.list) do own[c.id] = 9 end
+	local mons = 0
+	for _, c in ipairs(D.list) do
+		if n < 16 and (c.item or c.field) then cards[c.id] = 2; n = n + 2 end
+	end
+	for _, c in ipairs(D.list) do
+		if n < 20 and C.isBasic(D, c.id) then cards[c.id] = 2; n = n + 2 end
+	end
+	for id, k in pairs(cards) do if not D.cards[id].item and not D.cards[id].field then mons = mons + k end end
+	local why = C.deckProblem(D, { cards = cards, types = { "fire" } }, own)
+	if mons < 8 then check(why and why:find("8枚以上"), "min monsters rule: " .. tostring(why)) end
+	local ad = C.autoDeck(D, own)
+	local els = {}
+	for id in pairs(ad.cards) do local c = D.cards[id]; if not c.item and not c.field then els[c.el] = true end end
+	local ne = 0 for _ in pairs(els) do ne = ne + 1 end
+	check(ne <= 2, "auto deck uses <= 2 elements")
+	check(C.deckProblem(D, ad, own) == nil, "auto deck valid")
+end
 print("OK")
