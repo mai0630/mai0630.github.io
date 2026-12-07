@@ -152,6 +152,20 @@ function M.canPay(en, cost)
 	return #pool >= anyN
 end
 
+-- 技を使ったら、その技に必要な数だけエネルギーがなくなる（属性の決まったものから先に、残りは何でも）
+function M.payEnergy(en, cost)
+	local anyN, used = 0, 0
+	for _, c in ipairs(cost) do
+		if c == "any" then anyN = anyN + 1
+		else
+			local i = indexOf(en, c)
+			if i then table.remove(en, i); used = used + 1 end
+		end
+	end
+	for _ = 1, math.min(anyN, #en) do table.remove(en, 1); used = used + 1 end
+	return used
+end
+
 function M.canAwakenOn(B, m, id)
 	return m ~= nil and id ~= nil and card(id).from == m.id and m.placed < B.turn and B.turn > 2
 end
@@ -198,7 +212,7 @@ function M.playBasic(B, idx)
 end
 
 -- ---------- 進行 ----------
-local cpuTurn, doAttack
+local cpuTurn, doAttack, estDmg
 
 local function startTurn(B, who)
 	if B.phase == "over" then return end
@@ -213,7 +227,7 @@ local function startTurn(B, who)
 	B.turn = B.turn + 1; B.cur = who
 	local s = B[who]
 	s.retreated = false; s.boost = 0; s.guard = 0; s.freeRt = false; B[other(who)].boost = 0
-	if B.turn > 40 then return finish(B, "draw") end
+	if B.turn > (C.MAX_TURNS or 40) then return finish(B, "draw") end
 	draw(s, 1)
 	if B.turn == 1 then s.energy = nil else s.energy = randEnergy(B, s) end
 	if who == "me" then
@@ -452,6 +466,10 @@ doAttack = function(B, who, i)
 	B.attacker = nil
 	local dmg = a.d
 	local notes = {}
+	if C.ATTACK_USES_EN ~= false then
+		local used = M.payEnergy(atk.en, a.cost)
+		if used > 0 then table.insert(notes, "エネルギー-" .. used) end
+	end
 	if a.fx == "coin" then
 		local head = B.rng() < 0.5
 		table.insert(notes, head and "コイン：オモテ！" or "コイン：ウラ")
@@ -673,6 +691,11 @@ cpuTurn = function(B)
 		table.sort(usable, function(p, q) return score(p) > score(q) end)
 		local pick = usable[1]
 		if B.rng() < (C.CPU_MISS[B.d] or 0) then pick = usable[#usable] end -- うっかり弱い技
+		if not (B.d == "easy" or B.pvp) and M.holdForBig(B, "cpu", act, estDmg(B, "cpu", act, pick.x, me.active)) then
+			B.busy = false
+			log(B, "相手はエネルギーをためている…"); step(B, 0.6)
+			return startTurn(B, "me")
+		end
 		return doAttack(B, "cpu", pick.i)
 	end
 	B.busy = false
@@ -686,13 +709,35 @@ end
 -- "energy", uid / "retreat", benchIdx / "replace", benchIdx / "attack", i / "end" / "ready"
 local function bestCost(m) local a = card(m.id).atks; return a[#a] and a[#a].cost end
 -- この技で相手のバトル場に何ダメージ入るか（コインはオモテ半分で見る）
-local function estDmg(B, who, m, a, def, boost)
+estDmg = function(B, who, m, a, def, boost)
 	local d = a.d
 	if a.fx == "coin" then d = d + (a.v or 0) / 2 end
 	if d <= 0 or not def then return d end
 	if C.weakOf(card(def.id).el) == card(m.id).el then d = d + 20 end
 	d = d + M.fieldBoost(B, m.id) + (boost or B[who].boost or 0)
 	return math.max(0, d - (B[other(who)].guard or 0))
+end
+-- 技でエネルギーを使うので、弱い技でエネルギーを使うより、次の番の強い技のためにためた方がいいか
+-- （倒せるとき・次の番にやられそうなときは、ためずに今うつ）
+function M.holdForBig(B, who, act, nowDmg)
+	if C.ATTACK_USES_EN == false then return false end
+	local def = B[other(who)].active
+	if not act or not def or nowDmg >= def.hp then return false end
+	local en = copy(act.en); table.insert(en, "any")
+	local big = 0
+	for _, a in ipairs(card(act.id).atks) do
+		if not M.canPay(act.en, a.cost) and M.canPay(en, a.cost) then big = math.max(big, estDmg(B, who, act, a, def)) end
+	end
+	if big <= 0 or nowDmg >= big * 0.6 then return false end
+	local oen = copy(def.en); table.insert(oen, "any")
+	for _, a in ipairs(card(def.id).atks) do
+		if M.canPay(oen, a.cost) then
+			local d = a.d + ((a.fx == "coin") and (a.v or 0) or 0)
+			if d > 0 and C.weakOf(card(act.id).el) == card(def.id).el then d = d + 20 end
+			if d >= act.hp then return false end
+		end
+	end
+	return true
 end
 -- 相手のバトル場の幻獣が、次の番にこちらへ与えられる一番大きいダメージ（エネルギー+1つまで見る）
 local function threat(B, mine)
@@ -836,6 +881,7 @@ function M.autoPick(B)
 			if not ps or sc > ps then pick, ps = i, sc end
 		end
 	end
+	if pick and M.holdForBig(B, "me", act, estDmg(B, "me", act, card(act.id).atks[pick], def)) then return "end" end
 	if pick then
 		-- ダメージアップのどうぐは、攻撃の直前に
 		for i, id in ipairs(me.hand) do

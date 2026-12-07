@@ -256,10 +256,14 @@ Bt.endTurn(B)
 check(got == before + 10, "end heal " .. before .. "->" .. tostring(got))
 -- 雷鳴の角笛
 B = testBoard()
+while #B.cpu.bench < 2 do -- 乱数で相手のベンチが少ないときは、たす
+	local x = {}; for k, v in pairs(B.cpu.active) do x[k] = v end; x.uid = 9000 + #B.cpu.bench; x.en = {}
+	table.insert(B.cpu.bench, x)
+end
 for _, m in ipairs(B.cpu.bench) do m.hp = 15 end
 B.cpu.bench[1].hp = 10
 table.insert(B.me.hand, "i_horn")
-check(Bt.useItem(B, #B.me.hand), "horn")
+do local ok, why = Bt.useItem(B, #B.me.hand); check(ok, "horn " .. tostring(why) .. " my=" .. tostring(Bt.myTurn(B)) .. " mode=" .. tostring(B.mode)) end
 for k, m in ipairs(B.cpu.bench) do check(m.hp == 10, "horn floor " .. k .. " " .. m.hp) end
 table.insert(B.me.hand, "i_horn")
 check(Bt.itemBlock(B, "me", "i_horn") ~= nil, "horn blocked at 10hp")
@@ -419,3 +423,17 @@ do
 	check(info2.god and not info2.legend, "kirakira pack still works")
 end
 print("OK")
+-- 技を使うと、その技のエネルギーがなくなる
+do
+	local en = { "fire", "water", "fire" }
+	check(Bt.payEnergy(en, { "fire", "any" }) == 2 and #en == 1, "attack uses its energy " .. #en)
+	local B2 = testBoard()
+	local a2 = B2.me.active
+	local atk = D.cards[a2.id].atks[1]
+	a2.en = {}
+	for _, c in ipairs(atk.cost) do table.insert(a2.en, c == "any" and D.cards[a2.id].el or c) end
+	table.insert(a2.en, D.cards[a2.id].el)
+	check(Bt.attack(B2, 1), "attack ok")
+	check(#a2.en == 1 or B2.phase == "over" or B2.me.active ~= a2, "energy left after attack " .. #a2.en)
+	print("energy pay OK")
+end

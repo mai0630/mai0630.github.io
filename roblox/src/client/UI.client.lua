@@ -2028,7 +2028,7 @@ renderBattleSetup = function()
 		stroke(b, (diff == k or k == "legend") and GOLD or LINE, 2)
 		if locked then setEnabled(b, false); if diff == k then diff = "hard" end end
 	end
-	place(label(r, "ルール：エネルギーをつけて技で攻撃！ 相手を1体倒すと1ポイント。先に3ポイントで勝ち。弱点を突くと+20", { TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left }, 16), 0.05, 0.64, 0.9, 0.14)
+	place(label(r, "ルール：エネルギーをつけて技で攻撃！ 技を使うと、その技のエネルギーはなくなるよ。相手を1体倒すと1ポイント。先に3ポイントで勝ち。弱点を突くと+20", { TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left }, 16), 0.05, 0.64, 0.9, 0.14)
 	place(button(r, "⚔️ バトル開始", GOLD, function() startBattle() end, 30), 0.2, 0.8, 0.6, 0.16)
 end
 
