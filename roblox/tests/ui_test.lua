@@ -89,6 +89,22 @@ local function openFlow(startText)
 		assert(not has("1 / 5"), "half swipe keeps pack")
 		-- 最後までなぞる → 開く
 		M.swipe(tapBtn(), 900); noErr("swipe open")
+		STACKS = (STACKS or 0) + 1
+		-- 1枚ずつ見る前の束：長押しして動かすとかたむく（タップでは進まない）、タップでカードへ
+		assert(has("束を横からのぞける"), "stack shown before cards")
+		game:GetService("RunService").Heartbeat:Fire(0.016); noErr("stack frame")
+		local vps = M.find(gui, function(c) return c.ClassName == "ViewportFrame" end)
+		local parts = M.find(vps[#vps], function(c) return c.ClassName == "Part" end)
+		assert(#parts == 5, "5 cards in the stack: " .. #parts)
+		local UIS = game:GetService("UserInputService")
+		local T = Enum.UserInputType.Touch
+		UIS.InputBegan:Fire({ UserInputType = T, Position = { X = 300, Y = 200 } })
+		for k = 1, 5 do UIS.InputChanged:Fire({ UserInputType = T, Position = { X = 300 + 60 * k, Y = 200 - 10 * k } }); game:GetService("RunService").Heartbeat:Fire(0.016) end
+		noErr("stack tilt")
+		M.click(tapBtn()); assert(has("束を横からのぞける") and not has("1 / 5"), "drag does not skip the stack")
+		UIS.InputEnded:Fire({ UserInputType = T, Position = { X = 600, Y = 150 } })
+		M.advance(1); M.click(tapBtn()); noErr("stack -> cards")
+		assert(not has("束を横からのぞける"), "stack gone")
 		assert(has("1 / 5"), "swipe opened pack")
 		-- カードを指でとばして次へ
 		M.swipe(tapBtn(), -600); noErr("fling card")
@@ -102,28 +118,6 @@ local function openFlow(startText)
 	end
 	noErr("reveal")
 	assert(has("ゲットしたカード"), "summary shown")
-	-- 5枚の束（3D）：光る演出が動いて、なぞるとかたむき、タップでめくる、大きく見る
-	if has("束をいろんな角度") then
-		SUM3D = (SUM3D or 0) + 1
-		game:GetService("RunService").Heartbeat:Fire(0.016); noErr("summary3d frame")
-		local vps = M.find(gui, function(c) return c.ClassName == "ViewportFrame" end)
-		local parts = M.find(vps[#vps], function(c) return c.ClassName == "Part" end)
-		assert(#parts == 5, "5 cards in the stack: " .. #parts)
-		assert(has("1 / 5"), "top card info")
-		local touch = M.find(gui, function(c) return c.ClassName == "TextButton" and c.ZIndex == 56 end)[1]
-		-- 長押しして指を動かす（画面全体の入力から追いかける）
-		local UIS = game:GetService("UserInputService")
-		local T = Enum.UserInputType.Touch
-		local card1 = parts[1]
-		UIS.InputBegan:Fire({ UserInputType = T, Position = { X = 100, Y = 100 } })
-		for k = 1, 5 do UIS.InputChanged:Fire({ UserInputType = T, Position = { X = 100 + 60 * k, Y = 100 - 10 * k } }); game:GetService("RunService").Heartbeat:Fire(0.016) end
-		noErr("summary tilt")
-		M.click(touch); assert(has("1 / 5"), "drag does not flip")
-		UIS.InputEnded:Fire({ UserInputType = T, Position = { X = 400, Y = 50 } })
-		M.advance(1); M.click(touch); noErr("flip top")
-		assert(has("2 / 5"), "flipped to next card")
-		assert(not btn("🔍 大きく見る"), "no zoom button")
-	end
 	M.click(btn("とじる"))
 end
 openFlow("無料パックを開ける")
@@ -334,7 +328,7 @@ do
 end
 
 assert(TUT, "tutorial hint shown")
-assert((SUM3D or 0) > 0, "3d summary used")
+assert((STACKS or 0) > 0, "stack shown")
 print("item/field confirms", CONFIRMS or 0, "monster asks", MON_ASK or 0)
 assert((MON_ASK or 0) > 0, "monster play asks first")
 -- ずる対策：画面から「勝った」と送ってもコインは増えない

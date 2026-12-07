@@ -744,18 +744,16 @@ local function revealPack(res, again)
 	local idx, phase = 0, "pack"
 	local bestR = 0
 	for _, id in ipairs(ids) do bestR = math.max(bestR, C.RORDER[D.cards[id].r]) end
-	local shown
+	local shown, stackView
 	local function summary()
+		if stackView then stackView.destroy(); stackView = nil end
 		phase = "done"
 		clear(ov)
 		place(label(ov, "ゲットしたカード", { ZIndex = 51, TextColor3 = GOLD }, 34), 0.3, 0.06, 0.4, 0.08)
 		local h = 0.5
 		local w = cardW(h)
 		local x0 = 0.5 - (w * 5 + 0.015 * 4) / 2
-		local all3d = true
-		for _, id in ipairs(ids) do if not Images.cards[id] then all3d = false end end
-		if all3d and #ids == 5 then DK.summary3d(ov, ids, isKira, isNew)
-		else
+		do
 			for i, id in ipairs(ids) do
 				local cf = place(cardFrame(ov, id, { button = true, mine = true, kira = isKira[i] and true or false }), x0 + (i - 1) * (w + 0.015), 0.18, w, h)
 				cf.ZIndex = 51
@@ -919,7 +917,16 @@ local function revealPack(res, again)
 		elseif res.god then toast("✨ キラキラパック！ 5枚ぜんぶSR以上！ ✨")
 		elseif res.pity then toast("天井！ " .. res.pity .. "確定！") end
 		pk:Destroy(); if halo then halo:Destroy() end
-		phase = "cards"; idx = 1; showCard()
+		-- 1枚ずつ見る前に、5枚の束でドキドキ：横からのぞくと、キラ・SSRのふちが虹色に光る
+		local all3d = #ids == 5
+		for _, id in ipairs(ids) do if not Images.cards[id] then all3d = false end end
+		if all3d then
+			phase = "stack"
+			hint.Text = ""
+			stackView = DK.packStack(ov, ids, isKira)
+		else
+			phase = "cards"; idx = 1; showCard()
+		end
 	end
 	-- 次のカードへ（なぞった方向にカードがとんでいく）
 	local function nextCard(dir)
@@ -983,6 +990,10 @@ local function revealPack(res, again)
 			pk.Position = p0
 		elseif phase == "cards" then
 			nextCard(-1)
+		elseif phase == "stack" and stackView and not stackView.recent() then
+			stackView.destroy(); stackView = nil
+			sfx("flip")
+			phase = "cards"; idx = 1; showCard()
 		end
 	end)
 	local skip = place(button(ov, "スキップ", GRAY, function() if phase ~= "done" then tap:Destroy(); summary() end end, 18), 0.86, 0.04, 0.11, 0.07)
@@ -1076,12 +1087,11 @@ local function oddsModal()
 	close.ZIndex = 52
 end
 
--- パックを開けたあとの5枚：1つの束（たば）にして3Dで見る。正面からは一番上の1枚だけ見える
--- 長押しして指を動かすと束ごとかたむいて、上・下・横から見られる。横から見ると、5枚のふちが重なって見えて
--- キラ・SSRのカードだけ、ふちが虹色のホロに光る（正面からはわからない。かたむけたときのお楽しみ）
--- タップで一番上のカードをめくって後ろへ
-DK.summary3d = function(ov, ids, isKira, isNew)
-	local area = place(make("Frame", { BackgroundTransparency = 1, ZIndex = 51 }, ov), 0.25, 0.12, 0.5, 0.62)
+-- パックを開けた直後、1枚ずつ見る前の「束」：5枚が1つのかたまりで、正面からは一番上の1枚だけ見える
+-- 長押しして指を動かすと束ごとかたむいて、横・上・下からのぞける。キラ・SSRのカードだけ、ふちが虹色のホロに光る
+-- 返り値：{ destroy = 消す, recent = いま指でなぞった後か }（タップで次へ進むのは revealPack 側）
+DK.packStack = function(ov, ids, isKira)
+	local area = place(make("Frame", { BackgroundTransparency = 1, ZIndex = 51 }, ov), 0.2, 0.06, 0.6, 0.72)
 	local fx = Images.fx or {}
 	local H = 10
 	local W = H * 0.72
@@ -1124,18 +1134,8 @@ DK.summary3d = function(ov, ids, isKira, isNew)
 		layers[i] = { card = card, holo = holo, glare = glare, sides = sides, shiny = shiny, kira = kira, ssr = c.r == "SSR", z = (i - 1) * (T + GAP), i = i }
 	end
 	local order = {} for i = 1, n do order[i] = i end -- order[1] が一番上（カメラに一番近い）
-	-- 一番上のカードの名前・NEW・何枚目か
-	local nameL = place(label(ov, "", { ZIndex = 54, TextColor3 = GOLD, TextStrokeTransparency = 0.2 }, 24), 0.25, 0.745, 0.5, 0.05)
-	local function info()
-		local i = order[1]
-		local c = D.cards[ids[i]]
-		nameL.Text = string.format("%d / %d  %s%s%s", i, n, isKira[i] and "🌈 " or "", c.name, isNew[i] and "  🆕" or "")
-		nameL.TextColor3 = isKira[i] and Color3.fromRGB(235, 220, 255) or ((c.r == "SSR") and GOLD or WHITE)
-	end
-	info()
 	-- かたむき
 	local tx, ty, cx, cy, holding = 0, 0, 0, 0, false
-	local touch = make("TextButton", { Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 56 }, area)
 	-- 指の動きは画面全体から直接とる（ボタンの重なりに左右されないように）
 	-- 束の上で押したら追いかけはじめて、指をはなすまで、動かした量だけかたむく
 	local sx, sy, moved, upAt = 0, 0, false, -1
@@ -1174,13 +1174,6 @@ DK.summary3d = function(ov, ids, isKira, isNew)
 		if moved then upAt = os.clock() end
 	end))
 	local drag = { recent = function() return moved and (holding or os.clock() - upAt < 0.4) end }
-	-- タップ：一番上をめくって一番下へ
-	touch.Activated:Connect(function()
-		if drag.recent() then return end
-		sfx("flip")
-		table.insert(order, table.remove(order, 1))
-		info()
-	end)
 	local tan15 = math.tan(math.rad(15))
 	fxReg[area] = function(t) -- area は関数の中で使うので、弱い表から消えない（vp だと消えて止まっていた）
 		local asz = area.AbsoluteSize
@@ -1210,7 +1203,12 @@ DK.summary3d = function(ov, ids, isKira, isNew)
 			end
 		end
 	end
-	place(label(ov, "👆 長押しして指を動かすと、束をいろんな角度から見られるよ ・ タップでめくる", { ZIndex = 52, TextColor3 = MUTED }, 16), 0.15, 0.795, 0.7, 0.035)
+	local hint = place(label(ov, "👆 長押しして指を動かすと、束を横からのぞけるよ。キラやSSRが入っていると、ふちが虹色に光る！", { ZIndex = 52, TextStrokeTransparency = 0.3 }, 22), 0.1, 0.8, 0.8, 0.06)
+	local hint2 = place(label(ov, "タップでカードを見る ▶", { ZIndex = 52, TextColor3 = GOLD }, 22), 0.3, 0.87, 0.4, 0.05)
+	return {
+		destroy = function() area:Destroy(); hint:Destroy(); hint2:Destroy() end,
+		recent = function() return drag.recent() end,
+	}
 end
 
 -- ---------- ホーム ----------
