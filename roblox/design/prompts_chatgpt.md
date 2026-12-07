@@ -157,6 +157,7 @@
 ```
 
 ## 29. パックの絵
+はじまりのパックの絵をいっしょに貼ってから送る（作り直した版）。
 ```
-縦長（2:3）の絵を作って。A shiny trading card booster pack design, vertical foil pack, dark purple and gold color theme, a big crescent moon and golden lightning bolts, silhouettes of a thunder beast and a moon baku, sparkling stars, premium look, no text.
+この画像と同じデザインのパックを、縦長（2:3）で作って。同じ位置に「幻獣覚醒」の金色のロゴと「ORIGINAL CARD GAME」の文字を入れて、「第2弾パック」の部分を「月影と雷鳴パック」にして。色は紫と金にして、三日月と金色の雷を入れて。描く幻獣は、雷の獣ライジュウと、月の獣（バク）と、月のコウモリにして。
 ```

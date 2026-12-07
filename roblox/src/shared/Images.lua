@@ -119,5 +119,5 @@ return {
 	},
 	pack = "rbxassetid://92635847490145",
 	pack2 = "rbxassetid://112985057167183",
-	pack3 = "rbxassetid://138698504101435",
+	pack3 = "rbxassetid://115169146903863",
 }
