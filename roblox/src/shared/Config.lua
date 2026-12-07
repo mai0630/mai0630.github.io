@@ -20,6 +20,10 @@ C.GRANTS = {
 	{ id = "kaito_coin_1", name = "kaito_170307", coins = 3000 },
 	{ id = "kaito_coin_2", name = "kaito_170307", coins = 50000 },
 }
+-- プレゼント：次にプレミアムパックを開けたとき、かならず「伝説のSSRパック」（1人1回だけ）
+C.LEGEND_GIFTS = {
+	{ id = "kaito_legend_1", name = "kaito_170307" },
+}
 C.DECK_MIN_MON = 8 -- 幻獣カード（どうぐ・場所いがい）は8枚以上
 
 C.RATES = {
@@ -142,11 +146,12 @@ end
 
 -- pity = { sr = SR以上が出ていないパック数, ssr = SSRが出ていないパック数 }（書きかえる）
 -- 返り値：カードIDの配列, 情報 { god = true / pity = "SR" / "SSR" }
-function C.openPack(D, rng, kind, pity, pack)
+function C.openPack(D, rng, kind, pity, pack, force)
 	local byR = C.packPool(D, kind, pack)
 	local info = {}
 	local ids
 	local roll = rng()
+	if force == "legend" then roll = 0 end -- プレゼント：かならず伝説のSSRパック
 	if roll < C.SSR_PACK_RATE then
 		ids = {}
 		for i = 1, 5 do ids[i] = pick(rng, byR.SSR) end

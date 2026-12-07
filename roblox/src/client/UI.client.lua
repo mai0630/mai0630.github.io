@@ -745,6 +745,7 @@ local function revealPack(res, again)
 	local bestR = 0
 	for _, id in ipairs(ids) do bestR = math.max(bestR, C.RORDER[D.cards[id].r]) end
 	local shown, stackView
+	local ssrCutin, ssrSeen = nil, {} -- SSR は、はじめて見えた瞬間（束の一番上に来たとき）にカットイン
 	-- まだ見ていないカード（idx から後ろ）を束にして出す
 	local useStack = true
 	for _, id in ipairs(ids) do if not Images.cards[id] then useStack = false end end
@@ -755,6 +756,13 @@ local function revealPack(res, again)
 		phase = "stack"
 		hint.Text = ""
 		stackView = DK.packStack(ov, rest, restK)
+		local c = D.cards[ids[idx]]
+		if c and c.r == "SSR" and not ssrSeen[idx] then
+			ssrSeen[idx] = true
+			phase = "flying"
+			ssrCutin(c)
+			if phase == "flying" then phase = "stack" end
+		end
 	end
 	local function summary()
 		if stackView then stackView.destroy(); stackView = nil end
@@ -782,7 +790,7 @@ local function revealPack(res, again)
 	end
 	local burst
 	-- SSR が出たとき：必殺技のようなカットイン
-	local function ssrCutin(c)
+	ssrCutin = function(c)
 		local col = elColor(c.el or "any")
 		local root = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(0, 0, 0), BackgroundTransparency = 0.15, ZIndex = 70, ClipsDescendants = true }, ov)
 		local band = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(1.6, 0.5), Position = UDim2.fromScale(-0.8, 0.5), Rotation = -8,
@@ -883,11 +891,12 @@ local function revealPack(res, again)
 		local c = D.cards[id]
 		local h = 0.7
 		local kira = isKira[idx] and true or false
-		if c.r == "SSR" then
+		if c.r == "SSR" and not ssrSeen[idx] then
+			ssrSeen[idx] = true
 			phase = "flying"
 			ssrCutin(c)
 			phase = "cards"
-		end
+		elseif c.r == "SSR" then flash(true) end
 		if kira then burst = kiraBurst(ov, 0.5, 0.08 + h / 2) end
 		shown = showcase(id, kira, isNew[idx])
 		hint.Text = idx .. " / " .. #ids .. "　なぞるかタップで次へ"

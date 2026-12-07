@@ -437,3 +437,11 @@ do
 	check(#a2.en == 1 or B2.phase == "over" or B2.me.active ~= a2, "energy left after attack " .. #a2.en)
 	print("energy pay OK")
 end
+-- プレゼント：伝説のSSRパックを必ず出す
+do
+	local ids, info = C.openPack(D, math.random, "premium", { sr = 0, ssr = 0 }, D.packs[1].id, "legend")
+	local all = true
+	for _, id in ipairs(ids) do if D.cards[id].r ~= "SSR" then all = false end end
+	check(all and info.legend, "forced legend pack")
+	print("legend gift OK")
+end
