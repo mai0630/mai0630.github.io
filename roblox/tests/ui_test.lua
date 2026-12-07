@@ -91,7 +91,7 @@ local function openFlow(startText)
 		M.swipe(tapBtn(), 900); noErr("swipe open")
 		STACKS = (STACKS or 0) + 1
 		-- 1枚ずつ見る前の束：長押しして動かすとかたむく（タップでは進まない）、タップでカードへ
-		assert(has("束を横からのぞける"), "stack shown before cards")
+		assert(has("束を横からのぞける") and has("のこり 5枚"), "stack shown before cards")
 		game:GetService("RunService").Heartbeat:Fire(0.016); noErr("stack frame")
 		local vps = M.find(gui, function(c) return c.ClassName == "ViewportFrame" end)
 		local decals = M.find(vps[#vps], function(c) return c.ClassName == "Decal" end)
@@ -110,6 +110,12 @@ local function openFlow(startText)
 		assert(has("1 / 5"), "swipe opened pack")
 		-- カードを指でとばして次へ
 		M.swipe(tapBtn(), -600); noErr("fling card")
+		-- 1枚見たら、のこり4枚の束にもどる（3Dで動かせる）
+		assert(has("のこり 4枚"), "back to the remaining stack")
+		local vps2 = M.find(gui, function(c) return c.ClassName == "ViewportFrame" end)
+		assert(#M.find(vps2[#vps2], function(c) return c.ClassName == "Decal" end) == 4, "4 cards left in the stack")
+		game:GetService("RunService").Heartbeat:Fire(0.016); noErr("stack 4 frame")
+		M.advance(1); M.click(tapBtn()); noErr("stack -> card 2")
 		assert(has("2 / 5"), "fling next card")
 	end
 	for _ = 1, 20 do
@@ -400,9 +406,11 @@ do
 	_G.GENJU_TEST.reveal({ ids = { "star_whale", "panda" }, isNew = { true, false }, kira = {}, kind = "premium", pack = "tsuki" })
 	noErr("reveal start")
 	local tapLayer = M.find(gui, function(c) return c.ClassName == "TextButton" and c.ZIndex == 60 and c.Text == "" end)[1]
-	for _ = 1, 3 do if not has("NEW!") then M.click(tapLayer) end end; noErr("reveal tear")
+	for _ = 1, 4 do if not has("NEW!") then M.advance(1); M.click(tapLayer) end end; noErr("reveal tear")
 	assert(has("NEW!") and has("HP 180") and has("ホシミクジラ"), "showcase SSR new")
 	M.click(tapLayer); noErr("reveal next")
+	assert(has("のこり 1枚"), "last card waits in the stack")
+	M.advance(1); M.click(tapLayer); noErr("reveal last")
 	assert(has("HP 80") or has("HP "), "showcase second")
 	print("pack showcase ok")
 end

@@ -745,6 +745,17 @@ local function revealPack(res, again)
 	local bestR = 0
 	for _, id in ipairs(ids) do bestR = math.max(bestR, C.RORDER[D.cards[id].r]) end
 	local shown, stackView
+	-- まだ見ていないカード（idx から後ろ）を束にして出す
+	local useStack = true
+	for _, id in ipairs(ids) do if not Images.cards[id] then useStack = false end end
+	local function openStack()
+		if stackView then stackView.destroy() end
+		local rest, restK = {}, {}
+		for k = idx, #ids do table.insert(rest, ids[k]); table.insert(restK, isKira[k] or false) end
+		phase = "stack"
+		hint.Text = ""
+		stackView = DK.packStack(ov, rest, restK)
+	end
 	local function summary()
 		if stackView then stackView.destroy(); stackView = nil end
 		phase = "done"
@@ -920,15 +931,8 @@ local function revealPack(res, again)
 		elseif res.pity then toast("天井！ " .. res.pity .. "確定！") end
 		pk:Destroy(); if halo then halo:Destroy() end
 		-- 1枚ずつ見る前に、5枚の束でドキドキ：横からのぞくと、キラ・SSRのふちが虹色に光る
-		local all3d = #ids == 5
-		for _, id in ipairs(ids) do if not Images.cards[id] then all3d = false end end
-		if all3d then
-			phase = "stack"
-			hint.Text = ""
-			stackView = DK.packStack(ov, ids, isKira)
-		else
-			phase = "cards"; idx = 1; showCard()
-		end
+		idx = 1
+		if useStack then openStack() else phase = "cards"; showCard() end
 	end
 	-- 次のカードへ（なぞった方向にカードがとんでいく）
 	local function nextCard(dir)
@@ -943,7 +947,9 @@ local function revealPack(res, again)
 			phase = "cards"
 		end
 		idx = idx + 1
-		if idx > #ids then tap:Destroy(); summary() else showCard() end
+		if idx > #ids then tap:Destroy(); summary()
+		elseif useStack then openStack() -- 1枚見たら、のこりの束にもどる（最後までドキドキ）
+		else showCard() end
 	end
 	local cardBase
 	local drag = dragOn(tap, {
@@ -995,7 +1001,7 @@ local function revealPack(res, again)
 		elseif phase == "stack" and stackView and not stackView.recent() then
 			stackView.destroy(); stackView = nil
 			sfx("flip")
-			phase = "cards"; idx = 1; showCard()
+			phase = "cards"; showCard() -- 束の一番上（idx 枚目）を見る
 		end
 	end)
 	local skip = place(button(ov, "スキップ", GRAY, function() if phase ~= "done" then tap:Destroy(); summary() end end, 18), 0.86, 0.04, 0.11, 0.07)
@@ -1199,7 +1205,7 @@ DK.packStack = function(ov, ids, isKira)
 		cx = cx + (gx - cx) * 0.15; cy = cy + (gy - cy) * 0.15
 		-- 束ぜんたいをまとめて回す（束のまん中を中心に）
 		local depth = (n - 1) * (T + GAP)
-		local rot = CFrame.Angles(-cy * 0.45, cx * 0.55, 0) -- かたむきすぎないように
+		local rot = CFrame.Angles(-cy * 0.65, cx * 0.8, 0)
 		for k, i in ipairs(order) do
 			local L = layers[i]
 			L.z = L.z + (((k - 1) * (T + GAP)) - L.z) * 0.25 -- めくったときは、すっと動く
@@ -1213,7 +1219,7 @@ DK.packStack = function(ov, ids, isKira)
 		end
 	end
 	local hint = place(label(ov, "👆 長押しして指を動かすと、束を横からのぞけるよ。キラやSSRが入っていると、ふちが虹色に光る！", { ZIndex = 52, TextStrokeTransparency = 0.3 }, 22), 0.1, 0.8, 0.8, 0.06)
-	local hint2 = place(label(ov, "タップでカードを見る ▶", { ZIndex = 52, TextColor3 = GOLD }, 22), 0.3, 0.87, 0.4, 0.05)
+	local hint2 = place(label(ov, "のこり " .. n .. "枚 ・ タップでカードを見る ▶", { ZIndex = 52, TextColor3 = GOLD }, 24), 0.25, 0.87, 0.5, 0.05)
 	return {
 		destroy = function() area:Destroy(); hint:Destroy(); hint2:Destroy() end,
 		recent = function() return drag.recent() end,
