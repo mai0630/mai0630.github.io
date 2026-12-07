@@ -339,24 +339,21 @@ local function cardFrame(parent, id, opts)
 			corner(nb, 0.3)
 			place(label(nb, locked and "？？？" or c.name, nil, 18), 0.04, 0.05, 0.92, 0.9)
 		end
-		if opts.battle then
-			-- バトル中は、必殺技（カットイン）があるSR・SSRだけ金色のバッジ
+		do
+			-- N・Rは表示しない（フィルターで分けられる）。必殺技の演出があるSR・SSRだけ金色のバッジ
 			if c.r == "SR" or c.r == "SSR" then
 				local rb = place(label(f, "✨" .. c.r, { BackgroundColor3 = GOLD, TextColor3 = Color3.fromRGB(60, 30, 0), ZIndex = 8 }, 16), 0.03, 0.03, 0.44, 0.11)
 				corner(rb, 0.4)
 				make("UIGradient", { Color = ColorSequence.new(Color3.fromRGB(255, 246, 190), Color3.fromRGB(230, 160, 30)), Rotation = 90 }, rb)
 				make("UIStroke", { Color = WHITE, Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, rb)
 			end
-		else
-			local rb = place(label(f, c.r, { BackgroundColor3 = RCOLOR[c.r], TextColor3 = Color3.fromRGB(30, 20, 40) }, 14), 0.04, 0.03, 0.3, 0.09)
-			corner(rb, 0.4)
 		end
 		if c.from and not locked then
-			local ab = place(label(f, "覚醒", { BackgroundColor3 = GOLD, TextColor3 = Color3.fromRGB(58, 35, 0) }, 14), 0.04, 0.13, 0.3, 0.08)
+			local ab = place(label(f, "覚醒", { BackgroundColor3 = GOLD, TextColor3 = Color3.fromRGB(58, 35, 0) }, 14), 0.04, 0.155, 0.3, 0.08)
 			corner(ab, 0.4)
 		end
 		if c.field and not locked then
-			local fb = place(label(f, "場所", { BackgroundColor3 = Color3.fromRGB(70, 170, 110), TextColor3 = WHITE }, 14), 0.04, 0.13, 0.3, 0.08)
+			local fb = place(label(f, "場所", { BackgroundColor3 = Color3.fromRGB(70, 170, 110), TextColor3 = WHITE }, 14), 0.04, 0.155, 0.3, 0.08)
 			corner(fb, 0.4)
 		end
 		if not c.item and not c.field and not opts.noHp then
