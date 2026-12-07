@@ -75,6 +75,7 @@ local function newInst(cls)
 	M.created = M.created + 1
 	local o = { _p = { ClassName = cls, Name = cls }, _children = {}, _attr = {}, Activated = Signal(), InputBegan = Signal() }
 	o._p.AbsoluteSize = Vector2.new(800, 450)
+	o._p.AbsolutePosition = Vector2.new(0, 0)
 	return setmetatable(o, Inst)
 end
 Inst.__index = function(o, k)
@@ -100,6 +101,7 @@ local function svc(name) local s = services[name]; if not s then s = newInst(nam
 game = { GetService = function(_, n) return svc(n) end, BindToClose = function() end }
 local UIS = svc("UserInputService")
 UIS.InputChanged = Signal(); UIS.InputEnded = Signal()
+svc("GuiService").GetGuiInset = function() return Vector2.new(0, 36), Vector2.new(0, 0) end
 -- 指でなぞる（btn を押して dx, dy 動かして離す）
 function M.swipe(btn, dx, dy, steps)
 	local T = Enum.UserInputType.Touch

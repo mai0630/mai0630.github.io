@@ -1136,14 +1136,44 @@ DK.summary3d = function(ov, ids, isKira, isNew)
 	-- かたむき
 	local tx, ty, cx, cy, holding = 0, 0, 0, 0, false
 	local touch = make("TextButton", { Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 56 }, area)
-	local drag = dragOn(touch, {
-		start = function() holding = true end,
-		move = function(dx, dy)
-			local wpx = math.max(160, area.AbsoluteSize.X * 0.35)
-			tx = math.max(-1, math.min(1, dx / wpx)); ty = math.max(-1, math.min(1, dy / wpx))
-		end,
-		stop = function() holding = false; tx, ty = 0, 0 end,
-	})
+	-- 指の動きは画面全体から直接とる（ボタンの重なりに左右されないように）
+	-- 束の上で押したら追いかけはじめて、指をはなすまで、動かした量だけかたむく
+	local sx, sy, moved, upAt = 0, 0, false, -1
+	local conns = {}
+	local function isPress(i) return i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch end
+	local function inArea(pos)
+		local inset = game:GetService("GuiService"):GetGuiInset()
+		local ap, as = area.AbsolutePosition, area.AbsoluteSize
+		for _, y in ipairs({ pos.Y, pos.Y + inset.Y }) do
+			if pos.X >= ap.X and pos.X <= ap.X + as.X and y >= ap.Y and y <= ap.Y + as.Y then return true end
+		end
+		return false
+	end
+	local function alive()
+		if area.Parent then return true end
+		for _, c in ipairs(conns) do c:Disconnect() end
+		return false
+	end
+	table.insert(conns, UserInputService.InputBegan:Connect(function(i)
+		if not alive() or not isPress(i) or holding then return end
+		if not inArea(i.Position) then return end
+		holding, moved = true, false
+		sx, sy = i.Position.X, i.Position.Y
+	end))
+	table.insert(conns, UserInputService.InputChanged:Connect(function(i)
+		if not alive() or not holding then return end
+		if i.UserInputType ~= Enum.UserInputType.MouseMovement and i.UserInputType ~= Enum.UserInputType.Touch then return end
+		local dx, dy = i.Position.X - sx, i.Position.Y - sy
+		if math.abs(dx) + math.abs(dy) > 12 then moved = true end
+		local wpx = math.max(120, area.AbsoluteSize.X * 0.3)
+		tx = math.max(-1, math.min(1, dx / wpx)); ty = math.max(-1, math.min(1, dy / wpx))
+	end))
+	table.insert(conns, UserInputService.InputEnded:Connect(function(i)
+		if not alive() or not holding or not isPress(i) then return end
+		holding = false; tx, ty = 0, 0
+		if moved then upAt = os.clock() end
+	end))
+	local drag = { recent = function() return moved and (holding or os.clock() - upAt < 0.4) end }
 	-- タップ：一番上をめくって一番下へ
 	touch.Activated:Connect(function()
 		if drag.recent() then return end
@@ -1158,7 +1188,7 @@ DK.summary3d = function(ov, ids, isKira, isNew)
 		local dist = math.max((H / 2 + 1.6) / tan15, (W / 2 + 1.6) / (tan15 * aspect))
 		cam.CFrame = CFrame.new(Vector3.new(0, 0, -dist), Vector3.new(0, 0, 0))
 		local gx, gy = tx, ty
-		if not holding then gx, gy = math.sin(t * 0.8) * 0.18, math.cos(t * 0.6) * 0.12 end -- さわっていない時はゆらゆら
+		if not holding then gx, gy = math.sin(t * 0.7) * 0.35, math.cos(t * 0.5) * 0.18 end -- さわっていない時もゆらゆら（3Dだとわかるくらい）
 		cx = cx + (gx - cx) * 0.15; cy = cy + (gy - cy) * 0.15
 		-- 束ぜんたいをまとめて回す（束のまん中を中心に）
 		local depth = (n - 1) * (T + GAP)

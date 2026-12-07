@@ -111,7 +111,15 @@ local function openFlow(startText)
 		assert(#parts == 5, "5 cards in the stack: " .. #parts)
 		assert(has("1 / 5"), "top card info")
 		local touch = M.find(gui, function(c) return c.ClassName == "TextButton" and c.ZIndex == 56 end)[1]
-		M.swipe(touch, 300); game:GetService("RunService").Heartbeat:Fire(0.016); noErr("summary tilt")
+		-- 長押しして指を動かす（画面全体の入力から追いかける）
+		local UIS = game:GetService("UserInputService")
+		local T = Enum.UserInputType.Touch
+		local card1 = parts[1]
+		UIS.InputBegan:Fire({ UserInputType = T, Position = { X = 100, Y = 100 } })
+		for k = 1, 5 do UIS.InputChanged:Fire({ UserInputType = T, Position = { X = 100 + 60 * k, Y = 100 - 10 * k } }); game:GetService("RunService").Heartbeat:Fire(0.016) end
+		noErr("summary tilt")
+		M.click(touch); assert(has("1 / 5"), "drag does not flip")
+		UIS.InputEnded:Fire({ UserInputType = T, Position = { X = 400, Y = 50 } })
 		M.advance(1); M.click(touch); noErr("flip top")
 		assert(has("2 / 5"), "flipped to next card")
 		assert(not btn("🔍 大きく見る"), "no zoom button")
