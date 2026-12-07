@@ -1099,7 +1099,7 @@ end
 -- 長押しして指を動かすと束ごとかたむいて、横・上・下からのぞける。キラ・SSRのカードだけ、ふちが虹色のホロに光る
 -- 返り値：{ destroy = 消す, recent = いま指でなぞった後か }（タップで次へ進むのは revealPack 側）
 DK.packStack = function(ov, ids, isKira)
-	local area = place(make("Frame", { BackgroundTransparency = 1, ZIndex = 51 }, ov), 0.2, 0.06, 0.6, 0.72)
+	local area = place(make("Frame", { BackgroundTransparency = 1, ZIndex = 51 }, ov), 0.1, 0.01, 0.8, 0.79)
 	local fx = Images.fx or {}
 	local H = 10
 	local W = H * 0.72
@@ -1198,7 +1198,7 @@ DK.packStack = function(ov, ids, isKira)
 	fxReg[area] = function(t) -- area は関数の中で使うので、弱い表から消えない（vp だと消えて止まっていた）
 		local asz = area.AbsoluteSize
 		local aspect = (asz.Y > 0) and (asz.X / asz.Y) or 0.8
-		local dist = math.max((H / 2 + 1.6) / tan15, (W / 2 + 1.6) / (tan15 * aspect))
+		local dist = math.max((H / 2 + 0.9) / tan15, (W / 2 + 0.9) / (tan15 * aspect)) -- 束を大きく（かたむいても切れないくらいの余白）
 		cam.CFrame = CFrame.new(Vector3.new(0, 0, -dist), Vector3.new(0, 0, 0))
 		local gx, gy = tx, ty
 		if not holding then gx, gy = math.sin(t * 0.7) * 0.3, math.cos(t * 0.5) * 0.15 end -- さわっていない時もゆらゆら
