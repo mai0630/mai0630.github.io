@@ -616,6 +616,35 @@ local function packName(pack)
 	for _, k in ipairs(D.packs) do if k.id == pack then return k.n end end
 	return "幻獣覚醒パック"
 end
+-- プレミアムパックの後光：うしろで回る光の筋と、ぼんやり光る輪とキラキラ
+-- parent の中の (x, y, w, h) のパックのうしろに置く
+function PREM_IMG.halo(parent, x, y, w, h, z)
+	local root = make("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(x + w / 2, y + h / 2), Size = UDim2.fromScale(w * 1.9, h * 1.5), ZIndex = z or 1 }, parent)
+	make("UIAspectRatioConstraint", { AspectRatio = 1 }, root)
+	-- やわらかい光の輪（外ほどうすく）
+	for k = 1, 4 do
+		local r = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.35 + k * 0.15, 0.35 + k * 0.15),
+			BackgroundColor3 = Color3.fromRGB(255, 220, 120), BackgroundTransparency = 0.6 + k * 0.08, BorderSizePixel = 0, ZIndex = z or 1 }, root)
+		corner(r, 1)
+	end
+	-- 回る光の筋
+	local spin = make("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), ZIndex = z or 1 }, root)
+	for k = 0, 11 do
+		local ray = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.07, 1), Rotation = k * 15,
+			BackgroundColor3 = Color3.fromRGB(255, 236, 170), BorderSizePixel = 0, ZIndex = z or 1 }, spin)
+		make("UIGradient", { Rotation = 90, Transparency = nseq({ { 0, 1 }, { 0.3, 0.55 }, { 0.5, 0.25 }, { 0.7, 0.55 }, { 1, 1 } }) }, ray)
+	end
+	fxReg[spin] = function(t) spin.Rotation = (t * 12) % 360 end
+	-- キラキラ
+	for k = 1, 8 do
+		local sp = make("TextLabel", { BackgroundTransparency = 1, Text = "✦", TextScaled = true, Font = FONT, TextColor3 = Color3.fromRGB(255, 245, 200), AnchorPoint = Vector2.new(0.5, 0.5),
+			Size = UDim2.fromScale(0.06, 0.06), ZIndex = z or 1 }, root)
+		local a, rr, ph = k * 0.785, 0.32 + (k % 3) * 0.05, k * 0.9
+		sp.Position = UDim2.fromScale(0.5 + rr * math.cos(a), 0.5 + rr * math.sin(a))
+		fxReg[sp] = function(t) sp.TextTransparency = 0.2 + 0.8 * math.abs(math.sin(t * 1.7 + ph)) end
+	end
+	return root
+end
 local function packImage(parent, kind, pack)
 	local pid = Images[PREM_IMG[pack or "base"] or "pack2"]
 	local id = (kind == "premium") and pid or Images[PACK_IMG[pack or "base"] or "pack"]
@@ -675,6 +704,7 @@ local function revealPack(res, again)
 	local TOP = 0.12 -- 切り取る部分（上 12%）
 	local pk = make("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.1), Size = UDim2.fromScale(0.3, 0.64), ZIndex = 51 }, ov)
 	make("UIAspectRatioConstraint", { AspectRatio = PACK_ASPECT[imgKey] or 0.8, AspectType = Enum.AspectType.FitWithinMaxSize }, pk)
+	local halo = (res.kind == "premium") and PREM_IMG.halo(ov, 0.35, 0.1, 0.3, 0.64, 50) or nil
 	local function part(y0, y1)
 		-- CanvasGroup は回転しても はみ出した部分をきちんと切る（Frame だと回転中に絵ぜんぶが見えてしまう）
 		local clip = make("CanvasGroup", { BackgroundTransparency = 1, ClipsDescendants = true, Position = UDim2.fromScale(0, y0), Size = UDim2.fromScale(1, y1 - y0), ZIndex = 51 }, pk)
@@ -874,7 +904,8 @@ local function revealPack(res, again)
 		task.wait(0.3)
 		if res.god then toast("✨ キラキラパック！ 5枚ぜんぶSR以上！ ✨")
 		elseif res.pity then toast("天井！ " .. res.pity .. "確定！") end
-		pk:Destroy(); phase = "cards"; idx = 1; showCard()
+		pk:Destroy(); if halo then halo:Destroy() end
+		phase = "cards"; idx = 1; showCard()
 	end
 	-- 次のカードへ（なぞった方向にカードがとんでいく）
 	local function nextCard(dir)
@@ -1056,7 +1087,8 @@ renderHome = function()
 	local ob = place(button(right, "📊 確率", PANEL, oddsModal, 18), 0.36, 0.02, 0.2, 0.07)
 	stroke(ob)
 	place(packImage(right, "normal", selPack), 0.15, 0.1, 0.22, 0.38)
-	place(packImage(right, "premium", selPack), 0.63, 0.1, 0.22, 0.38)
+	PREM_IMG.halo(right, 0.63, 0.1, 0.22, 0.38, 1)
+	local pim = place(packImage(right, "premium", selPack), 0.63, 0.1, 0.22, 0.38); pim.ZIndex = 2
 	local b1 = place(button(right, "🎴 " .. packName(selPack) .. "　💰" .. C.PRICE.normal, PURPLE, function() openPackFlow("buyPack", "normal") end, 22), 0.04, 0.5, 0.44, 0.12)
 	local b2 = place(button(right, "👑 プレミアム　💰" .. C.PRICE.premium, RED, function() openPackFlow("buyPack", "premium") end, 22), 0.52, 0.5, 0.44, 0.12)
 	setEnabled(b1, P.coins >= C.PRICE.normal); setEnabled(b2, P.coins >= C.PRICE.premium)

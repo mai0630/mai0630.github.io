@@ -348,7 +348,7 @@ print("sounds played", #M.played)
 assert(#M.played > 20, "sounds")
 -- パックの演出：SSR のカットイン・NEW の札・大きなレア度/HP
 do
-	_G.GENJU_TEST.reveal({ ids = { "star_whale", "panda" }, isNew = { true, false }, kira = {}, kind = "normal", pack = "base" })
+	_G.GENJU_TEST.reveal({ ids = { "star_whale", "panda" }, isNew = { true, false }, kira = {}, kind = "premium", pack = "tsuki" })
 	noErr("reveal start")
 	local tapLayer = M.find(gui, function(c) return c.ClassName == "TextButton" and c.ZIndex == 60 and c.Text == "" end)[1]
 	for _ = 1, 3 do if not has("NEW!") then M.click(tapLayer) end end; noErr("reveal tear")
