@@ -115,13 +115,14 @@ local function addCards(p, ids)
 	return isNew
 end
 
-local function openPack(player, p, kind)
-	local ids, info = C.openPack(D, rng, kind, p.pity)
+local function openPack(player, p, kind, pack)
+	if kind == "premium" or not C.validPack(D, pack) then pack = nil end
+	local ids, info = C.openPack(D, rng, kind, p.pity, pack)
 	local isNew = addCards(p, ids)
 	p.stats.packs = (p.stats.packs or 0) + 1
 	p.daily.packs = (p.daily.packs or 0) + 1
 	dirty[player] = true
-	return { ids = ids, isNew = isNew, kind = kind, god = info.god, pity = info.pity }
+	return { ids = ids, isNew = isNew, kind = kind, pack = pack, god = info.god, pity = info.pity }
 end
 
 local actions = {}
@@ -159,20 +160,20 @@ function actions.saveDeck(player, p, deck)
 	return { ok = true }
 end
 
-function actions.freePack(player, p)
+function actions.freePack(player, p, pack)
 	local c = charges(p)
 	if c < 1 then return { err = "パックはまだ回復中です" } end
 	if c >= C.PACK_MAX then p.packBase = os.time() - C.PACK_INTERVAL * (C.PACK_MAX - 1)
 	else p.packBase = p.packBase + C.PACK_INTERVAL end
-	return openPack(player, p, "normal")
+	return openPack(player, p, "normal", C.validPack(D, pack) and pack or "base")
 end
 
-function actions.buyPack(player, p, kind)
+function actions.buyPack(player, p, kind, pack)
 	local price = C.PRICE[kind]
 	if not price then return { err = "?" } end
 	if p.coins < price then return { err = "コインが足りません" } end
 	p.coins = p.coins - price
-	return openPack(player, p, kind)
+	return openPack(player, p, kind, C.validPack(D, pack) and pack or "base")
 end
 
 function actions.sellDupes(player, p)
@@ -222,7 +223,7 @@ local function snapshot(B, viewer)
 	for uid in pairs(B.koUids or {}) do table.insert(ko, uid) end
 	local pops = {}
 	for i, p in ipairs(B.pops) do pops[i] = { uid = p.uid, text = p.text, heal = p.heal } end
-	return { d = B.d, pvp = B.pvp, turn = B.turn, cur = cur, phase = B.phase, mode = mode, busy = B.busy, log = log,
+	return { d = B.d, pvp = B.pvp, field = B.field, turn = B.turn, cur = cur, phase = B.phase, mode = mode, busy = B.busy, log = log,
 		result = result, pops = pops, ko = ko, attacker = B.attacker, flash = B.flash, kos = kos,
 		readyMe = B.ready and B.ready[viewer] or nil, readyOpp = B.ready and B.ready[Battle.otherView(viewer)] or nil,
 		me = sideSnap(me, true), cpu = sideSnap(op, false) }
@@ -345,6 +346,10 @@ acts.swap = function(B, i, bidx)
 end
 acts.attack = function(B, i) Battle.attack(B, i) end
 acts["end"] = function(B) Battle.endTurn(B) end
+acts.field = function(B, i)
+	local id = B.me.hand[i]
+	if id and D.cards[id].field then Battle.playField(B, i) end
+end
 acts.surrender = function(B, _, _, v) Battle.surrender(B); B.quitBy = v end
 
 -- pl の向きにして fn を動かす（対人戦の2人目は盤面を入れかえる）

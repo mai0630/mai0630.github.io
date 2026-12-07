@@ -154,7 +154,7 @@ local function cardFrame(parent, id, opts)
 			ImageColor3 = locked and Color3.fromRGB(0, 0, 0) or WHITE, ImageTransparency = locked and 0.3 or 0 }, f), 0.07)
 	else
 		f.BackgroundColor3 = locked and Color3.fromRGB(30, 26, 50) or elColor(c.el or "any"):Lerp(Color3.fromRGB(20, 12, 50), 0.55)
-		place(label(f, locked and "？" or (c.item and "🎒" or ICON[c.el]), nil, 60), 0, 0.18, 1, 0.45)
+		place(label(f, locked and "？" or (c.item and "🎒" or (c.field and "🏞️") or ICON[c.el]), nil, 60), 0, 0.18, 1, 0.45)
 	end
 	if not opts.noText then
 		local nb = place(make("Frame", { BackgroundColor3 = Color3.fromRGB(0, 0, 0), BackgroundTransparency = 0.35, BorderSizePixel = 0 }, f), 0, 0.8, 1, 0.2)
@@ -166,7 +166,11 @@ local function cardFrame(parent, id, opts)
 			local ab = place(label(f, "覚醒", { BackgroundColor3 = GOLD, TextColor3 = Color3.fromRGB(58, 35, 0) }, 14), 0.04, 0.13, 0.3, 0.08)
 			corner(ab, 0.4)
 		end
-		if not c.item and not opts.noHp then
+		if c.field and not locked then
+			local fb = place(label(f, "場所", { BackgroundColor3 = Color3.fromRGB(70, 170, 110), TextColor3 = WHITE }, 14), 0.04, 0.13, 0.3, 0.08)
+			corner(fb, 0.4)
+		end
+		if not c.item and not c.field and not opts.noHp then
 			place(label(f, "HP" .. c.hp, { TextXAlignment = Enum.TextXAlignment.Right, TextStrokeTransparency = 0.3 }, 14), 0.5, 0.03, 0.46, 0.09)
 		end
 	end
@@ -194,6 +198,10 @@ local function showDetail(id)
 		line("どうぐカード", 0.06, MUTED)
 		line("🎒 " .. (c.itemText or ""), 0.16)
 		line("自分の番に手札から使えます。使ったらなくなります。", 0.1, MUTED)
+	elseif c.field then
+		line("場所カード", 0.06, MUTED)
+		line("🏞️ " .. (c.itemText or ""), 0.16)
+		line("自分の番に手札から出せます。場所は1つだけで、新しい場所を出すと入れかわります。", 0.12, MUTED)
 	else
 		line(ICON[c.el] .. C.EL[c.el].n .. "属性 ・ HP " .. c.hp, 0.07, MUTED)
 		if c.from then line("✨ " .. D.cards[c.from].name .. "に重ねて覚醒（ダメージとエネルギーは引きつぐ）", 0.09, GOLD) end
@@ -253,12 +261,17 @@ end
 
 -- ---------- パック開封 ----------
 local openPackFlow
-local function packImage(parent, kind)
-	local id = (kind == "premium") and Images.pack2 or Images.pack
+local PACK_IMG = { base = "pack", tsuki = "pack3" }
+local function packName(pack)
+	for _, k in ipairs(D.packs) do if k.id == pack then return k.n end end
+	return "幻獣覚醒パック"
+end
+local function packImage(parent, kind, pack)
+	local id = (kind == "premium") and Images.pack2 or Images[PACK_IMG[pack or "base"] or "pack"]
 	if id then return make("ImageLabel", { BackgroundTransparency = 1, Image = id, ScaleType = Enum.ScaleType.Fit }, parent) end
 	local f = make("Frame", { BackgroundColor3 = (kind == "premium") and Color3.fromRGB(160, 40, 90) or PURPLE }, parent)
 	corner(f, 0.08); stroke(f, GOLD, 3)
-	place(label(f, (kind == "premium") and "👑\nプレミアム\nパック" or "🎴\n幻獣覚醒\nパック", nil, 40), 0.05, 0.1, 0.9, 0.8)
+	place(label(f, (kind == "premium") and "👑\nプレミアム\nパック" or "🎴\n" .. packName(pack), nil, 40), 0.05, 0.1, 0.9, 0.8)
 	return f
 end
 
@@ -266,7 +279,7 @@ local function revealPack(res, again)
 	local ov = openOverlay()
 	local ids, isNew = res.ids, res.isNew
 	-- 1) パックをタップして開ける
-	local pk = place(packImage(ov, res.kind), 0.38, 0.12, 0.24, 0.62); pk.ZIndex = 51
+	local pk = place(packImage(ov, res.kind, res.pack), 0.38, 0.12, 0.24, 0.62); pk.ZIndex = 51
 	local hint = place(label(ov, "タップして開ける！", { ZIndex = 52 }, 30), 0.3, 0.78, 0.4, 0.08)
 	local tap = make("TextButton", { Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 60 }, ov)
 	local idx, phase = 0, "pack"
@@ -330,8 +343,12 @@ local function revealPack(res, again)
 	skip.ZIndex = 61
 end
 
+local selPack = D.packs[#D.packs].id -- いちばん新しいパックを最初に選んでおく
 openPackFlow = function(action, kind)
-	local res = call(action, kind)
+	local res
+	if action == "freePack" then res = call(action, selPack)
+	elseif action == "buyPack" then res = call(action, kind, selPack)
+	else res = call(action, kind) end
 	if not res or not res.ids then return end
 	refreshTop()
 	local again
@@ -346,14 +363,18 @@ local timerL, freeBtn, tickTimer
 renderHome = function()
 	clear(homePage)
 	local left = panel(homePage, 0, 0, 0.42, 1)
-	local pk = place(packImage(left, "normal"), 0.25, 0.04, 0.5, 0.6)
+	for i, k in ipairs(D.packs) do
+		local b = place(button(left, k.n, (selPack == k.id) and PURPLE or PANEL, function() selPack = k.id; renderHome() end, 18), 0.03 + (i - 1) * 0.48, 0.02, 0.46, 0.08)
+		stroke(b, (selPack == k.id) and GOLD or LINE, (selPack == k.id) and 2 or 1)
+	end
+	local pk = place(packImage(left, "normal", selPack), 0.27, 0.12, 0.46, 0.52)
 	timerL = place(label(left, "", { TextColor3 = MUTED }, 22), 0.05, 0.66, 0.9, 0.08)
 	freeBtn = place(button(left, "", GOLD, function() openPackFlow("freePack") end, 28), 0.15, 0.77, 0.7, 0.16)
 	local right = panel(homePage, 0.44, 0, 0.56, 1)
 	place(label(right, "ショップ", { TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left }, 30), 0.04, 0.02, 0.5, 0.08)
-	place(packImage(right, "normal"), 0.15, 0.1, 0.22, 0.38)
+	place(packImage(right, "normal", selPack), 0.15, 0.1, 0.22, 0.38)
 	place(packImage(right, "premium"), 0.63, 0.1, 0.22, 0.38)
-	local b1 = place(button(right, "🎴 通常パック　💰" .. C.PRICE.normal, PURPLE, function() openPackFlow("buyPack", "normal") end, 22), 0.04, 0.5, 0.44, 0.12)
+	local b1 = place(button(right, "🎴 " .. packName(selPack) .. "　💰" .. C.PRICE.normal, PURPLE, function() openPackFlow("buyPack", "normal") end, 22), 0.04, 0.5, 0.44, 0.12)
 	local b2 = place(button(right, "👑 プレミアム　💰" .. C.PRICE.premium, RED, function() openPackFlow("buyPack", "premium") end, 22), 0.52, 0.5, 0.44, 0.12)
 	setEnabled(b1, P.coins >= C.PRICE.normal); setEnabled(b2, P.coins >= C.PRICE.premium)
 	if (P.tickets and P.tickets.prem or 0) > 0 then
@@ -363,7 +384,7 @@ renderHome = function()
 	place(label(right, string.format("天井：SR以上確定まであと%dパック ・ SSR確定まであと%dパック", C.PITY_SR - (pt.sr or 0), C.PITY_SSR - (pt.ssr or 0)), { TextColor3 = GOLD }, 18), 0.04, 0.63, 0.92, 0.07)
 	local st = P.stats or {}
 	place(label(right, string.format("図鑑 %d/%d ・ バトル勝利 %d ・ 開けたパック %d", kinds(), #D.list, st.wins or 0, st.packs or 0), nil, 20), 0.04, 0.71, 0.92, 0.07)
-	place(label(right, "無料パックは12時間ごとに1つ（最大2つ）。バトルで勝つとコイン（初級30・中級50・上級80、その日はじめての勝利は+50）。カードが20枚そろうと「おまかせデッキ」で戦えます", { TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top }, 16), 0.04, 0.8, 0.92, 0.18)
+	place(label(right, "左上でパックを選べます。プレミアムパックはどのパックのカードも出ます。無料パックは12時間ごとに1つ（最大2つ）。バトルで勝つとコイン（初級30・中級50・上級80、その日はじめての勝利は+50）。カードが20枚そろうと「おまかせデッキ」で戦えます", { TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top }, 16), 0.04, 0.8, 0.92, 0.18)
 	refreshTop()
 	tickTimer()
 end
@@ -380,17 +401,27 @@ tickTimer = function()
 end
 
 -- ---------- 図鑑 ----------
-local bookFilter = "all"
-local FILTERS = { { "all", "すべて" }, { "SSR", "SSR" }, { "SR", "SR" }, { "R", "R" }, { "N", "N" }, { "awk", "覚醒" }, { "item", "どうぐ" } }
+local bookFilter, bookPack = "all", "all"
+local FILTERS = { { "all", "すべて" }, { "SSR", "SSR" }, { "SR", "SR" }, { "R", "R" }, { "N", "N" }, { "awk", "覚醒" }, { "item", "どうぐ・場所" } }
 renderBook = function()
 	clear(bookPage)
-	place(label(bookPage, string.format("図鑑　%d / %d", kinds(), #D.list), { TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = GOLD }, 30), 0, 0, 0.3, 0.09)
+	local have, total = 0, 0
+	for _, c in ipairs(D.list) do
+		if bookPack == "all" or c.pk == bookPack then total = total + 1; if owned(c.id) > 0 then have = have + 1 end end
+	end
+	place(label(bookPage, string.format("図鑑　%d / %d", have, total), { TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = GOLD }, 30), 0, 0, 0.3, 0.09)
+	local tabs = { { "all", "ぜんぶ" } }
+	for _, k in ipairs(D.packs) do table.insert(tabs, { k.id, k.n }) end
+	for i, t in ipairs(tabs) do
+		local b = place(button(bookPage, t[2], (bookPack == t[1]) and GOLD or PANEL, function() bookPack = t[1]; renderBook() end, 18), (i - 1) * 0.2, 0.1, 0.19, 0.07)
+		stroke(b)
+	end
 	for i, f in ipairs(FILTERS) do
 		local b = place(button(bookPage, f[2], (bookFilter == f[1]) and PURPLE or PANEL, function() bookFilter = f[1]; renderBook() end, 18), 0.32 + (i - 1) * 0.097, 0.005, 0.09, 0.08)
 		stroke(b)
 	end
 	local sf = place(make("ScrollingFrame", { BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 6, AutomaticCanvasSize = Enum.AutomaticSize.Y,
-		CanvasSize = UDim2.new(0, 0, 0, 0), ScrollingDirection = Enum.ScrollingDirection.Y }, bookPage), 0, 0.11, 1, 0.89)
+		CanvasSize = UDim2.new(0, 0, 0, 0), ScrollingDirection = Enum.ScrollingDirection.Y }, bookPage), 0, 0.19, 1, 0.81)
 	local grid = make("UIGridLayout", { SortOrder = Enum.SortOrder.LayoutOrder, CellPadding = UDim2.fromOffset(8, 8) }, sf)
 	local function fit()
 		local w = sf.AbsoluteSize.X - 14
@@ -401,7 +432,7 @@ renderBook = function()
 	sf:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 	for _, c in ipairs(D.list) do
 		local f = bookFilter
-		local ok = f == "all" or c.r == f or (f == "awk" and c.from) or (f == "item" and c.item)
+		local ok = (f == "all" or c.r == f or (f == "awk" and c.from) or (f == "item" and (c.item or c.field))) and (bookPack == "all" or c.pk == bookPack)
 		if ok then
 			local locked = owned(c.id) == 0
 			local cf = cardFrame(sf, c.id, { button = true, locked = locked })
@@ -574,7 +605,7 @@ renderDeck = function()
 	local any = false
 	for _, c in ipairs(D.list) do
 		local f = deckFilter
-		local ok = owned(c.id) > 0 and (f == "all" or (f == "mon" and C.isBasic(D, c.id)) or (f == "awk" and c.from) or (f == "item" and c.item))
+		local ok = owned(c.id) > 0 and (f == "all" or (f == "mon" and C.isBasic(D, c.id)) or (f == "awk" and c.from) or (f == "item" and (c.item or c.field)))
 		if ok then
 			any = true
 			local cf = cardFrame(sf, c.id, { button = true })
@@ -1127,6 +1158,12 @@ renderBattle = function()
 		end
 	end
 	sideInfo(me, 0.01, 0.66, 0.19, 0.17, false)
+	-- 場所カード
+	if B.field and D.cards[B.field] then
+		local fc = D.cards[B.field]
+		local fb = place(button(arena, "🏞️ " .. fc.name, Color3.fromRGB(40, 110, 80), function() showDetail(B.field) end, 18), 0.205, 0.405, 0.17, 0.06)
+		fb.ZIndex = 22; stroke(fb, GOLD, 2)
+	end
 	-- ログ
 	local lg = panel(arena, 0.01, 0.21, 0.19, 0.43); lg.ZIndex = 21
 	place(label(lg, ((B.phase == "play") and ("ターン" .. B.turn .. "  " .. (B.cur == "me" and "あなた" or "相手") .. "\n") or "") .. (B.log or ""), { ZIndex = 22, TextYAlignment = Enum.TextYAlignment.Top, TextXAlignment = Enum.TextXAlignment.Left }, 20), 0.06, 0.04, 0.88, 0.92)
@@ -1192,13 +1229,20 @@ renderBattle = function()
 		cf.LayoutOrder = i
 		cf.ZIndex = 22
 		local can = false
-		if c.item then can = myTurn and not B.mode and Battle.itemBlock(B, "me", id) == nil
+		if c.field then can = myTurn and not B.mode and Battle.fieldBlock(B, id) == nil
+		elseif c.item then can = myTurn and not B.mode and Battle.itemBlock(B, "me", id) == nil
 		elseif c.from then can = myTurn and not B.mode and #Battle.awakenTargets(B, "me", id) > 0
 		else can = Battle.canPlay(B) and not B.readyMe end
 		if can then local s = cf:FindFirstChildOfClass("UIStroke"); if s then s.Color = GOLD; s.Thickness = 3 end end
 		cf.Activated:Connect(function()
 			if acting or B.phase == "over" then return end
-			if c.item then
+			if c.field then
+				if B.phase == "setup" then toast("場所カードはバトルが始まってから出せます"); return end
+				if not myTurn or B.mode then if not B.mode then showDetail(id) end return end
+				local why = Battle.fieldBlock(B, id)
+				if why then toast(c.name .. "：" .. why); return end
+				sfx("flip"); send("field", i)
+			elseif c.item then
 				if B.phase == "setup" then toast("どうぐはバトルが始まってから使えます"); return end
 				if not myTurn or B.mode then if not B.mode then showDetail(id) end return end
 				local why = Battle.itemBlock(B, "me", id)

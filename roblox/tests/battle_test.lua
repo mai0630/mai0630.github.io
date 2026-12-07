@@ -198,4 +198,127 @@ for _, q in ipairs(C.QUESTS) do
 	if q.id == "q_win5" or q.id == "q_mid" or q.id == "d_pack" then check(st == "ready", q.id .. " ready") end
 	if q.id == "q_win20" then check(st == "doing", "win20 doing") end
 end
+-- ---------- 月影と雷鳴パック ----------
+-- パックごとに出るカードが分かれている
+for _ = 1, 500 do
+	for _, id in ipairs(C.drawPack(D, rng, "normal", "tsuki")) do check(D.cards[id].pk == "tsuki", "tsuki pack " .. id) end
+	for _, id in ipairs(C.drawPack(D, rng, "normal", "base")) do check(D.cards[id].pk == "base", "base pack " .. id) end
+end
+local seen = {}
+for _ = 1, 3000 do
+	local ids = C.openPack(D, rng, "premium", {}, nil)
+	for _, id in ipairs(ids) do seen[D.cards[id].pk] = true end
+end
+check(seen.base and seen.tsuki, "premium has both packs")
+for _ = 1, 3000 do
+	local ids, info = C.openPack(D, rng, "normal", { sr = 9, ssr = 49 }, "tsuki")
+	for _, id in ipairs(ids) do check(D.cards[id].pk == "tsuki", "tsuki pity " .. id) end
+end
+check(C.validPack(D, "tsuki") and C.validPack(D, "base") and not C.validPack(D, "xx"), "validPack")
+check(not C.isBasic(D, "f_fullmoon") and not C.isMon(D, "f_fullmoon"), "field is not a monster")
+
+-- 効果のチェック用の盤面
+local function testBoard()
+	local B = Bt.new({ myCards = D.rental.storm.cards, myTypes = D.rental.storm.types, diff = "mid" })
+	local i = 1
+	while i <= #B.me.hand do
+		if C.isBasic(D, B.me.hand[i]) and #B.me.bench < 3 then Bt.playBasic(B, i) else i = i + 1 end
+	end
+	B.rng = function(n) if n then return 1 end return 0.1 end -- 先攻は me
+	Bt.beginPlay(B)
+	B.rng = rng
+	return B
+end
+-- 満月の夜：闇の技+10
+local B = testBoard()
+check(Bt.myTurn(B), "my turn")
+table.insert(B.me.hand, "f_fullmoon")
+check(Bt.playField(B, #B.me.hand), "play field")
+check(B.field == "f_fullmoon", "field set")
+check(Bt.fieldBlock(B, "f_fullmoon") ~= nil, "same field blocked")
+check(Bt.fieldBoost(B, "moon_bat") == 10 and Bt.fieldBoost(B, "fire_fox") == 0, "field boost")
+table.insert(B.me.hand, "f_thundercloud")
+check(Bt.playField(B, #B.me.hand) and B.field == "f_thundercloud", "replace field")
+-- 聖なる泉：ターンの終わりに回復
+B.field = "f_holyspring"
+local a = B.me.active
+a.hp = a.hp - 30
+local before, got = a.hp, nil
+B.step = function() if not got then got = a.hp end end -- 相手の番のはじめ（攻撃される前）のHP
+Bt.endTurn(B)
+check(got == before + 10, "end heal " .. before .. "->" .. tostring(got))
+-- 雷鳴の角笛
+B = testBoard()
+for _, m in ipairs(B.cpu.bench) do m.hp = 15 end
+B.cpu.bench[1].hp = 10
+table.insert(B.me.hand, "i_horn")
+check(Bt.useItem(B, #B.me.hand), "horn")
+for k, m in ipairs(B.cpu.bench) do check(m.hp == 10, "horn floor " .. k .. " " .. m.hp) end
+table.insert(B.me.hand, "i_horn")
+check(Bt.itemBlock(B, "me", "i_horn") ~= nil, "horn blocked at 10hp")
+-- 月の砂時計
+B = testBoard()
+local nb = 0
+for _, id in ipairs(B.me.deck) do if C.isBasic(D, id) then nb = nb + 1 end end
+table.insert(B.me.hand, "i_hourglass")
+local hn = #B.me.hand
+if nb > 0 then
+	check(Bt.useItem(B, hn), "hourglass")
+	check(#B.me.hand == hn and C.isBasic(D, B.me.hand[#B.me.hand]), "hourglass gives basic")
+end
+B.me.deck = { "i_potion" }
+table.insert(B.me.hand, "i_hourglass")
+check(Bt.itemBlock(B, "me", "i_hourglass") ~= nil, "hourglass blocked")
+-- 星渡りの橋
+B = testBoard()
+check(#B.me.bench > 0, "need bench")
+B.me.bench[1].en = { "fire", "water" }
+local ae = #B.me.active.en
+table.insert(B.me.hand, "i_bridge")
+check(Bt.useItem(B, #B.me.hand), "bridge")
+check(#B.me.active.en == ae + 1 and #B.me.bench[1].en == 1, "bridge moved")
+for _, m in ipairs(B.me.bench) do m.en = {} end
+table.insert(B.me.hand, "i_bridge")
+check(Bt.itemBlock(B, "me", "i_bridge") ~= nil, "bridge blocked")
+
+-- 新しいカードだけのデッキで、CPU とたくさん戦わせる
+local tsukiDeck, tn = {}, 0
+local function addT(id) if not tsukiDeck[id] and tn < 20 then tsukiDeck[id] = 1; tn = tn + 1 end end
+for _, c in ipairs(D.list) do if c.pk == "tsuki" and (c.field or c.item) then addT(c.id) end end
+for _, c in ipairs(D.list) do if c.pk == "tsuki" and c.from then addT(c.from); addT(c.id) end end
+for _, c in ipairs(D.list) do if c.pk == "tsuki" and C.isBasic(D, c.id) then addT(c.id) end end
+check(tn == 20, "tsuki deck size " .. tn)
+local hard = D.diffs.hard.deck
+D.diffs.hard.deck = tsukiDeck
+local tr, fields = {}, 0
+for g = 1, 200 do
+	local B = Bt.new({ myCards = tsukiDeck, diff = "hard", step = sane })
+	local i = 1
+	while i <= #B.me.hand do
+		if C.isBasic(D, B.me.hand[i]) and #B.me.bench < 3 then Bt.playBasic(B, i) else i = i + 1 end
+	end
+	if not B.me.active then for k, id in ipairs(B.me.hand) do if C.isBasic(D, id) then Bt.playBasic(B, k); break end end end
+	check(Bt.beginPlay(B), "tsuki begin")
+	local guard = 0
+	while B.phase ~= "over" do
+		guard = guard + 1
+		check(guard < 5000, "tsuki stuck")
+		if B.mode == "replace" then check(Bt.replaceWith(B, math.random(#B.me.bench)), "tsuki replace")
+		else
+			local did = false
+			for k, id in ipairs(B.me.hand) do
+				if D.cards[id].field and not Bt.fieldBlock(B, id) and math.random() < 0.5 then
+					check(Bt.playField(B, k), "tsuki field"); fields = fields + 1; did = true; break
+				end
+			end
+			if not did then botMove(B) end
+		end
+		if B.field then check(D.cards[B.field].field, "field is field") end
+	end
+	tr[B.result] = (tr[B.result] or 0) + 1
+end
+D.diffs.hard.deck = hard
+print("tsuki games win/lose/draw", tr.win or 0, tr.lose or 0, tr.draw or 0, "fields played", fields)
+check(fields > 0, "fields were played")
+
 print("OK")

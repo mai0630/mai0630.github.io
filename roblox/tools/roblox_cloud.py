@@ -47,7 +47,7 @@ def write_images_lua(m):
     for k in sorted(x for x in m if x.startswith('sfx_')):
         lines.append(f'\t\t{k[4:]} = "rbxassetid://{m[k]}",')
     lines.append('\t},')
-    for k in ('pack', 'pack2'):
+    for k in ('pack', 'pack2', 'pack3'):
         lines.append(f'\t{k} = ' + (f'"rbxassetid://{m[k]}",' if k in m else 'nil,'))
     lines.append('}')
     with open(os.path.join(ROOT, 'src', 'shared', 'Images.lua'), 'w', encoding='utf-8') as f:
@@ -60,8 +60,13 @@ def sources():
     for fn in sorted(os.listdir(cdir)):
         if fn.endswith('.jpg'):
             out.append((fn[:-4], os.path.join(cdir, fn)))
+    ndir = os.path.join(ROOT, 'assets', 'cards')                                  # Roblox版だけの新しいカード
+    for fn in sorted(os.listdir(ndir)) if os.path.isdir(ndir) else []:
+        if fn.endswith('.jpg'):
+            out.append((fn[:-4], os.path.join(ndir, fn)))
     out.append(('pack', os.path.join(REPO, 'genju', 'img', 'pack2.webp')))        # 通常パック
     out.append(('pack2', os.path.join(ROOT, 'assets', 'premium_pack.png')))       # プレミアムパック
+    out.append(('pack3', os.path.join(ROOT, 'assets', 'pack_tsuki.png')))         # 月影と雷鳴パック
     sdir = os.path.join(ROOT, 'assets', 'sfx')
     for fn in sorted(os.listdir(sdir)):
         if fn.endswith('.wav'):

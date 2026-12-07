@@ -55,12 +55,25 @@ function C.rollRarity(rng, kind)
 	return "N"
 end
 
-function C.drawPack(D, rng, kind)
+-- パックに入るカードをレア度ごとに分ける（プレミアムはどのパックのカードも出る）
+function C.packPool(D, kind, pack)
 	local byR = {}
 	for _, c in ipairs(D.list) do
-		byR[c.r] = byR[c.r] or {}
-		table.insert(byR[c.r], c.id)
+		if kind == "premium" or not pack or c.pk == pack then
+			byR[c.r] = byR[c.r] or {}
+			table.insert(byR[c.r], c.id)
+		end
 	end
+	return byR
+end
+
+function C.validPack(D, pack)
+	for _, k in ipairs(D.packs) do if k.id == pack then return true end end
+	return false
+end
+
+function C.drawPack(D, rng, kind, pack)
+	local byR = C.packPool(D, kind, pack)
 	local out = {}
 	for i = 1, 5 do
 		local r = C.rollRarity(rng, kind)
@@ -79,12 +92,8 @@ C.EXCH = { N = 60, R = 150, SR = 400, SSR = 1000 }  -- カード交換所
 
 -- pity = { sr = SR以上が出ていないパック数, ssr = SSRが出ていないパック数 }（書きかえる）
 -- 返り値：カードIDの配列, 情報 { god = true / pity = "SR" / "SSR" }
-function C.openPack(D, rng, kind, pity)
-	local byR = {}
-	for _, c in ipairs(D.list) do
-		byR[c.r] = byR[c.r] or {}
-		table.insert(byR[c.r], c.id)
-	end
+function C.openPack(D, rng, kind, pity, pack)
+	local byR = C.packPool(D, kind, pack)
 	local info = {}
 	local ids
 	if rng() < C.GOD_RATE then
@@ -92,7 +101,7 @@ function C.openPack(D, rng, kind, pity)
 		for i = 1, 5 do ids[i] = pick(rng, (rng() < 0.2) and byR.SSR or byR.SR) end
 		info.god = true
 	else
-		ids = C.drawPack(D, rng, kind)
+		ids = C.drawPack(D, rng, kind, pack)
 	end
 	local best = 0
 	for _, id in ipairs(ids) do best = math.max(best, C.RORDER[D.cards[id].r]) end
@@ -116,15 +125,15 @@ function C.dupes(D, owned)
 	return list, total
 end
 
-function C.isBasic(D, id) local c = D.cards[id]; return c and not c.item and not c.from end
-function C.isMon(D, id) local c = D.cards[id]; return c and not c.item end
+function C.isBasic(D, id) local c = D.cards[id]; return c and not c.item and not c.field and not c.from end
+function C.isMon(D, id) local c = D.cards[id]; return c and not c.item and not c.field end
 
 -- デッキに多い属性を2つまで
 function C.suggestTypes(D, cards)
 	local cnt = {}
 	for id, n in pairs(cards) do
 		local c = D.cards[id]
-		if c and c.el then cnt[c.el] = (cnt[c.el] or 0) + n end
+		if c and c.el and not c.field then cnt[c.el] = (cnt[c.el] or 0) + n end
 	end
 	local arr = {}
 	for el, n in pairs(cnt) do table.insert(arr, { el, n }) end
@@ -152,7 +161,7 @@ function C.autoDeck(D, owned)
 	for _, c in ipairs(pool) do if C.isBasic(D, c.id) then add(c, 14) end end
 	if n == 0 then return nil end
 	for _, c in ipairs(pool) do if c.from and cards[c.from] then add(c, 18) end end
-	for _, c in ipairs(pool) do if c.item then add(c, 20) end end
+	for _, c in ipairs(pool) do if c.item or c.field then add(c, 20) end end
 	for _, c in ipairs(pool) do if C.isBasic(D, c.id) then add(c, 20) end end
 	if n < C.DECK_SIZE then return nil end
 	return { cards = cards, types = C.suggestTypes(D, cards) }
@@ -178,7 +187,7 @@ C.QUESTS = {
 	{ id = "q_ssr",    cat = "normal", i = "💎", t = "SSRカードを手に入れる",        src = "ssr",   key = "ssr",     g = 1, r = { c = 100 } },
 	{ id = "q_kind20", cat = "normal", i = "📖", t = "図鑑を20種類うめる",           src = "kinds", key = "kinds",   g = 20, r = { c = 150 } },
 	{ id = "q_kind40", cat = "normal", i = "📖", t = "図鑑を40種類うめる",           src = "kinds", key = "kinds",   g = 40, r = { prem = 1 } },
-	{ id = "q_kindAll", cat = "normal", i = "👑", t = "図鑑をコンプリートする",       src = "kinds", key = "kinds",   g = 74, r = { prem = 3 } },
+	{ id = "q_kindAll", cat = "normal", i = "👑", t = "図鑑をコンプリートする",       src = "kinds", key = "kinds",   g = 102, r = { prem = 3 } },
 	{ id = "q_login3", cat = "normal", i = "📅", t = "3日ログインする",              src = "stats", key = "loginDays", g = 3, r = { c = 100 } },
 	{ id = "q_login7", cat = "normal", i = "📅", t = "7日ログインする",              src = "stats", key = "loginDays", g = 7, r = { prem = 1 } },
 }

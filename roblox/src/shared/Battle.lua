@@ -191,6 +191,14 @@ local cpuTurn, doAttack
 
 local function startTurn(B, who)
 	if B.phase == "over" then return end
+	-- 聖なる泉：ターンを終えた人のバトル場の幻獣を回復
+	local fc = B.field and card(B.field)
+	if fc and fc.fx == "endHeal" and B.turn > 0 then
+		local m = B[other(who)].active
+		if m and m.hp > 0 and m.hp < maxHp(m) then
+			m.hp = math.min(maxHp(m), m.hp + fc.v); pop(B, m, "+" .. fc.v, true)
+		end
+	end
 	B.turn = B.turn + 1; B.cur = who
 	local s = B[who]
 	s.retreated = false; s.boost = 0; s.guard = 0; s.freeRt = false; B[other(who)].boost = 0
@@ -294,6 +302,19 @@ function M.itemBlock(B, who, id)
 	elseif fx == "guard" then if s.guard > 0 then return "もう使っています" end
 	elseif fx == "swap" then if #o.bench == 0 then return "相手のベンチに幻獣がいません" end
 	elseif fx == "boost" then if s.boost > 0 then return "もう使っています" end
+	elseif fx == "benchDmg" then
+		local hit = false
+		for _, m in ipairs(o.bench) do if m.hp > 10 then hit = true end end
+		if not hit then return "相手のベンチにダメージを受けられる幻獣がいません" end
+	elseif fx == "search" then
+		local found = false
+		for _, x in ipairs(s.deck) do if C.isBasic(D, x) then found = true end end
+		if not found then return "山札に覚醒前の幻獣がいません" end
+	elseif fx == "moveEn" then
+		if not a then return "バトル場に幻獣がいません" end
+		local found = false
+		for _, m in ipairs(s.bench) do if #m.en > 0 then found = true end end
+		if not found then return "ベンチの幻獣にエネルギーがついていません" end
 	end
 	return nil
 end
@@ -313,6 +334,21 @@ local function applyItem(B, who, idx)
 	elseif c.fx == "energy" then for _ = 1, c.v do table.insert(a.en, randEnergy(B, s)) end
 	elseif c.fx == "guard" then s.guard = c.v
 	elseif c.fx == "boost" then s.boost = c.v
+	elseif c.fx == "benchDmg" then
+		for _, m in ipairs(B[other(who)].bench) do
+			if m.hp > 10 then
+				local d = math.min(c.v, m.hp - 10)
+				m.hp = m.hp - d; pop(B, m, "-" .. d)
+			end
+		end
+	elseif c.fx == "search" then
+		for k, x in ipairs(s.deck) do
+			if C.isBasic(D, x) then table.insert(s.hand, table.remove(s.deck, k)); break end
+		end
+	elseif c.fx == "moveEn" then
+		local from
+		for _, m in ipairs(s.bench) do if #m.en > 0 and (not from or #m.en > #from.en) then from = m end end
+		if from and a then table.insert(a.en, table.remove(from.en)) end
 	end
 	log(B, (who == "me" and "" or "相手は") .. c.name .. "を使った！\n" .. (c.itemText or ""))
 	step(B, 0.9)
@@ -342,6 +378,36 @@ function M.swapOpp(B, benchIdx)
 	B.items = (B.items or 0) + 1
 	log(B, "交代の巻物！相手の" .. card(mon.id).name .. "がバトル場に出てきた")
 	return true
+end
+
+-- ---------- 場所カード ----------
+-- 場に出せるなら nil、だめなら理由
+function M.fieldBlock(B, id)
+	if B.field == id then return "もう同じ場所です" end
+	return nil
+end
+
+local function placeField(B, who, idx)
+	local id = table.remove(B[who].hand, idx)
+	B.field = id
+	log(B, (who == "me" and "" or "相手は") .. "場所カード「" .. card(id).name .. "」を出した！\n" .. (card(id).itemText or ""))
+	step(B, 0.9)
+end
+
+function M.playField(B, idx)
+	local id = B.me.hand[idx]
+	if not id or not card(id).field or not M.myTurn(B) or B.mode then return false, "" end
+	local why = M.fieldBlock(B, id)
+	if why then return false, card(id).name .. "：" .. why end
+	placeField(B, "me", idx)
+	return true
+end
+
+-- いまの場所カードで、この幻獣の技がどれだけ強くなるか
+function M.fieldBoost(B, id)
+	local f = B.field and card(B.field)
+	if f and f.fx == "elBoost" and card(id).el == f.el then return f.v end
+	return 0
 end
 
 -- ---------- 攻撃 ----------
@@ -375,6 +441,8 @@ doAttack = function(B, who, i)
 		if head then dmg = dmg + a.v end
 	end
 	if dmg > 0 and C.weakOf(card(def.id).el) == card(atk.id).el then dmg = dmg + 20; table.insert(notes, "弱点！+20") end
+	local fb = M.fieldBoost(B, atk.id)
+	if dmg > 0 and fb > 0 then dmg = dmg + fb; table.insert(notes, card(B.field).name .. "+" .. fb) end
 	if dmg > 0 and s.boost > 0 then dmg = dmg + s.boost; table.insert(notes, "覚醒+" .. s.boost) end
 	if dmg > 0 and o.guard > 0 then dmg = math.max(0, dmg - o.guard); table.insert(notes, "守り-" .. o.guard) end
 	if dmg > 0 then def.hp = math.max(0, def.hp - dmg); pop(B, def, "-" .. dmg) end
@@ -465,6 +533,9 @@ local function cpuItems(B, phase)
 					elseif x.fx == "energy" then local atks = card(a.id).atks; ok = not M.canPay(a.en, atks[#atks].cost)
 					elseif x.fx == "guard" then ok = B.d ~= "easy"
 					elseif x.fx == "freeRt" then ok = a.hp <= 30 and #c.bench > 0 and B.d ~= "easy"
+					elseif x.fx == "benchDmg" then ok = #me.bench > 0
+					elseif x.fx == "search" then ok = #c.bench < 3
+					elseif x.fx == "moveEn" then local atks = card(a.id).atks; ok = not M.canPay(a.en, atks[#atks].cost)
 					end
 				else
 					if x.fx == "boost" then ok = true
@@ -513,6 +584,18 @@ cpuTurn = function(B)
 		if t then M.awaken(B, "cpu", t, k); k = 1 else k = k + 1 end
 	end
 	cpuItems(B, "pre")
+	-- 場所カード：自分に得なら出す
+	for k, id in ipairs(c.hand) do
+		local f = card(id)
+		if f.field and not M.fieldBlock(B, id) then
+			local mine = (f.fx == "endHeal")
+			if f.fx == "elBoost" then
+				if card(c.active.id).el == f.el then mine = true end
+				if me.active and card(me.active.id).el == f.el then mine = false end
+			end
+			if mine then placeField(B, "cpu", k); break end
+		end
+	end
 	-- にげる：HPが少なく、ベンチにもっと元気なのがいるとき（初級はしない）
 	local act = c.active
 	local rt = M.rtCost(B, "cpu")
