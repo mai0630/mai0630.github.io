@@ -492,7 +492,6 @@ doAttack = function(B, who, i)
 		for _, m in ipairs(all) do m.hp = math.min(maxHp(m), m.hp + a.v); pop(B, m, "+" .. a.v, true) end
 	end
 	if a.fx == "draw" then draw(s, a.v) end
-	if a.fx == "discard" then for _ = 1, math.min(a.v, #atk.en) do table.remove(atk.en, 1) end end
 	log(B, who_s .. card(atk.id).name .. "の「" .. a.n .. "」！ " .. (dmg > 0 and (dmg .. "ダメージ ") or "") .. table.concat(notes, " "))
 	step(B, 1.0)
 	-- きぜつ判定
@@ -877,7 +876,6 @@ function M.autoPick(B)
 			if def and d >= def.hp then sc = 1000 - #a.cost * 10 + d * 0.01 end
 			if (a.fx == "heal" or a.fx == "healAll") and act.hp < mx then sc = sc + (a.v or 0) * 0.5 end
 			if a.fx == "snipe" then sc = sc + (a.v or 0) * #op.bench end
-			if a.fx == "discard" then sc = sc - 15 end
 			if not ps or sc > ps then pick, ps = i, sc end
 		end
 	end
