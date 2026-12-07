@@ -599,6 +599,14 @@ function actions.setFav(player, p, id)
 	return { ok = true }
 end
 
+-- 作った人だけ：テスト用に無料パックを満タンにする
+function actions.devRefill(player, p)
+	if game.CreatorType ~= Enum.CreatorType.User or player.UserId ~= game.CreatorId then return { err = "?" } end
+	p.packBase = os.time() - C.PACK_INTERVAL * C.PACK_MAX
+	dirty[player] = true
+	return { ok = true }
+end
+
 -- 音の設定（BGM・効果音のON/OFFと音量 0〜10）
 function actions.setSound(player, p, v)
 	if type(v) ~= "table" then return { err = "?" } end

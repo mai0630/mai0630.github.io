@@ -394,91 +394,91 @@ soundModal = function()
 	for _, o in pairs(soundObjs) do chk(o) end
 	for _, o in pairs(bgmObjs) do chk(o) end
 	local playing = (bgmNow and bgmObjs[bgmNow] and bgmObjs[bgmNow].IsPlaying) and "再生中" or "停止"
+	local tb2 = place(button(pnl, "▶ テスト音", PURPLE, function()
+		-- Roblox に最初から入っている音（これが鳴って、ほかが鳴らないなら音のデータの問題）
+		local o = Instance.new("Sound"); o.SoundId = "rbxasset://sounds/electronicpingshort.wav"; o.Volume = 0.6; o.Parent = SoundService
+		pcall(function() o:Play() end)
+		task.delay(3, function() o:Destroy() end)
+		task.delay(0.3, function() sfx("get") end)
+	end, 16), 0.05, 0.85, 0.25, 0.1)
+	tb2.ZIndex = 52
 	place(label(pnl, "音のチェック：読みこみ " .. ok .. " / " .. total .. "　BGM " .. playing, { TextColor3 = (ok == total and total > 0) and Color3.fromRGB(120, 230, 150) or Color3.fromRGB(255, 140, 140), ZIndex = 52 }, 16), 0.05, 0.785, 0.9, 0.045)
 	local cb = place(button(pnl, "とじる", GOLD, function()
 		closeOverlay()
 		call("setSound", snd)
-	end, 26), 0.35, 0.85, 0.3, 0.11)
+	end, 26), 0.6, 0.85, 0.3, 0.11)
 	cb.ZIndex = 52
 end
--- ---------- カードの絵を大きく見る（指でなぞると、カードがかたむいて光が動く） ----------
+-- ---------- カードを大きく見る（3Dのカード。指でなぞると本物のようにかたむいて光る） ----------
 local function showArt(id, kira)
 	local c = D.cards[id]
-	local img = (Images.full and Images.full[id]) or Images.cards[id]
+	local img = Images.cards[id]
 	if not img then return end
 	sfx("click")
-	local aspect = (Images.aspect and Images.aspect[id]) or 0.72
+	-- カードの形：作り直した横長の絵はカードと同じ形、それ以外は元の絵の形
+	local fitted = Images.full and Images.full[id] and Images.full[id] ~= img
+	local aspect = fitted and 0.72 or ((Images.aspect and Images.aspect[id]) or 0.72)
 	local v = make("TextButton", { Text = "", AutoButtonColor = false, Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(4, 2, 12), BackgroundTransparency = 0.04, ZIndex = 70 }, overlay)
-	local glow = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.46), Size = UDim2.fromScale(0.95, 0.9), BackgroundColor3 = kira and Color3.fromRGB(200, 170, 255) or RCOLOR[c.r], BackgroundTransparency = 0.82, ZIndex = 70 }, v)
-	corner(glow, 0.06)
-	make("UIGradient", { Transparency = nseq({ { 0, 1 }, { 0.5, 0.2 }, { 1, 1 } }), Rotation = 90 }, glow)
-	local BASE = UDim2.fromScale(0.5, 0.46)
-	local function box(parent, color, tr)
-		local f = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = BASE, Size = UDim2.fromScale(0.9, 0.82), BackgroundColor3 = color, BackgroundTransparency = tr, BorderSizePixel = 0, ZIndex = 71 }, parent)
-		make("UIAspectRatioConstraint", { AspectRatio = aspect, AspectType = Enum.AspectType.FitWithinMaxSize }, f)
-		corner(f, 0.03)
-		return f
+	local glow = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.46), Size = UDim2.fromScale(0.6, 0.9), BackgroundColor3 = kira and Color3.fromRGB(200, 170, 255) or RCOLOR[c.r], BackgroundTransparency = 0.8, ZIndex = 70 }, v)
+	corner(glow, 0.5)
+	make("UIGradient", { Transparency = nseq({ { 0, 1 }, { 0.5, 0.3 }, { 1, 1 } }) }, glow)
+	-- 3D の世界
+	local vp = make("ViewportFrame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 0.88), Position = UDim2.fromScale(0, 0.02), ZIndex = 71,
+		Ambient = Color3.fromRGB(205, 205, 215), LightColor = Color3.fromRGB(255, 255, 255), LightDirection = Vector3.new(-0.35, -0.55, 1) }, v)
+	local cam = make("Camera", { FieldOfView = 30 }, vp)
+	vp.CurrentCamera = cam
+	local H = 10
+	local W = H * aspect
+	cam.CFrame = CFrame.new(Vector3.new(0, 0, -(H / 2 + 0.9) / math.tan(math.rad(15))), Vector3.new(0, 0, 0))
+	local edge = kira and Color3.fromRGB(235, 225, 255) or RCOLOR[c.r]
+	local back = make("Part", { Anchored = true, Size = Vector3.new(W + 0.45, H + 0.45, 0.12), Color = edge, Material = Enum.Material.SmoothPlastic }, vp)
+	local card = make("Part", { Anchored = true, Size = Vector3.new(W, H, 0.2), Color = Color3.fromRGB(20, 14, 40), Material = Enum.Material.SmoothPlastic }, vp)
+	make("Decal", { Face = Enum.NormalId.Front, Texture = img, ZIndex = 1 }, card)
+	local fx = Images.fx or {}
+	local holo, glare
+	if fx.holo and (kira or c.r == "SSR") then
+		holo = make("Texture", { Face = Enum.NormalId.Front, Texture = fx.holo, ZIndex = 2, StudsPerTileU = W * 1.6, StudsPerTileV = W * 1.6,
+			Transparency = kira and 0.5 or 0.82, Color3 = kira and WHITE or Color3.fromRGB(255, 215, 120) }, card)
 	end
-	local shadow = box(v, Color3.fromRGB(0, 0, 0), 0.45)
-	local h = box(v, Color3.fromRGB(24, 16, 56), 0)
-	h.ClipsDescendants = true
-	local st = stroke(h, RCOLOR[c.r], 3)
-	-- 絵は少し大きめにして、かたむきと反対にずらす（奥行き）
-	local art = make("ImageLabel", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1.06, 1.06), Image = img, ScaleType = Enum.ScaleType.Crop }, h)
-	-- キラ版：かたむけると虹色が流れる
-	local holo, holoG
-	if kira then
-		holo = fxLayer(h)
-		holoG = make("UIGradient", { Color = RAINBOW, Rotation = 45,
-			Transparency = nseq({ { 0, 0.72 }, { 0.15, 0.9 }, { 0.3, 0.62 }, { 0.45, 0.88 }, { 0.6, 0.6 }, { 0.75, 0.9 }, { 0.9, 0.66 }, { 1, 0.85 } }) }, holo)
-		shineBand(h, SILVERSEQ, 0.08, 3.4, 0.4); sparkles(h, 12, WHITE)
-		spinStroke(st, RAINBOW, 110); st.Thickness = 5
-	elseif c.r == "SSR" then
-		shineBand(h, GOLDSEQ, 0.1, 3.6, 0.35); sparkles(h, 7, Color3.fromRGB(255, 235, 150))
-		spinStroke(st, GOLDSEQ, 80); st.Thickness = 4
-	elseif c.r == "SR" then
-		shineBand(h, SILVERSEQ, 0.08, 4.2, 0.45)
+	if fx.glare then
+		glare = make("Texture", { Face = Enum.NormalId.Front, Texture = fx.glare, ZIndex = 3, StudsPerTileU = W * 3, StudsPerTileV = W * 3,
+			Transparency = kira and 0.2 or ((c.r == "SSR" or c.r == "SR") and 0.35 or 0.5) }, card)
 	end
-	-- 光の反射（どのカードにも。かたむきに合わせて動く）
-	local glare = fxLayer(h)
-	local gA = kira and 0.35 or (c.r == "SSR" and 0.45 or 0.62)
-	local glareG = make("UIGradient", { Rotation = 35, Color = kira and SILVERSEQ or ColorSequence.new(WHITE),
-		Transparency = nseq({ { 0, 1 }, { 0.36, 1 }, { 0.47, gA + 0.2 }, { 0.5, gA }, { 0.53, gA + 0.2 }, { 0.64, 1 }, { 1, 1 } }) }, glare)
-	local sc = make("UIScale", { Scale = 0.86 }, h)
-	local sc2 = make("UIScale", { Scale = 0.86 }, shadow)
-	TweenService:Create(sc, TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
-	TweenService:Create(sc2, TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
-	-- かたむき
+	-- キラ・SSR は前に星がまたたく
+	if kira or c.r == "SSR" then
+		local sp = make("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.46), Size = UDim2.fromScale(0.45, 0.8), ZIndex = 72 }, v)
+		sparkles(sp, kira and 12 or 6, kira and WHITE or Color3.fromRGB(255, 235, 150))
+	end
+	-- かたむき（なぞった方へ、カードの奥がしずむ）
 	local tx, ty, cx, cy, holding = 0, 0, 0, 0, false
-	local drag = dragOn(v, {
+	local zoom = 0.85
+	local touch = make("TextButton", { Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 73 }, v)
+	local drag = dragOn(touch, {
 		start = function() holding = true end,
 		move = function(dx, dy)
-			local w = math.max(200, v.AbsoluteSize.X * 0.28)
+			local w = math.max(200, v.AbsoluteSize.X * 0.25)
 			tx = math.max(-1, math.min(1, dx / w)); ty = math.max(-1, math.min(1, dy / w))
 		end,
 		stop = function() holding = false; tx, ty = 0, 0 end,
 	})
-	fxReg[h] = function(t)
+	fxReg[card] = function(t)
 		local gx, gy = tx, ty
-		if not holding then gx, gy = math.sin(t * 0.8) * 0.18, math.cos(t * 0.6) * 0.12 end -- さわっていない時はゆらゆら
-		cx = cx + (gx - cx) * 0.14; cy = cy + (gy - cy) * 0.14
-		h.Rotation = cx * 4
-		h.Position = BASE + UDim2.fromScale(cx * 0.012, cy * 0.012)
-		shadow.Rotation = h.Rotation
-		shadow.Position = BASE + UDim2.fromScale(-cx * 0.02, 0.018 - cy * 0.015)
-		art.Position = UDim2.fromScale(0.5 - cx * 0.025, 0.5 - cy * 0.025)
-		glareG.Rotation = 35 + cx * 18
-		glareG.Offset = Vector2.new(cx * 0.85, cy * 0.6)
-		if holoG then
-			local m = math.min(1, math.abs(cx) + math.abs(cy))
-			holoG.Offset = Vector2.new(cx * 0.7 + math.sin(t * 0.3) * 0.08, cy * 0.5)
-			holoG.Rotation = 45 + cx * 35 - cy * 20
-			holo.BackgroundTransparency = 0.3 - 0.25 * m
+		if not holding then gx, gy = math.sin(t * 0.8) * 0.16, math.cos(t * 0.6) * 0.1 end -- さわっていない時はゆらゆら
+		cx = cx + (gx - cx) * 0.15; cy = cy + (gy - cy) * 0.15
+		zoom = zoom + (1 - zoom) * 0.12
+		local cf = CFrame.new(Vector3.new(0, 0, (1 - zoom) * 30)) * CFrame.Angles(-cy * 0.5, cx * 0.6, 0)
+		card.CFrame = cf
+		back.CFrame = cf * CFrame.new(Vector3.new(0, 0, 0.1))
+		if kira then back.Color = Color3.fromHSV((t * 0.15 + cx * 0.3) % 1, 0.35, 1) end
+		if glare then glare.OffsetStudsU = W * 0.2 + cx * W * 1.3; glare.OffsetStudsV = cy * W * 1.1 end
+		if holo then
+			holo.OffsetStudsU = cx * W * 0.9 + t * 0.25; holo.OffsetStudsV = cy * W * 0.7
+			if kira then holo.Transparency = 0.55 - 0.3 * math.min(1, math.abs(cx) + math.abs(cy)) end
 		end
 	end
 	place(label(v, (kira and "🌈 " or "") .. c.name .. "  [" .. c.r .. "]" .. (kira and "  キラ版" or ""), { TextColor3 = kira and Color3.fromRGB(235, 220, 255) or GOLD, TextStrokeTransparency = 0.2, ZIndex = 72 }, 30), 0.1, 0.895, 0.8, 0.055)
 	place(label(v, "👆 指でなぞると かたむくよ ・ タップでもどる", { TextColor3 = MUTED, ZIndex = 72 }, 16), 0.2, 0.95, 0.6, 0.035)
-	v.Activated:Connect(function()
+	touch.Activated:Connect(function()
 		if drag.recent() then return end
 		sfx("click"); v:Destroy()
 	end)
@@ -906,6 +906,13 @@ renderHome = function()
 	local pk = place(packImage(left, "normal", selPack), 0.27, 0.12, 0.46, 0.52)
 	timerL = place(label(left, "", { TextColor3 = MUTED }, 22), 0.05, 0.66, 0.9, 0.08)
 	freeBtn = place(button(left, "", GOLD, function() openPackFlow("freePack") end, 28), 0.15, 0.77, 0.7, 0.16)
+	if player.UserId == game.CreatorId then -- 作った人だけ：テスト用にパックを回復
+		local db = place(button(left, "🛠 テスト：回復", GRAY, function()
+			local r = call("devRefill")
+			if r and r.ok then toast("🛠 無料パックを満タンにしました（作った人だけのボタン）"); go("home") end
+		end, 14), 0.02, 0.02, 0.26, 0.07)
+		db.ZIndex = 5
+	end
 	local right = panel(homePage, 0.44, 0, 0.56, 1)
 	place(label(right, "ショップ", { TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left }, 30), 0.04, 0.02, 0.3, 0.08)
 	local ob = place(button(right, "📊 確率", PANEL, oddsModal, 18), 0.36, 0.02, 0.2, 0.07)

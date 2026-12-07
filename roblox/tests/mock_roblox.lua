@@ -12,6 +12,11 @@ UDim2 = {
 }
 UDim = { new = function(s, o) return { s = s, o = o } end }
 Vector2 = { new = function(x, y) return { X = x, Y = y } end }
+Vector3 = { new = function(x, y, z) return { X = x or 0, Y = y or 0, Z = z or 0 } end }
+Vector3.zero = Vector3.new(0, 0, 0)
+local CFmt = {}
+CFmt.__mul = function(a, b) return setmetatable({ rx = (a.rx or 0) + (b.rx or 0), ry = (a.ry or 0) + (b.ry or 0) }, CFmt) end
+CFrame = { new = function() return setmetatable({}, CFmt) end, Angles = function(x, y) return setmetatable({ rx = x, ry = y }, CFmt) end }
 local C3mt = {}
 C3mt.__index = { Lerp = function(a, b, t) return setmetatable({ r = a.r + (b.r - a.r) * t, g = a.g, b = a.b }, C3mt) end }
 Color3 = { fromRGB = function(r, g, b) assert(r and g and b, "fromRGB"); return setmetatable({ r = r, g = g, b = b }, C3mt) end,

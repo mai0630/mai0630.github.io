@@ -327,6 +327,10 @@ return {
 		tear = "rbxassetid://91010809182454",
 		win = "rbxassetid://135625231253109",
 	},
+	fx = {
+		glare = "rbxassetid://131786167836109",
+		holo = "rbxassetid://83570340417269",
+	},
 	pack = "rbxassetid://92635847490145",
 	pack2 = "rbxassetid://112985057167183",
 	pack3 = "rbxassetid://115169146903863",

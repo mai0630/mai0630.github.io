@@ -30,15 +30,16 @@ assert(_G.GENJU_TEST.bgm() == "home", "home bgm")
 _G.GENJU_TEST.showArt("star_whale", true); noErr("art")
 assert(has("キラ版") and has("タップでもどる"), "art viewer")
 local viewer = M.find(gui, function(c) return c.ClassName == "TextButton" and c.ZIndex == 70 end)[1]
-viewer.InputBegan:Fire({ UserInputType = Enum.UserInputType.Touch, Position = { X = 100, Y = 100 } })
+local touch = M.find(viewer, function(c) return c.ClassName == "TextButton" and c.ZIndex == 73 end)[1]
+touch.InputBegan:Fire({ UserInputType = Enum.UserInputType.Touch, Position = { X = 100, Y = 100 } })
 game:GetService("UserInputService").InputChanged:Fire({ UserInputType = Enum.UserInputType.Touch, Position = { X = 260, Y = 150 } })
 for _ = 1, 5 do game:GetService("RunService").Heartbeat:Fire() end
 noErr("tilt")
-local tilted = M.find(viewer, function(c) return c.ClassName == "Frame" and (c.Rotation or 0) > 0.5 end)
-assert(#tilted >= 1, "card tilts while dragging")
+local part = M.find(viewer, function(c) return c.ClassName == "Part" and c.Size and c.Size.Z == 0.2 end)[1]
+assert(part and part.CFrame and math.abs(part.CFrame.ry or 0) > 0.05, "3D card tilts while dragging")
 game:GetService("UserInputService").InputEnded:Fire({ UserInputType = Enum.UserInputType.Touch, Position = { X = 260, Y = 150 } })
 assert(has("タップでもどる"), "drag does not close")
-M.click(M.find(gui, function(c) return c.ClassName == "TextButton" and c.ZIndex == 70 end)[1]); noErr("art close")
+M.click(M.find(gui, function(c) return c.ClassName == "TextButton" and c.ZIndex == 73 end)[1]); noErr("art close")
 assert(not has("タップでもどる"), "art closed")
 
 -- ようこそ
