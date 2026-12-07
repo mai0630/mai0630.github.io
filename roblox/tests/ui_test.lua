@@ -107,6 +107,7 @@ assert(has("はじまりのパック　💰"), "base pack selected")
 -- 図鑑
 M.click(M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text == "📖 図鑑" end)[1]); noErr("book")
 assert(has("図鑑　"), "book title")
+assert(has("覚醒あり") and has("から"), "book evo tags")
 M.click(btn("SSR")); M.click(btn("すべて")); noErr("filters")
 M.click(btn("月影と雷鳴パック")); assert(has("図鑑　"), "book tab"); M.click(btn("どうぐ・場所")); M.click(btn("ぜんぶ")); M.click(btn("すべて")); noErr("book tabs")
 local owned = M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text == "" and #c.Activated.fns > 0 and c.ZIndex ~= 60 end)

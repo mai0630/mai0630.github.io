@@ -1015,7 +1015,19 @@ renderBook = function()
 		if ok then
 			local locked = owned(c.id) == 0 or (bookKira and myKira(c.id) == 0)
 			local cf = cardFrame(sf, c.id, { button = true, locked = locked, mine = true })
-			cf.LayoutOrder = c.order
+			-- 覚醒した幻獣は、覚醒前の幻獣のすぐ後ろにならべる
+			cf.LayoutOrder = c.from and (D.cards[c.from].order * 2 + 1) or (c.order * 2)
+			-- 覚醒の前・後がわかる小さな札
+			local evo
+			if c.from then
+				evo = "⬅ " .. ((owned(c.from) > 0) and D.cards[c.from].name or "？？？") .. "から"
+			else
+				for _, o in ipairs(D.list) do if o.from == c.id then evo = "✨ 覚醒あり ➡"; break end end
+			end
+			if evo then
+				local tag = place(label(cf, evo, { BackgroundColor3 = c.from and GOLD or PURPLE, TextColor3 = c.from and Color3.fromRGB(58, 35, 0) or WHITE, ZIndex = 6 }, 13), 0.04, 0.68, 0.6, 0.1)
+				corner(tag, 0.4)
+			end
 			if not locked then
 				local cnt = place(label(cf, "×" .. owned(c.id), { BackgroundColor3 = Color3.fromRGB(0, 0, 0), BackgroundTransparency = 0.3 }, 14), 0.66, 0.68, 0.3, 0.1)
 				corner(cnt, 0.4)
