@@ -141,12 +141,12 @@ openFlow("無料パックを開ける")
 openFlow("無料パックを開ける")
 assert(has("パック回復中"), "no more free packs")
 assert(has("いまは「月影と雷鳴パック」の時間") and has("で「氷と雪の王国パック」に交代"), "rotation banner")
-openFlow("月影と雷鳴パック　💰")
+openFlow("🎴 1パック")
 assert(has("💰 200"), "coins after buy")
 M.click(btn("📊 確率")); noErr("odds"); assert(has("月影と雷鳴パック") and has("3種") and has("3 時間ごと") and has("0.1%（1000回に1回）") and has("0.01%（1万回に1回）") and has("5枚全部 SSR"), "odds tables"); M.click(btn("閉じる"))
 timeOff = 10800 -- 3時間たつと「氷と雪の王国パック」に交代
-openFlow("月影と雷鳴パック　💰") -- 古い画面のボタンでも、サーバーはいまのパックを開ける
-assert(has("いまは「氷と雪の王国パック」の時間") and has("氷と雪の王国パック　💰"), "rotated to yuki pack")
+openFlow("🎴 1パック") -- 古い画面のボタンでも、サーバーはいまのパックを開ける
+assert(has("いまは「氷と雪の王国パック」の時間"), "rotated to yuki pack")
 -- 図鑑
 M.click(M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text == "📖 図鑑" end)[1]); noErr("book")
 assert(has("図鑑　"), "book title")
@@ -163,7 +163,7 @@ M.click(M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text ==
 assert(has("カード交換所") and has("天井"), "shop page")
 game:GetService("RunService").Heartbeat:Fire(0.016)
 assert(has("入れ替わり") and has("💰60"), "exchange lineup with timer")
-local function exBtns() return M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text == "" and #M.find(c, function(x) return x.Text == "未所持" or x.Text == "交換済み" or tostring(x.Text):sub(1, 6) == "所持" end) > 0 end) end
+local function exBtns() return M.find(gui, function(c) return (c.ClassName == "ImageButton" or (c.ClassName == "TextButton" and c.Text == "")) and c.Parent and #M.find(c.Parent, function(x) return x.Parent == c.Parent and (x.Text == "未所持" or x.Text == "交換済み" or tostring(x.Text):sub(1, 6) == "所持") end) > 0 end) end
 local exCards = exBtns()
 assert(#exCards == 6, "6 cards in the exchange " .. #exCards)
 M.click(exCards[1]); noErr("exchange modal") -- 1枚目は N（💰60）
@@ -426,10 +426,13 @@ do
 	local tapLayer = M.find(gui, function(c) return c.ClassName == "TextButton" and c.ZIndex == 60 and c.Text == "" end)[1]
 	assert(tapLayer, "pack 1 shown")
 	M.click(btn("スキップ")); noErr("skip pack 1")
-	assert(btn("次のパックへ（2/10）") and btn("残りをまとめて見る"), "series buttons")
+	assert(btn("次のパックへ（2/10）") and btn("残りをまとめて開ける"), "series buttons")
 	M.click(btn("次のパックへ（2/10）")); noErr("pack 2")
 	M.click(btn("スキップ")); noErr("skip pack 2")
-	M.click(btn("残りをまとめて見る")); noErr("bulk")
+	M.click(btn("残りをまとめて開ける")); noErr("bulk")
+	assert(has("まとめて開けるよ"), "bulk opening animation")
+	for _ = 1, 40 do if has("（40枚）") then break end; M.runDelayed(); game:GetService("RunService").Heartbeat:Fire(0.016) end
+	noErr("bulk anim")
 	assert(has("残り 8パック（40枚）"), "bulk view")
 	for _, pr in pairs(_G.GENJU_TEST.profiles) do assert(pr.coins == 5000 - Cfg.PRICE.normal * 10, "paid 10 packs " .. pr.coins) end
 	M.click(btn("閉じる")); noErr("bulk close")

@@ -1102,11 +1102,82 @@ DK.bulkView = function(list, from)
 	sfx("get")
 	local b = place(button(ov, "閉じる", GOLD, function() closeOverlay(); go(current) end), 0.42, 0.86, 0.16, 0.1); b.ZIndex = 51
 end
+-- 残りのパックを、ぜんぶ自動で開ける演出（1つずつ順番にパックがはじけて、いちばんレアなカードが出てくる）→ そのあと一覧
+DK.bulkOpen = function(list, from)
+	local ov = openOverlay()
+	local m = #list - from + 1
+	place(label(ov, "📦 残り " .. m .. "パックを、まとめて開けるよ！", { ZIndex = 51, TextColor3 = GOLD, TextStrokeTransparency = 0.3 }, 30), 0.15, 0.03, 0.7, 0.08)
+	local cols = (m <= 5) and m or math.ceil(m / 2)
+	local rows = (m <= 5) and 1 or 2
+	local ch = (rows == 1) and 0.5 or 0.36
+	local cw = cardW(ch)
+	local gap = 0.02
+	local x0 = 0.5 - (cols * cw + (cols - 1) * gap) / 2
+	local y0 = (rows == 1) and 0.22 or 0.13
+	local done = false
+	local slots = {}
+	local function finish()
+		if done then return end
+		done = true
+		if slots[1] and slots[1].slot.Parent then DK.bulkView(list, from) end
+	end
+	local skip = place(button(ov, "スキップ", GRAY, finish, 18), 0.86, 0.04, 0.11, 0.07); skip.ZIndex = 52
+	for k = 1, m do
+		local r = list[from + k - 1]
+		local cx = x0 + ((k - 1) % cols) * (cw + gap)
+		local cy = y0 + math.floor((k - 1) / cols) * (ch + 0.05)
+		local slot = place(make("Frame", { BackgroundTransparency = 1, ZIndex = 51 }, ov), cx, cy, cw, ch)
+		local pk = packImage(slot, r.kind, r.pack)
+		pk.Size = UDim2.fromScale(1, 1); pk.ZIndex = 52
+		slots[k] = { slot = slot, pk = pk, r = r }
+	end
+	local function openOne(k)
+		if done or not ov.Parent then return end
+		if k > m then task.delay(1.2, finish); return end
+		local s0 = slots[k]
+		local r = s0.r
+		-- いちばんレアなカード（同じならキラを先に）
+		local best, bi = -1, 1
+		for j, id in ipairs(r.ids) do
+			local sc = C.RORDER[D.cards[id].r] * 2 + (((r.kira or {})[j]) and 1 or 0)
+			if sc > best then best, bi = sc, j end
+		end
+		local bid = r.ids[bi]
+		local c = D.cards[bid]
+		-- パックがふるえて、はじける
+		TweenService:Create(s0.pk, TweenInfo.new(0.06, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, 3, true), { Rotation = 6 }):Play()
+		sfx("tear")
+		task.delay(0.28, function()
+			if done or not s0.slot.Parent then return end
+			TweenService:Create(s0.pk, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = UDim2.fromScale(0, -0.4), ImageTransparency = 1 }):Play()
+			local special = r.legend or r.god
+			local col = r.legend and WHITE or (special and GOLD) or ((c.r == "SSR") and GOLD) or RCOLOR[c.r]
+			if special or C.RORDER[c.r] >= 2 then
+				local glow = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1.3, 1.2),
+					BackgroundColor3 = col, BackgroundTransparency = 0.45, BorderSizePixel = 0, ZIndex = 51 }, s0.slot)
+				corner(glow, 0.5)
+				make("UIGradient", { Color = r.legend and RAINBOW or ColorSequence.new(col), Transparency = nseq({ { 0, 1 }, { 0.5, 0.15 }, { 1, 1 } }) }, glow)
+				fxReg[glow] = function(t) glow.Rotation = (t * 60) % 360 end
+			end
+			local cf = cardFrame(s0.slot, bid, { mine = true, kira = ((r.kira or {})[bi]) and true or false })
+			cf.AnchorPoint = Vector2.new(0.5, 0.5); cf.Position = UDim2.fromScale(0.5, 0.5); cf.Size = UDim2.fromScale(0.3, 0.3); cf.ZIndex = 53
+			TweenService:Create(cf, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Size = UDim2.fromScale(1, 1) }):Play()
+			local tagText = r.legend and "👑伝説パック！" or (r.god and "✨キラキラ！") or ((c.r == "SSR") and "SSR!") or nil
+			if tagText then
+				local tg = place(label(s0.slot, tagText, { BackgroundColor3 = Color3.fromRGB(20, 12, 40), BackgroundTransparency = 0.15, TextColor3 = GOLD, ZIndex = 56 }, 16), -0.05, -0.08, 1.1, 0.12)
+				corner(tg, 0.4)
+			end
+			if special then flash(true); sfx("ssr") elseif c.r == "SSR" then flash(true); sfx("ssr") elseif c.r == "SR" then sfx("rare") else sfx("flip") end
+			task.delay((special or c.r == "SSR") and 0.7 or 0.3, function() openOne(k + 1) end)
+		end)
+	end
+	task.delay(0.5, function() openOne(1) end)
+end
 DK.packSeries = function(list, i, kind)
 	local again
 	if i < #list then
 		again = { text = "次のパックへ（" .. (i + 1) .. "/" .. #list .. "）", fn = function() DK.packSeries(list, i + 1, kind) end,
-			alt = { text = "残りをまとめて見る", fn = function() DK.bulkView(list, i + 1) end } }
+			alt = { text = "残りをまとめて開ける", fn = function() DK.bulkOpen(list, i + 1) end } }
 	elseif P.coins >= C.PRICE[kind] * 10 then
 		again = { text = "もう10パック買う（💰" .. C.PRICE[kind] * 10 .. "）", fn = function() openPackFlow("buyPack10", kind) end }
 	end
@@ -1424,13 +1495,13 @@ renderHome = function()
 	place(packImage(right, "normal", selPack), 0.15, 0.1, 0.22, 0.38)
 	PREM_IMG.halo(right, 0.63, 0.1, 0.22, 0.38, 1)
 	local pim = place(packImage(right, "premium", selPack), 0.63, 0.1, 0.22, 0.38); pim.ZIndex = 2
-	local b1 = place(button(right, "🎴 " .. packName(selPack) .. "　💰" .. C.PRICE.normal, PURPLE, function() openPackFlow("buyPack", "normal") end, 20), 0.04, 0.49, 0.44, 0.075)
-	local b2 = place(button(right, "👑 プレミアム　💰" .. C.PRICE.premium, RED, function() openPackFlow("buyPack", "premium") end, 20), 0.52, 0.49, 0.44, 0.075)
+	-- 1パック と 10パック を左右にならべる（押しやすい大きさ）
+	local b1 = place(button(right, "🎴 1パック\n💰" .. C.PRICE.normal, PURPLE, function() openPackFlow("buyPack", "normal") end, 20), 0.04, 0.49, 0.215, 0.13)
+	local b3 = place(button(right, "🎴×10 10パック\n💰" .. C.PRICE.normal * 10, PURPLE, function() openPackFlow("buyPack10", "normal") end, 20), 0.265, 0.49, 0.215, 0.13)
+	local b2 = place(button(right, "👑 1パック\n💰" .. C.PRICE.premium, RED, function() openPackFlow("buyPack", "premium") end, 20), 0.52, 0.49, 0.215, 0.13)
+	local b4 = place(button(right, "👑×10 10パック\n💰" .. C.PRICE.premium * 10, RED, function() openPackFlow("buyPack10", "premium") end, 20), 0.745, 0.49, 0.215, 0.13)
+	stroke(b3, GOLD, 2); stroke(b4, GOLD, 2)
 	setEnabled(b1, P.coins >= C.PRICE.normal); setEnabled(b2, P.coins >= C.PRICE.premium)
-	-- 10パックまとめて買う
-	local b3 = place(button(right, "🎴×10　10パック買う　💰" .. C.PRICE.normal * 10, PURPLE, function() openPackFlow("buyPack10", "normal") end, 18), 0.04, 0.575, 0.44, 0.06)
-	local b4 = place(button(right, "👑×10　10パック買う　💰" .. C.PRICE.premium * 10, RED, function() openPackFlow("buyPack10", "premium") end, 18), 0.52, 0.575, 0.44, 0.06)
-	stroke(b3, GOLD, 1.5); stroke(b4, GOLD, 1.5)
 	setEnabled(b3, P.coins >= C.PRICE.normal * 10); setEnabled(b4, P.coins >= C.PRICE.premium * 10)
 	if (P.tickets and P.tickets.prem or 0) > 0 then
 		place(button(right, "👑 券で開ける（" .. P.tickets.prem .. "）", RED, function() openPackFlow("ticketPack", "premium") end, 18), 0.6, 0.02, 0.36, 0.07)
@@ -1593,22 +1664,37 @@ renderShop = function()
 	end
 	place(label(r, "3時間ごとに6枚が入れ替わるよ。欲しいカードが出るかは運次第！ 6枚目には、ときどきSSRが出ることも…（1枚ずつ、1回だけ交換できます）",
 		{ TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true }, 16), 0.03, 0.12, 0.94, 0.1)
+	-- 3列×2行。カードの形（0.72）をくずさない。表はレア度・HP・名前つきの「カードの表」の絵
 	local n = #ex.ids
-	local gap = 0.015
-	local cw = (0.94 - gap * (n - 1)) / math.max(1, n)
+	local grid = place(make("Frame", { BackgroundTransparency = 1 }, r), 0.03, 0.23, 0.94, 0.76)
 	for i, id in ipairs(ex.ids) do
 		local c = D.cards[id]
-		local x = 0.03 + (i - 1) * (cw + gap)
-		local cf = place(cardFrame(r, id, { button = true }), x, 0.26, cw, 0.5)
+		local col, row = (i - 1) % 3, math.floor((i - 1) / 3)
+		local cell = place(make("Frame", { BackgroundTransparency = 1 }, grid), col / 3, row / 2, 1 / 3, 0.5)
 		local done = ex.bought and ex.bought[id]
+		local face = Images.face and Images.face[id]
+		local cf
+		if face then
+			cf = make("ImageButton", { Image = face, BackgroundTransparency = 1, AutoButtonColor = false, ScaleType = Enum.ScaleType.Fit,
+				AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.02), Size = UDim2.fromScale(0.95, 0.8),
+				ImageTransparency = done and 0.5 or 0 }, cell)
+			local fr = make("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, cf)
+			corner(fr, 0.07)
+			local st = stroke(fr, (c.r == "SSR" or myPasses.gold) and GOLD or RCOLOR[c.r], 3)
+			if c.r == "SSR" then spinStroke(st, GOLDSEQ, 90) end
+		else
+			cf = cardFrame(cell, id, { button = true })
+			cf.AnchorPoint = Vector2.new(0.5, 0); cf.Position = UDim2.fromScale(0.5, 0.02); cf.Size = UDim2.fromScale(0.95, 0.8)
+		end
+		make("UIAspectRatioConstraint", { AspectRatio = 0.72 }, cf)
 		local tagT = done and "交換済み" or ((owned(id) > 0) and ("所持" .. owned(id)) or "未所持")
-		local tag = place(label(cf, tagT, { BackgroundColor3 = done and GRAY or ((owned(id) > 0) and Color3.fromRGB(0, 0, 0) or RED), BackgroundTransparency = 0.2 }, 14), 0.5, 0.68, 0.46, 0.1)
+		local tag = place(label(cell, tagT, { BackgroundColor3 = done and GRAY or ((owned(id) > 0) and Color3.fromRGB(0, 0, 0) or RED), BackgroundTransparency = 0.15, ZIndex = 3 }, 14), 0.08, 0.835, 0.38, 0.11)
 		corner(tag, 0.4)
-		if done then cf.BackgroundTransparency = 0.5 end
-		local pr = place(label(r, "💰" .. C.EXCH[c.r], { TextColor3 = (c.r == "SSR" or c.r == "SR") and GOLD or WHITE }, 20), x, 0.775, cw, 0.06)
+		local pr = place(label(cell, "💰" .. C.EXCH[c.r], { TextColor3 = (c.r == "SSR" or c.r == "SR") and GOLD or WHITE, TextXAlignment = Enum.TextXAlignment.Left }, 20), 0.5, 0.835, 0.46, 0.11)
 		pr.TextStrokeTransparency = 0.4
 		if c.r == "SSR" then
-			local hot = place(label(r, "✨SSR出現中！", { TextColor3 = GOLD, TextStrokeTransparency = 0.2 }, 16), x - 0.02, 0.84, cw + 0.04, 0.05)
+			local hot = place(label(cell, "✨SSR出現中！", { BackgroundColor3 = Color3.fromRGB(20, 12, 40), BackgroundTransparency = 0.2, TextColor3 = GOLD, TextStrokeTransparency = 0.2, ZIndex = 4 }, 16), 0.15, -0.02, 0.7, 0.09)
+			corner(hot, 0.4)
 			fxReg[hot] = function(t) hot.TextTransparency = 0.25 + 0.25 * math.sin(t * 5) end
 		end
 		cf.Activated:Connect(function() exchangeModal(id) end)
