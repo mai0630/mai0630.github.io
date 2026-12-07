@@ -51,7 +51,7 @@ local function sfx(name)
 end
 
 -- BGM（ホームとバトルで切りかえ、ずっとループ）
-local BGMVOL = { home = 0.32, battle = 0.28 }
+local BGMVOL = { home = 0.5, battle = 0.45 }
 local bgmObjs, bgmNow = {}, nil
 local function bgmObj(k)
 	if not bgmObjs[k] then

@@ -123,12 +123,24 @@ class Song:
         w = self.buf[:self.n].copy()
         tail = self.buf[self.n:]
         w[:len(tail)] += tail[:self.n]      # 余韻を頭にかさねて、つなぎ目なしのループに
+        if name.startswith('bgm'):
+            w = tablet_eq(w)                # タブレットの小さいスピーカーでも聞こえるように
         w = np.tanh(w / np.max(np.abs(w)) * 1.3)
         w = w / np.max(np.abs(w)) * peak
         with wave.open(os.path.join(OUT, name), 'wb') as f:
             f.setnchannels(1); f.setsampwidth(2); f.setframerate(RATE)
             f.writeframes((w * 32767).astype('<i2').tobytes())
         print(name, round(self.n / RATE, 1), 's')
+
+
+def tablet_eq(w):
+    """低い音（スピーカーで鳴らない）をへらし、メロディの高さ（800〜4000Hz）を持ち上げる"""
+    F = np.fft.rfft(w); fr = np.fft.rfftfreq(len(w), 1 / RATE)
+    g = np.ones_like(fr)
+    g[fr < 120] = 10 ** (-10 / 20)
+    m = (fr >= 120) & (fr < 250); g[m] = 10 ** (-5 / 20)
+    m = (fr >= 700) & (fr < 4500); g[m] = 10 ** (5 / 20)
+    return np.fft.irfft(F * g, len(w))
 
 
 def melody(song, t0, beat, notes, kind, vol, octave=0):

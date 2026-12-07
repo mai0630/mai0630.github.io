@@ -313,8 +313,8 @@ return {
 		wind_dragon = 0.667,
 	},
 	sounds = {
-		bgm_battle = "rbxassetid://88015537537296",
-		bgm_home = "rbxassetid://77152282316908",
+		bgm_battle = "rbxassetid://85314270996860",
+		bgm_home = "rbxassetid://134791067489762",
 		bighit = "rbxassetid://100687869121492",
 		click = "rbxassetid://108527503722669",
 		energy = "rbxassetid://107311787322066",
@@ -344,8 +344,8 @@ return {
 		holo = "rbxassetid://83570340417269",
 	},
 	pack = "rbxassetid://112985057167183",
-	pack2 = "rbxassetid://82455731416945",
+	pack2 = "rbxassetid://83694186933324",
 	pack3 = "rbxassetid://115169146903863",
-	pack4 = "rbxassetid://73619042159201",
+	pack4 = "rbxassetid://138388420621912",
 	title = "rbxassetid://100374981351913",
 }
