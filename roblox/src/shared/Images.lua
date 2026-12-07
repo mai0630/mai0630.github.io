@@ -584,6 +584,12 @@ return {
 		panda = "rbxassetid://121093710480382",
 		pegasus = "rbxassetid://74879345775954",
 		penguin = "rbxassetid://130286568029130",
+		phoenix = "rbxassetid://129523590902133",
+		polar_cub = "rbxassetid://85344321577200",
+		qilin = "rbxassetid://84222143359361",
+		raiju = "rbxassetid://107907176833546",
+		rain_snail = "rbxassetid://90862305909866",
+		red_panda = "rbxassetid://90763477797675",
 	},
 	sounds = {
 		bgm_battle = "rbxassetid://85314270996860",
