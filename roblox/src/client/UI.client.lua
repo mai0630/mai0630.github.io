@@ -1076,31 +1076,84 @@ end)
 -- ---------- 確率の表示 ----------
 local function oddsModal()
 	local ov = openOverlay()
-	local pnl = panel(ov, 0.15, 0.06, 0.7, 0.88); pnl.ZIndex = 51
-	place(label(pnl, "📊 パックの確率", { TextColor3 = GOLD, ZIndex = 52 }, 32), 0.04, 0.02, 0.92, 0.08)
-	local lines = {}
-	local function rates(kind)
-		local t = {}
-		for _, rp in ipairs(C.RATES[kind]) do table.insert(t, rp[1] .. " " .. rp[2] .. "%") end
-		return table.concat(t, " ・ ")
+	local pnl = panel(ov, 0.1, 0.04, 0.8, 0.92); pnl.ZIndex = 51
+	place(label(pnl, "📊 パックの確率", { TextColor3 = GOLD, ZIndex = 52 }, 32), 0.04, 0.015, 0.92, 0.07)
+	local sf = place(make("ScrollingFrame", { BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 6, AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		CanvasSize = UDim2.new(0, 0, 0, 0), ScrollingDirection = Enum.ScrollingDirection.Y, ZIndex = 52 }, pnl), 0.03, 0.095, 0.94, 0.775)
+	make("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, sf)
+	local order = 0
+	local function nextOrder() order = order + 1; return order end
+	local function title(text)
+		local l = label(sf, text, { Size = UDim2.new(1, -10, 0, 34), TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 53 }, 22)
+		l.LayoutOrder = nextOrder()
 	end
-	table.insert(lines, "【通常パック】1枚ごとに " .. rates("normal"))
-	table.insert(lines, "　5枚目は R 以上が必ず出ます（N のときは R になります）")
+	local function note(text)
+		local l = label(sf, text, { Size = UDim2.new(1, -10, 0, 26), TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 53 }, 16)
+		l.LayoutOrder = nextOrder()
+	end
+	-- 表：rows の1行目が見出し。widths は列の幅（合計1）。color(r, c) で字の色を変えられる
+	local function tbl(rows, widths, color)
+		local rh = 34
+		local f = make("Frame", { Size = UDim2.new(1, -10, 0, rh * #rows), BackgroundColor3 = Color3.fromRGB(20, 12, 48), BorderSizePixel = 0, ZIndex = 53 }, sf)
+		f.LayoutOrder = nextOrder()
+		corner(f, 0.06); stroke(f, LINE, 1)
+		for r, row in ipairs(rows) do
+			local y = (r - 1) / #rows
+			if r == 1 then
+				local hd = place(make("Frame", { BackgroundColor3 = PURPLE, BorderSizePixel = 0, ZIndex = 53 }, f), 0, 0, 1, 1 / #rows)
+				corner(hd, 0.3)
+			elseif r % 2 == 1 then
+				place(make("Frame", { BackgroundColor3 = Color3.fromRGB(40, 28, 90), BackgroundTransparency = 0.3, BorderSizePixel = 0, ZIndex = 53 }, f), 0, y, 1, 1 / #rows)
+			end
+			local x = 0
+			for c, text in ipairs(row) do
+				local col = (r == 1) and WHITE or (color and color(r, c, text)) or WHITE
+				place(label(f, tostring(text), { TextColor3 = col, ZIndex = 54, TextStrokeTransparency = (r == 1) and 0.5 or 1 }, 18), x + 0.01, y + 0.1 / #rows, widths[c] - 0.02, 0.8 / #rows)
+				x = x + widths[c]
+			end
+		end
+	end
+	local RC = { N = WHITE, R = RCOLOR.R, SR = RCOLOR.SR, SSR = GOLD }
+	local function rcol(_, c, text) if c == 1 then return RC[text] or WHITE end end
+	-- 1. レア度の確率
+	title("① 1枚ごとのレア度の確率")
+	local nr, pr = {}, {}
+	for _, rp in ipairs(C.RATES.normal) do nr[rp[1]] = rp[2] end
+	for _, rp in ipairs(C.RATES.premium) do pr[rp[1]] = rp[2] end
+	local rows = { { "レア度", "通常パック", "プレミアムパック" } }
+	for _, rr in ipairs({ "SSR", "SR", "R", "N" }) do table.insert(rows, { rr, nr[rr] .. "%", pr[rr] .. "%" }) end
+	table.insert(rows, { "キラ版", math.floor(C.KIRA_RATE.normal * 100) .. "%", math.floor(C.KIRA_RATE.premium * 100) .. "%" })
+	tbl(rows, { 0.3, 0.35, 0.35 }, function(r, c, text) if c == 1 then return RC[text] or Color3.fromRGB(235, 220, 255) end end)
+	note("・通常パックの5枚目は、R以上が必ず出ます（Nのときは R になります）")
+	note("・キラ版は見た目だけ特別で、強さは同じです")
+	-- 2. 特別なパック
+	title("② とくべつなパック（パック1つごと）")
+	tbl({
+		{ "パック", "確率", "中身" },
+		{ "✨ キラキラパック", string.format("%.1f%%（1000回に1回）", C.GOD_RATE * 100), "5枚ぜんぶ SR以上" },
+		{ "👑 伝説のSSRパック", string.format("%.2f%%（1万回に1回）", C.SSR_PACK_RATE * 100), "5枚ぜんぶ SSR" },
+	}, { 0.34, 0.36, 0.3 }, function(r, c) if c == 1 then return r == 3 and GOLD or RCOLOR.SR end end)
+	note("・通常パックでもプレミアムパックでも出ます")
+	-- 3. 天井
+	title("③ 天井（出ないときのおまもり）")
+	tbl({
+		{ "出ないまま", "その次のパックで" },
+		{ "SR以上が " .. (C.PITY_SR - 1) .. "パック", C.PITY_SR .. "パック目は SR 確定" },
+		{ "SSRが " .. (C.PITY_SSR - 1) .. "パック", C.PITY_SSR .. "パック目は SSR 確定" },
+	}, { 0.45, 0.55 })
+	-- 4. パックごとのカードの種類
+	title("④ パックごとのカードの種類")
+	local rows4 = { { "パック", "SSR", "SR", "R", "N" } }
 	for _, k in ipairs(D.packs) do
 		local cnt = { N = 0, R = 0, SR = 0, SSR = 0 }
 		for _, c in ipairs(D.list) do if c.pk == k.id then cnt[c.r] = cnt[c.r] + 1 end end
-		table.insert(lines, string.format("　%s：SSR %d種・SR %d種・R %d種・N %d種（同じレア度の中ではどれも同じ確率）", k.n, cnt.SSR, cnt.SR, cnt.R, cnt.N))
+		table.insert(rows4, { k.n, cnt.SSR .. "種", cnt.SR .. "種", cnt.R .. "種", cnt.N .. "種" })
 	end
-	table.insert(lines, "【プレミアムパック】1枚ごとに " .. rates("premium"))
-	table.insert(lines, "　いま並んでいるパックのカードだけが出ます")
-	table.insert(lines, string.format("【時間交代】パックは %d 時間ごとに %s の順で交代し、くり返します", C.ROTATE_SEC / 3600, (function() local t = {} for _, k in ipairs(D.packs) do table.insert(t, k.n) end return table.concat(t, " → ") end)()))
-	table.insert(lines, string.format("【キラ版】1枚ごとに、通常パック %d%%・プレミアムパック %d%% でキラ版になります（強さは同じ）", C.KIRA_RATE.normal * 100, C.KIRA_RATE.premium * 100))
-	table.insert(lines, string.format("【キラキラパック】%.1f%% で、5枚すべてが SR 以上になります", C.GOD_RATE * 100))
-	table.insert(lines, string.format("【伝説のSSRパック】%.2f%%（1万パックに1回）で、5枚すべてが SSR になります", C.SSR_PACK_RATE * 100))
-	table.insert(lines, string.format("【天井】SR 以上が出ないまま %d パック目は SR 確定、SSR が出ないまま %d パック目は SSR 確定", C.PITY_SR, C.PITY_SSR))
-	table.insert(lines, "※パックはコインと無料パックだけで開けます。Robux（お金）では売っていません")
-	local body = place(label(pnl, table.concat(lines, "\n"), { ZIndex = 52, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top }, 20), 0.05, 0.12, 0.9, 0.72)
-	local close = place(button(pnl, "とじる", GOLD, closeOverlay), 0.38, 0.87, 0.24, 0.09)
+	tbl(rows4, { 0.4, 0.15, 0.15, 0.15, 0.15 })
+	note("・同じレア度の中では、どのカードも同じ確率です。いま並んでいるパックのカードだけが出ます")
+	note(string.format("・パックは %d 時間ごとに %s の順で交代します", C.ROTATE_SEC / 3600, (function() local t = {} for _, k in ipairs(D.packs) do table.insert(t, k.n) end return table.concat(t, " → ") end)()))
+	note("・パックはコインと無料パックだけで開けます。Robux（お金）では売っていません")
+	local close = place(button(pnl, "とじる", GOLD, closeOverlay), 0.38, 0.885, 0.24, 0.09)
 	close.ZIndex = 52
 end
 

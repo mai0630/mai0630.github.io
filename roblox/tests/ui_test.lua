@@ -143,7 +143,7 @@ assert(has("パック回復中"), "no more free packs")
 assert(has("いまは「月影と雷鳴パック」の時間") and has("で「氷と雪の王国パック」に交代"), "rotation banner")
 openFlow("月影と雷鳴パック　💰")
 assert(has("💰 200"), "coins after buy")
-M.click(btn("📊 確率")); noErr("odds"); assert(has("月影と雷鳴パック：SSR 3種") and has("3 時間ごと"), "odds text"); M.click(btn("とじる"))
+M.click(btn("📊 確率")); noErr("odds"); assert(has("月影と雷鳴パック") and has("3種") and has("3 時間ごと") and has("0.1%（1000回に1回）") and has("0.01%（1万回に1回）") and has("5枚ぜんぶ SSR"), "odds tables"); M.click(btn("とじる"))
 timeOff = 10800 -- 3時間たつと「氷と雪の王国パック」に交代
 openFlow("月影と雷鳴パック　💰") -- 古い画面のボタンでも、サーバーはいまのパックを開ける
 assert(has("いまは「氷と雪の王国パック」の時間") and has("氷と雪の王国パック　💰"), "rotated to yuki pack")
