@@ -731,10 +731,26 @@ local function revealPack(res, again)
 				BackgroundColor3 = WHITE, BackgroundTransparency = 0.2, BorderSizePixel = 0, ZIndex = 72 }, root)
 			TweenService:Create(ln, TweenInfo.new(0.3 + math.random() * 0.3, Enum.EasingStyle.Linear, Enum.EasingDirection.In, 4), { Position = UDim2.fromScale(-0.6, y) }):Play()
 		end
-		local big = place(label(root, "SSR", { ZIndex = 74, TextColor3 = GOLD, TextStrokeTransparency = 0, TextTransparency = 1 }, 160), 0.1, 0.24, 0.8, 0.36)
+		-- 幻獣の絵（横から飛びこんで、少しずつ近づく）
+		local img = Images.cards[c.id]
+		local art
+		if img then
+			art = make("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, Image = img, ScaleType = Enum.ScaleType.Crop, ZIndex = 73 }, root)
+			corner(art, 0.05)
+		else
+			art = label(root, ICON[c.el] or "✨", { AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 73 }, 200)
+		end
+		art.Size = UDim2.fromScale(0.36, 0.86)
+		art.Position = UDim2.fromScale(1.3, 0.5)
+		stroke(art, GOLD, 4)
+		TweenService:Create(art, TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Position = UDim2.fromScale(0.27, 0.5) }):Play()
+		task.delay(0.3, function()
+			if art.Parent then TweenService:Create(art, TweenInfo.new(1.3, Enum.EasingStyle.Linear), { Size = UDim2.fromScale(0.4, 0.95) }):Play() end
+		end)
+		local big = place(label(root, "SSR", { ZIndex = 74, TextColor3 = GOLD, TextStrokeTransparency = 0, TextTransparency = 1 }, 160), 0.48, 0.22, 0.5, 0.34)
 		make("UIGradient", { Color = GOLDSEQ, Rotation = 90 }, big)
 		local sc = make("UIScale", { Scale = 3 }, big)
-		local sub = place(label(root, "✨ 超レア幻獣が あらわれた！ ✨", { ZIndex = 74, TextStrokeTransparency = 0, TextTransparency = 1 }, 40), 0.1, 0.6, 0.8, 0.1)
+		local sub = place(label(root, "✨ " .. c.name .. " が あらわれた！", { ZIndex = 74, TextStrokeTransparency = 0, TextTransparency = 1 }, 40), 0.48, 0.58, 0.5, 0.12)
 		sfx("special")
 		task.wait(0.25)
 		big.TextTransparency = 0
@@ -2214,7 +2230,12 @@ renderBattle = function()
 			move = function(dx)
 				local px = math.max(20, step * arena.AbsoluteSize.X)
 				local nf = math.max(1, math.min(n, startFocus - math.floor(dx / px + 0.5)))
-				if nf ~= focus then focus = nf; sfx("click"); layoutHand(true) end
+				if nf ~= focus then
+					focus = nf
+					-- 音は 0.18 秒に1回まで（なぞるとカタカタ鳴りすぎないように）
+					if os.clock() - (B.tickAt or 0) > 0.18 then B.tickAt = os.clock(); sfx("click") end
+					layoutHand(true)
+				end
 			end,
 		})
 		cf.Activated:Connect(function()
