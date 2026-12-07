@@ -339,7 +339,7 @@ local function cardFrame(parent, id, opts)
 		if not opts.noName then
 			local nb = place(make("Frame", { BackgroundColor3 = Color3.fromRGB(0, 0, 0), BackgroundTransparency = 0.35, BorderSizePixel = 0 }, f), 0, 0.8, 1, 0.2)
 			corner(nb, 0.3)
-			place(label(nb, locked and "？？？" or c.name, nil, 18), 0.04, 0.05, 0.92, 0.9)
+			place(label(nb, locked and "？？？" or c.name, { TextWrapped = false }, 18), 0.04, 0.05, 0.92, 0.9)
 		end
 		do
 			-- N・Rは表示しない（フィルターで分けられる）。必殺技の演出があるSR・SSRだけ金色のバッジ
@@ -908,7 +908,7 @@ local function revealPack(res, again)
 		make("UIGradient", { Color = GOLDSEQ, Rotation = 90 }, big)
 		local sc = make("UIScale", { Scale = 3 }, big)
 		-- 「○○が現れた！」は大きく、うしろの帯と同じ角度でななめに
-		local sub = place(label(root, "✨ " .. c.name .. " が 現れた！", { ZIndex = 74, TextStrokeTransparency = 0, TextStrokeColor3 = Color3.fromRGB(40, 20, 0), TextTransparency = 1, Rotation = -8 }, 72), 0.43, 0.55, 0.56, 0.17)
+		local sub = place(label(root, "✨ " .. c.name .. " が 現れた！", { TextWrapped = false, ZIndex = 74, TextStrokeTransparency = 0, TextStrokeColor3 = Color3.fromRGB(40, 20, 0), TextTransparency = 1, Rotation = -8 }, 72), 0.43, 0.55, 0.56, 0.17)
 		sfx("special")
 		task.wait(0.25)
 		big.TextTransparency = 0
@@ -946,7 +946,7 @@ local function revealPack(res, again)
 		make("UIGradient", { Rotation = 90, Transparency = nseq({ { 0, 1 }, { 0.35, 0.25 }, { 1, 0.05 } }) }, plate)
 		local accent = place(make("Frame", { BackgroundColor3 = WHITE, BorderSizePixel = 0, ZIndex = 55 }, plate), 0.08, 0.3, 0.84, 0.025)
 		make("UIGradient", { Color = ColorSequence.new(elColor(c.el or "any"), GOLD), Transparency = nseq({ { 0, 1 }, { 0.5, 0 }, { 1, 1 } }) }, accent)
-		place(label(plate, c.name, { ZIndex = 56, TextStrokeTransparency = 0.2, TextColor3 = (c.r == "SSR") and Color3.fromRGB(255, 236, 160) or WHITE }, 44), 0.05, 0.36, 0.9, 0.36)
+		place(label(plate, c.name, { TextWrapped = false, ZIndex = 56, TextStrokeTransparency = 0.2, TextColor3 = (c.r == "SSR") and Color3.fromRGB(255, 236, 160) or WHITE }, 44), 0.05, 0.36, 0.9, 0.36)
 		local kind = c.item and "🎒 どうぐカード" or (c.field and "🏞️ 場所カード") or (ICON[c.el] .. " " .. C.EL[c.el].n .. "属性" .. (c.from and "・覚醒" or ""))
 		place(label(plate, kind, { ZIndex = 56, TextColor3 = MUTED }, 22), 0.05, 0.74, 0.9, 0.2)
 		-- NEW：光の筋がカードの上をすべり、NEW! の札がはずむ
@@ -2565,7 +2565,7 @@ local function playCutin(ci)
 	-- 名前と技名
 	local tx = mine and 0.5 or 0.04
 	local who = mine and "" or "相手の"
-	local nm = place(label(root, who .. c.name, { ZIndex = 84, TextColor3 = WHITE, TextStrokeTransparency = 0, TextXAlignment = mine and Enum.TextXAlignment.Left or Enum.TextXAlignment.Right }, 34), tx, 0.3, 0.46, 0.09)
+	local nm = place(label(root, who .. c.name, { TextWrapped = false, ZIndex = 84, TextColor3 = WHITE, TextStrokeTransparency = 0, TextXAlignment = mine and Enum.TextXAlignment.Left or Enum.TextXAlignment.Right }, 34), tx, 0.3, 0.46, 0.09)
 	local tech = place(label(root, "「" .. ci.n .. "」！", { ZIndex = 84, TextColor3 = GOLD, TextStrokeTransparency = 0, TextXAlignment = mine and Enum.TextXAlignment.Left or Enum.TextXAlignment.Right }, 90), tx, 0.4, 0.46, 0.22)
 	local sc = make("UIScale", { Scale = 2.2 }, tech)
 	tech.TextTransparency = 1
@@ -2924,7 +2924,7 @@ renderBattle = function()
 			local pnl = panel(ov, 0.22, 0.16, 0.56, 0.62); pnl.ZIndex = 51
 			local cf = place(cardFrame(pnl, id, { kira = (B.kiraMe or {})[id] and true or false }), 0.04, 0.06, cardW(0.88 * 0.62) / 0.56, 0.88)
 			cf.ZIndex = 52
-			place(label(pnl, c.name, { TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 52 }, 30), 0.44, 0.05, 0.53, 0.12)
+			place(label(pnl, c.name, { TextWrapped = false, TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 52 }, 30), 0.44, 0.05, 0.53, 0.12)
 			place(label(pnl, (c.field and "🏞️ 場所カード" or "🎒 どうぐカード"), { TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 52 }, 18), 0.44, 0.17, 0.53, 0.07)
 			place(label(pnl, c.itemText or "", { TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 52 }, 22), 0.44, 0.26, 0.53, 0.3)
 			if why then
