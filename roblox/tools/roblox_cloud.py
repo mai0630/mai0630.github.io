@@ -11,6 +11,7 @@ import argparse
 import io
 import json
 import os
+import subprocess
 import sys
 import time
 
@@ -122,9 +123,10 @@ def upload(args):
         if key in m:
             continue
         if path.endswith('.wav'):
-            with open(path, 'rb') as f:
-                data = f.read()
-            mime, atype, desc = 'audio/wav', 'Audio', 'Genju Kakusei sound effect'
+            # Roblox で確実に鳴るように OGG にしてから送る
+            data = subprocess.run(['ffmpeg', '-loglevel', 'error', '-i', path, '-ar', '44100', '-ac', '2', '-c:a', 'libvorbis', '-q:a', '6', '-f', 'ogg', '-'],
+                                  check=True, capture_output=True).stdout
+            mime, atype, desc = 'audio/ogg', 'Audio', 'Genju Kakusei sound'
         else:
             (data, mime), atype, desc = image_bytes(path), asset_type, 'Genju Kakusei card art'
         req = {'assetType': atype, 'displayName': f'genju_{key}', 'description': desc,
@@ -132,7 +134,7 @@ def upload(args):
         for attempt in range(5):
             r = requests.post(f'{API}/assets/v1/assets', headers=HEAD, timeout=60,
                               files={'request': (None, json.dumps(req), 'application/json'),
-                                     'fileContent': (os.path.basename(path).replace('.webp', '.png'), data, mime)})
+                                     'fileContent': (os.path.basename(path).replace('.webp', '.png').replace('.wav', '.ogg'), data, mime)})
             if r.status_code == 429:
                 time.sleep(10 * (attempt + 1)); continue
             break

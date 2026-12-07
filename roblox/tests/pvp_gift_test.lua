@@ -76,9 +76,9 @@ local function arena()
 end
 local function strokeOf(b) return b:FindFirstChildOfClass("UIStroke") end
 local function handCards()
-	local sf = M.find(arena(), function(c) return c.ClassName == "ScrollingFrame" end)[1]
-	local out = {}
-	for _, c in ipairs(sf and sf._children or {}) do if c.ClassName == "TextButton" then table.insert(out, c) end end
+	local ar = arena()
+	local out = M.find(ar, function(c) return c.ClassName == "TextButton" and c.Parent == ar and (c.ZIndex or 0) > 22 and c:FindFirstChildOfClass("UIStroke") end)
+	table.sort(out, function(a, b) return a.ZIndex < b.ZIndex end)
 	return out
 end
 local function startPvp()
@@ -87,7 +87,7 @@ local function startPvp()
 	check(as2("pvpAnswer", 1, true, "storm").ok, "p2 accepts")
 	check(arena().Visible, "arena shown")
 	-- 準備
-	for _ = 1, 3 do for _, h in ipairs(handCards()) do local st = strokeOf(h); if st and st.Thickness == 3 then M.click(h); break end end end
+	for _ = 1, 3 do for _, h in ipairs(handCards()) do local st = strokeOf(h); if st and st.Thickness == 3.5 then M.click(h); break end end end
 	M.click(btn("準備完了")); noErr("ready")
 	check(has("相手の準備を待っています"), "waiting for p2")
 	M.advance(100); _G.GENJU_TEST.pvpTick(); noErr("auto ready") -- 2人目は時間切れで自動準備

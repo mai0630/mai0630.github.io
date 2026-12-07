@@ -161,19 +161,18 @@ local function playBattle(diffText, deckText)
 	for _, f in ipairs(M.find(gui, function(c) return c.ZIndex == 20 and c.ClassName == "Frame" end)) do arena = f end
 	assert(arena and arena.Visible, "arena visible")
 	local function handCards()
-		local sf = M.find(arena, function(c) return c.ClassName == "ScrollingFrame" end)[1]
-		local out = {}
-		for _, c in ipairs(sf and sf._children or {}) do if c.ClassName == "TextButton" then table.insert(out, c) end end
+		local out = M.find(arena, function(c) return c.ClassName == "TextButton" and c.Parent == arena and (c.ZIndex or 0) > 22 and c:FindFirstChildOfClass("UIStroke") end)
+		table.sort(out, function(a, b) return a.ZIndex < b.ZIndex end)
 		return out
 	end
 	local function strokeOf(b) return b:FindFirstChildOfClass("UIStroke") end
-	local function pickables() return M.find(arena, function(c) local s = c.ClassName == "TextButton" and strokeOf(c); return s and s.Thickness == 4 end) end
-	local hsf = M.find(arena, function(c) return c.ClassName == "ScrollingFrame" end)[1]
-	assert(hsf.CanvasSize.ys == 1, "hand canvas has height")
+	local function pickables() return M.find(arena, function(c) local s = c.ClassName == "TextButton" and (c.ZIndex or 0) <= 22 and strokeOf(c); return s and s.Thickness == 4 end) end
+	assert(#handCards() >= 5, "hand cards shown " .. #handCards())
+	assert(handCards()[1].Size.ys > 0.2, "hand cards are big")
 	assert(_G.GENJU_TEST.bgm() == "battle", "battle bgm")
 	-- 準備：光っている手札を出す
 	for _ = 1, 4 do
-		for _, h in ipairs(handCards()) do local s = strokeOf(h); if s and s.Thickness == 3 then M.click(h); break end end
+		for _, h in ipairs(handCards()) do local s = strokeOf(h); if s and s.Thickness == 3.5 then M.click(h); break end end
 	end
 	noErr("setup")
 	TUT = TUT or has("💡")
@@ -195,7 +194,7 @@ local function playBattle(diffText, deckText)
 		if not did then
 			for _, h in ipairs(handCards()) do
 				local s = strokeOf(h)
-				if s and s.Thickness == 3 and math.random() < 0.8 then M.click(h); did = true; break end
+				if s and s.Thickness == 3.5 and math.random() < 0.8 then M.click(h); did = true; break end
 			end
 		end
 		if not did then
@@ -241,8 +240,9 @@ M.click(M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text ==
 M.click(btn("バトル開始")); noErr("start 3")
 for _ = 1, 4 do
 	local arena; for _, f in ipairs(M.find(gui, function(c) return c.ZIndex == 20 and c.ClassName == "Frame" end)) do arena = f end
-	local sf = M.find(arena, function(c) return c.ClassName == "ScrollingFrame" end)[1]
-	for _, h in ipairs(sf._children) do if h.ClassName == "TextButton" then local st = h:FindFirstChildOfClass("UIStroke"); if st and st.Thickness == 3 then M.click(h); break end end end
+	for _, h in ipairs(M.find(arena, function(c) return c.ClassName == "TextButton" and c.Parent == arena and (c.ZIndex or 0) > 22 end)) do
+		local st = h:FindFirstChildOfClass("UIStroke"); if st and st.Thickness == 3.5 then M.click(h); break end
+	end
 end
 M.click(btn("準備完了")); M.runDelayed()
 M.click(btn("降参")); M.click(btn("もう一度で降参")); M.runDelayed(); noErr("surrender")

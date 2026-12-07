@@ -387,7 +387,14 @@ soundModal = function()
 	end
 	row(0.15, "🎵 BGM（音楽）", "bgm", "bgmOn", function() end)
 	row(0.47, "🔔 効果音", "se", "seOn", function() sfx("get") end)
-	place(label(pnl, "バーをタップすると音の大きさが変わります", { TextColor3 = MUTED, ZIndex = 52 }, 18), 0.05, 0.76, 0.9, 0.06)
+	place(label(pnl, "バーをタップすると音の大きさが変わります", { TextColor3 = MUTED, ZIndex = 52 }, 18), 0.05, 0.73, 0.9, 0.05)
+	-- 音のチェック（音のデータが読みこめているか）
+	local ok, total = 0, 0
+	local function chk(o) total = total + 1; local good = false; pcall(function() good = o.IsLoaded or o.TimeLength > 0 end); if good then ok = ok + 1 end end
+	for _, o in pairs(soundObjs) do chk(o) end
+	for _, o in pairs(bgmObjs) do chk(o) end
+	local playing = (bgmNow and bgmObjs[bgmNow] and bgmObjs[bgmNow].IsPlaying) and "再生中" or "停止"
+	place(label(pnl, "音のチェック：読みこみ " .. ok .. " / " .. total .. "　BGM " .. playing, { TextColor3 = (ok == total and total > 0) and Color3.fromRGB(120, 230, 150) or Color3.fromRGB(255, 140, 140), ZIndex = 52 }, 16), 0.05, 0.785, 0.9, 0.045)
 	local cb = place(button(pnl, "とじる", GOLD, function()
 		closeOverlay()
 		call("setSound", snd)
@@ -1838,20 +1845,25 @@ renderBattle = function()
 	local myTurn = Battle.myTurn(B)
 	-- 相手
 	sideInfo(cpu, 0.01, 0.02, 0.19, 0.17, true)
-	local bh = 0.17
+	local bh = 0.13
 	for i = 1, 3 do
 		local x = 0.44 - cardW(bh) * 1.5 - 0.01 + (i - 1) * (cardW(bh) + 0.01)
-		if cpu.bench[i] then monWidget(cpu.bench[i], "cpu", "bench", x, 0.01, bh) end
+		if cpu.bench[i] then monWidget(cpu.bench[i], "cpu", "bench", x, 0.005, bh) end
 	end
-	if cpu.active then monWidget(cpu.active, "cpu", "act", 0.44 - cardW(0.24) / 2, 0.195, 0.24) end
+	if cpu.active then monWidget(cpu.active, "cpu", "act", 0.44 - cardW(0.2) / 2, 0.145, 0.2) end
 	-- 自分
-	if me.active then monWidget(me.active, "me", "act", 0.44 - cardW(0.24) / 2, 0.445, 0.24) end
-	local mb = 0.16
+	if me.active then monWidget(me.active, "me", "act", 0.44 - cardW(0.2) / 2, 0.37, 0.2)
+	else
+		local e = place(make("Frame", { BackgroundTransparency = 0.75, BackgroundColor3 = PANEL }, arena), 0.44 - cardW(0.2) / 2, 0.37, cardW(0.2), 0.2)
+		corner(e, 0.07); stroke(e, GOLD, 1.5)
+		place(label(e, "バトル場", { TextColor3 = MUTED }, 18), 0.05, 0.42, 0.9, 0.16)
+	end
+	local mb = 0.14
 	for i = 1, 3 do
 		local x = 0.44 - cardW(mb) * 1.5 - 0.01 + (i - 1) * (cardW(mb) + 0.01)
-		if me.bench[i] then monWidget(me.bench[i], "me", "bench", x, 0.695, mb)
+		if me.bench[i] then monWidget(me.bench[i], "me", "bench", x, 0.585, mb)
 		else
-			local e = place(make("Frame", { BackgroundTransparency = 0.8, BackgroundColor3 = PANEL }, arena), x, 0.695, cardW(mb), mb)
+			local e = place(make("Frame", { BackgroundTransparency = 0.8, BackgroundColor3 = PANEL }, arena), x, 0.585, cardW(mb), mb)
 			corner(e, 0.07); stroke(e, LINE, 1)
 		end
 	end
@@ -1874,64 +1886,72 @@ renderBattle = function()
 	local rx, rw = 0.63, 0.36
 	if B.phase == "setup" then
 		if B.pvp and B.readyMe then
-			place(label(arena, "相手の準備を待っています…", { ZIndex = 22, TextColor3 = MUTED }, 24), rx, 0.45, rw, 0.12)
+			place(label(arena, "相手の準備を待っています…", { ZIndex = 22, TextColor3 = MUTED }, 24), rx, 0.42, rw, 0.12)
 		else
-			local rb = place(button(arena, "準備完了！", GOLD, function() send("ready") end, 30), rx, 0.45, rw, 0.12); rb.ZIndex = 22
+			local rb = place(button(arena, "準備完了！", GOLD, function() send("ready") end, 30), rx, 0.42, rw, 0.12); rb.ZIndex = 22
 			setEnabled(rb, me.active ~= nil)
-			if B.pvp and B.readyOpp then place(label(arena, "相手は準備できました", { ZIndex = 22, TextColor3 = MUTED }, 18), rx, 0.58, rw, 0.06) end
+			if B.pvp and B.readyOpp then place(label(arena, "相手は準備できました", { ZIndex = 22, TextColor3 = MUTED }, 18), rx, 0.55, rw, 0.06) end
 		end
 	elseif B.mode then
 		if B.mode ~= "replace" then
-			local cb = place(button(arena, "キャンセル", GRAY, function() B.mode = nil; B.pendingIdx = nil; B.log = ""; renderBattle() end, 22), rx + 0.08, 0.6, rw - 0.16, 0.09); cb.ZIndex = 22
+			local cb = place(button(arena, "キャンセル", GRAY, function() B.mode = nil; B.pendingIdx = nil; B.log = ""; renderBattle() end, 22), rx + 0.08, 0.58, rw - 0.16, 0.09); cb.ZIndex = 22
 		end
 	elseif me.active then
 		local atks = D.cards[me.active.id].atks
 		for i, a in ipairs(atks) do
 			local txt = costText(a.cost) .. "  " .. a.n .. "  " .. ((a.d > 0) and tostring(a.d) or "") .. (a.fx and ("\n" .. string.format(C.FX[a.fx], a.v)) or "")
-			local ab = place(button(arena, txt, PURPLE, function() send("attack", i) end, 20), rx, 0.42 + (i - 1) * 0.13, rw, 0.12)
+			local ab = place(button(arena, txt, PURPLE, function() send("attack", i) end, 20), rx, 0.36 + (i - 1) * 0.125, rw, 0.115)
 			ab.ZIndex = 22
 			setEnabled(ab, myTurn and Battle.canPay(me.active.en, a.cost))
 		end
 		local rt = Battle.rtCost(B, "me")
 		local rb = place(button(arena, "にげる " .. ((rt > 0) and string.rep("⚪", rt) or "（0）"), PANEL, function()
 			B.mode = "retreat"; B.log = "交代するベンチの幻獣を選んでね"; renderBattle()
-		end, 18), rx, 0.69, rw * 0.48, 0.09); rb.ZIndex = 22
+		end, 18), rx, 0.62, rw * 0.48, 0.09); rb.ZIndex = 22
 		stroke(rb)
 		setEnabled(rb, myTurn and #me.bench > 0 and not me.retreated and #me.active.en >= rt)
-		local eb = place(button(arena, "ターン終了", GOLD, function() send("end") end, 22), rx + rw * 0.52, 0.69, rw * 0.48, 0.09)
+		local eb = place(button(arena, "ターン終了", GOLD, function() send("end") end, 22), rx + rw * 0.52, 0.62, rw * 0.48, 0.09)
 		eb.ZIndex = 22
 		setEnabled(eb, myTurn)
 	end
 	-- エネルギー
 	if myTurn and me.energy and B.mode ~= "replace" then
 		local eh = 0.13
-		local eb = place(make("TextButton", { Text = ICON[me.energy], TextScaled = true, Font = FONT, BackgroundColor3 = elColor(me.energy), ZIndex = 22 }, arena), 0.53, 0.5, eh / ASPECT, eh)
+		local eb = place(make("TextButton", { Text = ICON[me.energy], TextScaled = true, Font = FONT, BackgroundColor3 = elColor(me.energy), ZIndex = 22 }, arena), 0.53, 0.42, eh / ASPECT, eh)
 		corner(eb, 0.5); stroke(eb, (B.mode == "energy") and WHITE or GOLD, 3)
-		place(label(arena, "エネルギー", { ZIndex = 22, TextColor3 = MUTED }, 14), 0.515, 0.635, 0.1, 0.04)
+		place(label(arena, "エネルギー", { ZIndex = 22, TextColor3 = MUTED }, 14), 0.515, 0.555, 0.1, 0.04)
 		eb.Activated:Connect(function()
 			if acting then return end
 			if B.mode == "energy" then B.mode = nil; B.log = "" else B.mode = "energy"; B.log = "エネルギーをつける幻獣を選んでね" end
 			renderBattle()
 		end)
 	end
-	-- 手札
-	local hh = 0.135
-	local hand = place(make("ScrollingFrame", { BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 4, ZIndex = 21,
-		ScrollingDirection = Enum.ScrollingDirection.X, AutomaticCanvasSize = Enum.AutomaticSize.X, CanvasSize = UDim2.new(0, 0, 1, 0) }, arena), 0.2, 0.855, 0.79, hh)
-	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, hand)
-	fitRowCards(hand)
+	-- 手札（大きく並べる。出せるカードは少し上がって光り、出せないカードは暗くなる）
+	local hh, hy = 0.235, 0.755
+	local cw = cardW(hh)
+	local n = #me.hand
+	local x0, x1 = 0.205, 0.99
+	local step = cw + 0.008
+	if n > 1 and cw + step * (n - 1) > x1 - x0 then step = (x1 - x0 - cw) / (n - 1) end -- 多いときは重ねる
+	local total = cw + step * math.max(0, n - 1)
+	local left = math.max(x0, math.min(x1 - total, 0.44 - total / 2))
 	for i, id in ipairs(me.hand) do
 		local c = D.cards[id]
-		local cf = cardFrame(hand, id, { button = true, mine = true, kira = (B.kiraMe or {})[id] and true or false })
-		cf.Size = rowCardSize(hand)
-		cf.LayoutOrder = i
-		cf.ZIndex = 22
 		local can = false
 		if c.field then can = myTurn and not B.mode and Battle.fieldBlock(B, id) == nil
 		elseif c.item then can = myTurn and not B.mode and Battle.itemBlock(B, "me", id) == nil
 		elseif c.from then can = myTurn and not B.mode and #Battle.awakenTargets(B, "me", id) > 0
 		else can = Battle.canPlay(B) and not B.readyMe end
-		if can then local s = cf:FindFirstChildOfClass("UIStroke"); if s then s.Color = GOLD; s.Thickness = 3 end end
+		local cf, cst = cardFrame(arena, id, { button = true, kira = (B.kiraMe or {})[id] and true or false })
+		place(cf, left + (i - 1) * step, hy + (can and -0.022 or 0.008), cw, hh)
+		cf.ZIndex = 22 + i
+		if can then
+			cst.Color = GOLD; cst.Thickness = 3.5
+			local g = make("UIGradient", { Color = GOLDSEQ }, cst)
+			fxReg[g] = function(t) g.Rotation = (t * 120) % 360 end
+		else
+			corner(make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(0, 0, 0), BackgroundTransparency = 0.5, BorderSizePixel = 0, ZIndex = 2 }, cf), 0.07)
+		end
 		cf.Activated:Connect(function()
 			if acting or B.phase == "over" then return end
 			if c.field then
