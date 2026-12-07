@@ -87,6 +87,14 @@ local function load(player)
 	p.tradeMode = p.tradeMode or "all"
 	p.tradeLog = p.tradeLog or {}
 	p.kira = p.kira or {}
+	-- テスト用のコインのプレゼント（C.GRANTS、1人1回だけ）
+	p.grants = p.grants or {}
+	for _, g in ipairs(C.GRANTS or {}) do
+		if not p.grants[g.id] and string.lower(player.Name) == string.lower(g.name) then
+			p.grants[g.id] = true
+			p.coins = (p.coins or 0) + (g.coins or 0)
+		end
+	end
 	return p
 end
 

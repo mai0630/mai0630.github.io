@@ -11,6 +11,10 @@ C.COIN_WIN = { easy = 30, mid = 50, hard = 80 }
 C.COIN_FIRST_WIN = 50       -- その日はじめての勝利ボーナス
 C.COIN_LOSE = 10
 C.DECK_SIZE = 20
+-- テストプレイ用：この名前のプレイヤーが次に入ったとき、1回だけコインをあげる
+C.GRANTS = {
+	{ id = "kaito_coin_1", name = "kaito_170307", coins = 3000 },
+}
 C.DECK_MIN_MON = 8 -- 幻獣カード（どうぐ・場所いがい）は8枚以上
 
 C.RATES = {
