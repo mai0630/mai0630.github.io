@@ -1728,29 +1728,31 @@ renderShop = function()
 		local c = D.cards[id]
 		local col, row = (i - 1) % 4, math.floor((i - 1) / 4)
 		local cell = place(make("Frame", { BackgroundTransparency = 1 }, grid), col / 4, row / 2, 1 / 4, 0.5)
+		-- カードと、その下の「未所持・ねだん」を同じ幅の箱に入れる（カードからはみ出さない）
+		local box = make("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.96, 0.98) }, cell)
+		make("UIAspectRatioConstraint", { AspectRatio = 0.72 * 0.82 }, box)
 		local done = ex.bought and ex.bought[id]
 		local face = Images.face and Images.face[id]
 		local cf
 		if face then
 			cf = make("ImageButton", { Image = face, BackgroundTransparency = 1, AutoButtonColor = false, ScaleType = Enum.ScaleType.Fit,
-				AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.02), Size = UDim2.fromScale(0.95, 0.8),
-				ImageTransparency = done and 0.5 or 0 }, cell)
+				Position = UDim2.fromScale(0, 0), Size = UDim2.fromScale(1, 0.82),
+				ImageTransparency = done and 0.5 or 0 }, box)
 			local fr = make("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, cf)
 			corner(fr, 0.07)
 			local st = stroke(fr, (c.r == "SSR" or myPasses.gold) and GOLD or RCOLOR[c.r], 3)
 			if c.r == "SSR" then spinStroke(st, GOLDSEQ, 90) end
 		else
-			cf = cardFrame(cell, id, { button = true })
-			cf.AnchorPoint = Vector2.new(0.5, 0); cf.Position = UDim2.fromScale(0.5, 0.02); cf.Size = UDim2.fromScale(0.95, 0.8)
+			cf = cardFrame(box, id, { button = true })
+			cf.Position = UDim2.fromScale(0, 0); cf.Size = UDim2.fromScale(1, 0.82)
 		end
-		make("UIAspectRatioConstraint", { AspectRatio = 0.72 }, cf)
 		local tagT = done and "交換済み" or ((owned(id) > 0) and ("所持" .. owned(id)) or "未所持")
-		local tag = place(label(cell, tagT, { BackgroundColor3 = done and GRAY or ((owned(id) > 0) and Color3.fromRGB(0, 0, 0) or RED), BackgroundTransparency = 0.15, ZIndex = 3 }, 14), 0.08, 0.835, 0.38, 0.11)
+		local tag = place(label(box, tagT, { BackgroundColor3 = done and GRAY or ((owned(id) > 0) and Color3.fromRGB(0, 0, 0) or RED), BackgroundTransparency = 0.15, ZIndex = 3 }, 14), 0, 0.85, 0.46, 0.13)
 		corner(tag, 0.4)
-		local pr = place(label(cell, "💰" .. C.EXCH[c.r], { TextColor3 = (c.r == "SSR" or c.r == "SR") and GOLD or WHITE, TextXAlignment = Enum.TextXAlignment.Left }, 20), 0.5, 0.835, 0.46, 0.11)
+		local pr = place(label(box, "💰" .. C.EXCH[c.r], { TextColor3 = (c.r == "SSR" or c.r == "SR") and GOLD or WHITE }, 20), 0.5, 0.85, 0.5, 0.13)
 		pr.TextStrokeTransparency = 0.4
 		if c.r == "SSR" then
-			local hot = place(label(cell, "✨SSR出現中！", { BackgroundColor3 = Color3.fromRGB(20, 12, 40), BackgroundTransparency = 0.2, TextColor3 = GOLD, TextStrokeTransparency = 0.2, ZIndex = 4 }, 16), 0.15, -0.02, 0.7, 0.09)
+			local hot = place(label(box, "✨SSR出現中！", { BackgroundColor3 = Color3.fromRGB(20, 12, 40), BackgroundTransparency = 0.2, TextColor3 = GOLD, TextStrokeTransparency = 0.2, ZIndex = 4 }, 16), 0.05, -0.05, 0.9, 0.08)
 			corner(hot, 0.4)
 			fxReg[hot] = function(t) hot.TextTransparency = 0.25 + 0.25 * math.sin(t * 5) end
 		end
