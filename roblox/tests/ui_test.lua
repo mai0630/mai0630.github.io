@@ -141,11 +141,11 @@ openFlow("無料パックを開ける")
 openFlow("無料パックを開ける")
 assert(has("パック回復中"), "no more free packs")
 assert(has("いまは「月影と雷鳴パック」の時間") and has("で「氷と雪の王国パック」に交代"), "rotation banner")
-openFlow("🎴 1パック")
+openFlow("1パック")
 assert(has("💰 200"), "coins after buy")
 M.click(btn("📊 確率")); noErr("odds"); assert(has("月影と雷鳴パック") and has("3種") and has("3 時間ごと") and has("0.1%（1000回に1回）") and has("0.01%（1万回に1回）") and has("5枚全部 SSR"), "odds tables"); M.click(btn("閉じる"))
 timeOff = 10800 -- 3時間たつと「氷と雪の王国パック」に交代
-openFlow("🎴 1パック") -- 古い画面のボタンでも、サーバーはいまのパックを開ける
+openFlow("1パック") -- 古い画面のボタンでも、サーバーはいまのパックを開ける
 assert(has("いまは「氷と雪の王国パック」の時間"), "rotated to yuki pack")
 -- 図鑑
 M.click(M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text == "📖 図鑑" end)[1]); noErr("book")
@@ -165,7 +165,7 @@ game:GetService("RunService").Heartbeat:Fire(0.016)
 assert(has("入れ替わり") and has("💰60"), "exchange lineup with timer")
 local function exBtns() return M.find(gui, function(c) return (c.ClassName == "ImageButton" or (c.ClassName == "TextButton" and c.Text == "")) and c.Parent and #M.find(c.Parent, function(x) return x.Parent == c.Parent and (x.Text == "未所持" or x.Text == "交換済み" or tostring(x.Text):sub(1, 6) == "所持") end) > 0 end) end
 local exCards = exBtns()
-assert(#exCards == 6, "6 cards in the exchange " .. #exCards)
+assert(#exCards == 8, "8 cards in the exchange " .. #exCards)
 M.click(exCards[1]); noErr("exchange modal") -- 1枚目は N（💰60）
 M.click(btn(" で交換")); noErr("exchange")
 assert(has("💰 40"), "coins after exchange")
@@ -178,11 +178,11 @@ do
 	local ids = Cf.exchangeAt(Dd, os.time())
 	local ids2 = Cf.exchangeAt(Dd, os.time() + Cf.EXCH_SEC)
 	local same = 0
-	for k = 1, 6 do if ids[k] == ids2[k] then same = same + 1 end end
-	assert(same < 6, "lineup changes next rotation")
+	for k = 1, 8 do if ids[k] == ids2[k] then same = same + 1 end end
+	assert(same < 8, "lineup changes next rotation")
 	assert(Dd.cards[ids[1]].r == "N" and Dd.cards[ids[3]].r == "R", "slot rarities")
 	local ssr = 0
-	for k = 0, 399 do local x = Cf.exchangeAt(Dd, k * Cf.EXCH_SEC); if Dd.cards[x[6]].r == "SSR" then ssr = ssr + 1 end end
+	for k = 0, 399 do local x = Cf.exchangeAt(Dd, k * Cf.EXCH_SEC); if Dd.cards[x[8]].r == "SSR" then ssr = ssr + 1 end end
 	print("exchange SSR rotations /400", ssr)
 	assert(ssr > 60 and ssr < 140, "SSR sometimes")
 end
@@ -420,7 +420,7 @@ do
 	for _, pr in pairs(_G.GENJU_TEST.profiles) do pr.coins = 5000 end
 	_G.GENJU_TEST.call("get")
 	M.click(M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text == "🏠 ホーム" end)[1]); noErr("home for 10")
-	local b10 = M.find(gui, function(c) return c.ClassName == "TextButton" and tostring(c.Text):find("🎴×10", 1, true) end)[1]
+	local b10 = M.find(gui, function(c) return c.ClassName == "TextButton" and tostring(c.Text):find("10パック\n💰1000", 1, true) end)[1]
 	assert(b10, "10 pack button")
 	M.advance(30); M.click(b10); noErr("buy 10")
 	local tapLayer = M.find(gui, function(c) return c.ClassName == "TextButton" and c.ZIndex == 60 and c.Text == "" end)[1]

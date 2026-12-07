@@ -116,9 +116,9 @@ C.SSR_PACK_RATE = 0.0001 -- 5枚すべてSSRの「伝説のSSRパック」（1�
 C.SELL = { N = 5, R = 15, SR = 40, SSR = 100 }      -- ダブり（3枚目から）をコインに
 C.EXCH = { N = 60, R = 150, SR = 500, SSR = 2000 }  -- カード交換所（SSRは高め）
 -- 交換所は時間交代制：EXCH_SEC ごとに6枚が入れかわる（みんな同じ6枚）。1枚ずつ、その回に1回だけ交換できる
--- 1・2枚目 N、3・4枚目 R、5枚目 SR（たまにR）、6枚目 SR（ときどきSSR！）
+-- 8枚：1・2枚目 N、3〜5枚目 R、6枚目 SR（たまにR）、7枚目 SR、8枚目 SR（ときどきSSR！）
 C.EXCH_SEC = 3 * 3600
-C.EXCH_SLOTS = { { N = 1 }, { N = 1 }, { R = 1 }, { R = 1 }, { SR = 0.8, R = 0.2 }, { SSR = 0.25, SR = 0.75 } }
+C.EXCH_SLOTS = { { N = 1 }, { N = 1 }, { R = 1 }, { R = 1 }, { R = 1 }, { SR = 0.8, R = 0.2 }, { SR = 1 }, { SSR = 0.25, SR = 0.75 } }
 function C.exchangeAt(D, t)
 	local slot = math.floor(t / C.EXCH_SEC)
 	local seed = (slot * 7919 + 104729) % 2147483647

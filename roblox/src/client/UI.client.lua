@@ -1496,10 +1496,10 @@ renderHome = function()
 	PREM_IMG.halo(right, 0.63, 0.1, 0.22, 0.38, 1)
 	local pim = place(packImage(right, "premium", selPack), 0.63, 0.1, 0.22, 0.38); pim.ZIndex = 2
 	-- 1パック と 10パック を左右にならべる（押しやすい大きさ）
-	local b1 = place(button(right, "🎴 1パック\n💰" .. C.PRICE.normal, PURPLE, function() openPackFlow("buyPack", "normal") end, 20), 0.04, 0.49, 0.215, 0.13)
-	local b3 = place(button(right, "🎴×10 10パック\n💰" .. C.PRICE.normal * 10, PURPLE, function() openPackFlow("buyPack10", "normal") end, 20), 0.265, 0.49, 0.215, 0.13)
-	local b2 = place(button(right, "👑 1パック\n💰" .. C.PRICE.premium, RED, function() openPackFlow("buyPack", "premium") end, 20), 0.52, 0.49, 0.215, 0.13)
-	local b4 = place(button(right, "👑×10 10パック\n💰" .. C.PRICE.premium * 10, RED, function() openPackFlow("buyPack10", "premium") end, 20), 0.745, 0.49, 0.215, 0.13)
+	local b1 = place(button(right, "1パック\n💰" .. C.PRICE.normal, PURPLE, function() openPackFlow("buyPack", "normal") end, 20), 0.04, 0.49, 0.215, 0.13)
+	local b3 = place(button(right, "10パック\n💰" .. C.PRICE.normal * 10, PURPLE, function() openPackFlow("buyPack10", "normal") end, 20), 0.265, 0.49, 0.215, 0.13)
+	local b2 = place(button(right, "プレミアム 1パック\n💰" .. C.PRICE.premium, RED, function() openPackFlow("buyPack", "premium") end, 20), 0.52, 0.49, 0.215, 0.13)
+	local b4 = place(button(right, "プレミアム 10パック\n💰" .. C.PRICE.premium * 10, RED, function() openPackFlow("buyPack10", "premium") end, 20), 0.745, 0.49, 0.215, 0.13)
 	stroke(b3, GOLD, 2); stroke(b4, GOLD, 2)
 	setEnabled(b1, P.coins >= C.PRICE.normal); setEnabled(b2, P.coins >= C.PRICE.premium)
 	setEnabled(b3, P.coins >= C.PRICE.normal * 10); setEnabled(b4, P.coins >= C.PRICE.premium * 10)
@@ -1662,15 +1662,15 @@ renderShop = function()
 			task.spawn(function() call("get"); if tl.Parent and current == "shop" then renderShop() end end)
 		end
 	end
-	place(label(r, "3時間ごとに6枚が入れ替わるよ。欲しいカードが出るかは運次第！ 6枚目には、ときどきSSRが出ることも…（1枚ずつ、1回だけ交換できます）",
+	place(label(r, "3時間ごとに8枚が入れ替わるよ。欲しいカードが出るかは運次第！ 8枚目には、ときどきSSRが出ることも…（1枚ずつ、1回だけ交換できます）",
 		{ TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true }, 16), 0.03, 0.12, 0.94, 0.1)
-	-- 3列×2行。カードの形（0.72）をくずさない。表はレア度・HP・名前つきの「カードの表」の絵
+	-- 4列×2行。カードの形（0.72）をくずさない。表はレア度・HP・名前つきの「カードの表」の絵
 	local n = #ex.ids
 	local grid = place(make("Frame", { BackgroundTransparency = 1 }, r), 0.03, 0.23, 0.94, 0.76)
 	for i, id in ipairs(ex.ids) do
 		local c = D.cards[id]
-		local col, row = (i - 1) % 3, math.floor((i - 1) / 3)
-		local cell = place(make("Frame", { BackgroundTransparency = 1 }, grid), col / 3, row / 2, 1 / 3, 0.5)
+		local col, row = (i - 1) % 4, math.floor((i - 1) / 4)
+		local cell = place(make("Frame", { BackgroundTransparency = 1 }, grid), col / 4, row / 2, 1 / 4, 0.5)
 		local done = ex.bought and ex.bought[id]
 		local face = Images.face and Images.face[id]
 		local cf
