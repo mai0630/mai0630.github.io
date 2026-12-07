@@ -4,6 +4,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local StarterGui = game:GetService("StarterGui")
 local SoundService = game:GetService("SoundService")
+local RunService = game:GetService("RunService")
+local MarketplaceService = game:GetService("MarketplaceService")
 
 local player = Players.LocalPlayer
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -110,6 +112,7 @@ local packChip = place(label(topbar, "🎴 0", { BackgroundTransparency = 0.2, B
 corner(packChip, 0.5); stroke(packChip)
 local soundBtn = place(make("TextButton", { Text = "🔊", TextScaled = true, Font = FONT, BackgroundTransparency = 1, TextColor3 = WHITE }, topbar), 0.95, 0.2, 0.04, 0.6)
 soundBtn.Activated:Connect(function() soundOn = not soundOn; soundBtn.Text = soundOn and "🔊" or "🔇"; sfx("click") end)
+local passBtn = place(make("TextButton", { Text = "✨ パス", TextScaled = true, Font = FONT, BackgroundColor3 = Color3.fromRGB(120, 80, 20), TextColor3 = WHITE }, topbar), 0.52, 0.2, 0.12, 0.6)
 
 local content = place(make("Frame", { BackgroundTransparency = 1 }, stage), 0.02, 0.11, 0.96, 0.76)
 local nav = place(make("Frame", { BackgroundColor3 = PANEL }, stage), 0.15, 0.89, 0.7, 0.1)
@@ -140,6 +143,23 @@ local function toast(msg)
 end
 
 -- ---------- カード ----------
+local myPasses = {} -- 持っているゲームパス（サーバーから届く）
+-- キラキラパス：金色の枠がくるくる光る
+local kiraGrads = setmetatable({}, { __mode = "k" })
+RunService.Heartbeat:Connect(function()
+	local r = (os.clock() * 120) % 360
+	for g in pairs(kiraGrads) do if g.Parent then g.Rotation = r else kiraGrads[g] = nil end end
+end)
+local function addKira(f, st)
+	st.Color = WHITE; st.Thickness = math.max(st.Thickness, 3)
+	local g = make("UIGradient", { Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 200, 60)), ColorSequenceKeypoint.new(0.45, Color3.fromRGB(255, 255, 230)),
+		ColorSequenceKeypoint.new(0.55, Color3.fromRGB(255, 255, 230)), ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 170, 40)) }) }, st)
+	kiraGrads[g] = true
+	local m = place(label(f, "✨", { TextStrokeTransparency = 1 }, 22), 0.72, 0.56, 0.24, 0.12)
+	m.ZIndex = (f.ZIndex or 1) + 1
+end
+
 local function cardFrame(parent, id, opts)
 	opts = opts or {}
 	local c = D.cards[id]
@@ -166,6 +186,7 @@ local function cardFrame(parent, id, opts)
 			local ab = place(label(f, "覚醒", { BackgroundColor3 = GOLD, TextColor3 = Color3.fromRGB(58, 35, 0) }, 14), 0.04, 0.13, 0.3, 0.08)
 			corner(ab, 0.4)
 		end
+		if opts.mine and myPasses.kira and not locked then addKira(f, st) end
 		if c.field and not locked then
 			local fb = place(label(f, "場所", { BackgroundColor3 = Color3.fromRGB(70, 170, 110), TextColor3 = WHITE }, 14), 0.04, 0.13, 0.3, 0.08)
 			corner(fb, 0.4)
@@ -226,7 +247,7 @@ local current = "home"
 local function call(action, a1, a2)
 	local ok, res = pcall(function() return api:InvokeServer(action, a1, a2) end)
 	if not ok or type(res) ~= "table" then toast("通信エラー。もう一度ためしてね"); return nil end
-	if res.profile then P = res.profile; gotAt = os.clock() end
+	if res.profile then P = res.profile; myPasses = P.passes or {}; gotAt = os.clock() end
 	if res.err then toast(res.err) end
 	return res
 end
@@ -294,7 +315,7 @@ local function revealPack(res, again)
 		local w = cardW(h)
 		local x0 = 0.5 - (w * 5 + 0.015 * 4) / 2
 		for i, id in ipairs(ids) do
-			local cf = place(cardFrame(ov, id, { button = true }), x0 + (i - 1) * (w + 0.015), 0.18, w, h)
+			local cf = place(cardFrame(ov, id, { button = true, mine = true }), x0 + (i - 1) * (w + 0.015), 0.18, w, h)
 			cf.ZIndex = 51
 			cf.Activated:Connect(function() showDetail(id) end)
 			if isNew[i] then
@@ -312,7 +333,7 @@ local function revealPack(res, again)
 		local id = ids[idx]
 		local c = D.cards[id]
 		local h = 0.7
-		shown = place(cardFrame(ov, id), 0.5 - cardW(h) / 2, 0.08, cardW(h), h)
+		shown = place(cardFrame(ov, id, { mine = true }), 0.5 - cardW(h) / 2, 0.08, cardW(h), h)
 		shown.ZIndex = 51
 		hint.Text = idx .. " / " .. #ids .. "　タップで次へ" .. (isNew[idx] and "　✨NEW" or "")
 		if c.r == "SSR" then flash(true); toast("SSR " .. c.name .. "!!"); sfx("ssr")
@@ -357,6 +378,50 @@ openPackFlow = function(action, kind)
 	elseif action == "buyPack" and P.coins >= C.PRICE[kind] then again = { text = "もう1パック買う（💰" .. C.PRICE[kind] .. "）", fn = function() openPackFlow("buyPack", kind) end } end
 	revealPack(res, again)
 end
+
+-- ---------- ゲームパス ----------
+local passModal
+passModal = function()
+	local ov = openOverlay()
+	local pnl = panel(ov, 0.12, 0.06, 0.76, 0.88); pnl.ZIndex = 51
+	place(label(pnl, "✨ パス（Robux）", { TextColor3 = GOLD, ZIndex = 52 }, 32), 0.04, 0.02, 0.92, 0.08)
+	place(label(pnl, "見た目が変わるだけで、バトルの強さやカードの出やすさは変わりません。\n買うときは、おうちの人に聞いてからにしてね。", { TextColor3 = MUTED, ZIndex = 52 }, 18), 0.04, 0.1, 0.92, 0.1)
+	for i, ps in ipairs(C.PASSES) do
+		local x = 0.04 + (i - 1) * 0.47
+		local card = panel(pnl, x, 0.22, 0.45, 0.62); card.ZIndex = 52
+		place(label(card, ps.i .. " " .. ps.n, { TextColor3 = GOLD, ZIndex = 53 }, 30), 0.05, 0.04, 0.9, 0.14)
+		place(label(card, ps.t, { ZIndex = 53, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top }, 20), 0.07, 0.22, 0.86, 0.45)
+		local owned = myPasses[ps.key]
+		local text
+		if owned then text = "✅ 持っています"
+		elseif ps.id <= 0 then text = "じゅんび中"
+		else
+			text = "買う"
+			local ok, info = pcall(function() return MarketplaceService:GetProductInfo(ps.id, Enum.InfoType.GamePass) end)
+			if ok and info and info.PriceInRobux then text = "R$ " .. info.PriceInRobux .. " で買う" end
+		end
+		local b = place(button(card, text, owned and GRAY or GOLD, function()
+			if owned or ps.id <= 0 then return end
+			pcall(function() MarketplaceService:PromptGamePassPurchase(player, ps.id) end)
+		end, 24), 0.1, 0.74, 0.8, 0.18)
+		b.ZIndex = 53
+		setEnabled(b, not owned and ps.id > 0)
+	end
+	local x = place(button(pnl, "とじる", GOLD, closeOverlay, 22), 0.38, 0.88, 0.24, 0.09); x.ZIndex = 52
+end
+corner(passBtn, 0.3)
+passBtn.Activated:Connect(function() sfx("click"); passModal() end)
+MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(pl, id, bought)
+	if pl ~= player or not bought then return end
+	task.wait(1)
+	call("passes")
+	for _, ps in ipairs(C.PASSES) do
+		if ps.id == id then flash(true); sfx("ssr"); toast(ps.i .. " " .. ps.n .. " を手に入れました！ ありがとう！") end
+	end
+	local wasOpen = overlay.Visible
+	go(current)
+	if wasOpen then passModal() end
+end)
 
 -- ---------- 確率の表示 ----------
 local function oddsModal()
@@ -465,7 +530,7 @@ renderBook = function()
 		local ok = (f == "all" or c.r == f or (f == "awk" and c.from) or (f == "item" and (c.item or c.field))) and (bookPack == "all" or c.pk == bookPack)
 		if ok then
 			local locked = owned(c.id) == 0
-			local cf = cardFrame(sf, c.id, { button = true, locked = locked })
+			local cf = cardFrame(sf, c.id, { button = true, locked = locked, mine = true })
 			cf.LayoutOrder = c.order
 			if not locked then
 				local cnt = place(label(cf, "×" .. owned(c.id), { BackgroundColor3 = Color3.fromRGB(0, 0, 0), BackgroundTransparency = 0.3 }, 14), 0.66, 0.68, 0.3, 0.1)
@@ -638,7 +703,7 @@ renderDeck = function()
 		local ok = owned(c.id) > 0 and (f == "all" or (f == "mon" and C.isBasic(D, c.id)) or (f == "awk" and c.from) or (f == "item" and (c.item or c.field)))
 		if ok then
 			any = true
-			local cf = cardFrame(sf, c.id, { button = true })
+			local cf = cardFrame(sf, c.id, { button = true, mine = true })
 			cf.LayoutOrder = c.order
 			local inDeck = edit.cards[c.id] or 0
 			local lim = math.min(2, owned(c.id))
@@ -838,7 +903,7 @@ end
 
 local function tradeDone(data)
 	TV = nil; renderTradeWin()
-	if data.profile then P = data.profile; gotAt = os.clock() end
+	if data.profile then P = data.profile; myPasses = P.passes or {}; gotAt = os.clock() end
 	refreshTop()
 	local ov = openOverlay()
 	place(label(ov, "トレード成立！", { TextColor3 = GOLD, ZIndex = 51 }, 60), 0.2, 0.08, 0.6, 0.14)
@@ -857,7 +922,7 @@ end
 
 -- プレゼントが届いた
 giftsArrived = function(data)
-	if data.profile then P = data.profile; gotAt = os.clock() end
+	if data.profile then P = data.profile; myPasses = P.passes or {}; gotAt = os.clock() end
 	refreshTop()
 	local list = data.list or {}
 	if #list == 0 then return end
@@ -1024,7 +1089,7 @@ renderTrade = function()
 	for i, pl in ipairs(info.players) do
 		if i > 5 then break end
 		local y = 0.15 + (i - 1) * 0.14
-		place(label(l, pl.name .. "\n図鑑 " .. (pl.kinds or 0) .. "/" .. #D.list, { TextXAlignment = Enum.TextXAlignment.Left }, 18), 0.05, y, 0.32, 0.12)
+		place(label(l, pl.name .. (pl.marks or "") .. "\n図鑑 " .. (pl.kinds or 0) .. "/" .. #D.list, { TextXAlignment = Enum.TextXAlignment.Left }, 18), 0.05, y, 0.32, 0.12)
 		place(button(l, "📖 図鑑", PANEL, function() peekBook(pl.uid, pl.name) end, 16), 0.37, y + 0.01, 0.12, 0.1)
 		if pl.open and not pl.busy then
 			place(button(l, "🤝 トレード", PURPLE, function()
@@ -1124,7 +1189,7 @@ end
 local function monWidget(m, side, where, x, y, h)
 	local w = cardW(h)
 	local pick = B.mode and Battle.pickable(B, side, where, m)
-	local f, st = cardFrame(arena, m.id, { button = true, noHp = true })
+	local f, st = cardFrame(arena, m.id, { button = true, noHp = true, mine = side == "me" })
 	place(f, x, y, w, h); f.ZIndex = 21
 	if pick then st.Color = GOLD; st.Thickness = 4 end
 	local maxHp = D.cards[m.id].hp
@@ -1276,7 +1341,7 @@ end
 
 local function finishBattle(out)
 	if not B then return end
-	if out.profile then P = out.profile; gotAt = os.clock() end
+	if out.profile then P = out.profile; myPasses = P.passes or {}; gotAt = os.clock() end
 	local coin = out.coin or 0
 	refreshTop()
 	local ov = openOverlay()
@@ -1394,7 +1459,7 @@ renderBattle = function()
 	make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, hand)
 	for i, id in ipairs(me.hand) do
 		local c = D.cards[id]
-		local cf = cardFrame(hand, id, { button = true })
+		local cf = cardFrame(hand, id, { button = true, mine = true })
 		cf.Size = UDim2.new(0, 0, 1, -6)
 		make("UIAspectRatioConstraint", { AspectRatio = 0.72, DominantAxis = Enum.DominantAxis.Height }, cf)
 		cf.LayoutOrder = i

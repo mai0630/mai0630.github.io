@@ -16,6 +16,7 @@ local C3mt = {}
 C3mt.__index = { Lerp = function(a, b, t) return setmetatable({ r = a.r + (b.r - a.r) * t, g = a.g, b = a.b }, C3mt) end }
 Color3 = { fromRGB = function(r, g, b) assert(r and g and b, "fromRGB"); return setmetatable({ r = r, g = g, b = b }, C3mt) end }
 ColorSequence = { new = function(a, b) return { a, b } end }
+ColorSequenceKeypoint = { new = function(t, c) return { t, c } end }
 TweenInfo = { new = function() return {} end }
 local function enumTable(path)
 	return setmetatable({}, { __index = function(t, k) local v = enumTable(path .. "." .. k); rawset(t, k, v); return v end, __tostring = function() return path end })
@@ -93,6 +94,14 @@ function Players:GetPlayers() local o = {} for _, p in ipairs(M.players) do tabl
 function M.newPlayer(name, uid) local p = newInst("Player"); p.Name = name; p.DisplayName = name; p.UserId = uid; return p end
 svc("TweenService").Create = function() return { Play = function() end } end
 svc("StarterGui").SetCoreGuiEnabled = function() end
+svc("RunService").Heartbeat = Signal()
+local MS = svc("MarketplaceService")
+MS.PromptGamePassPurchaseFinished = Signal()
+M.ownedPasses = {} -- [uid] = { [passId] = true }
+M.prompts = {}
+function MS:UserOwnsGamePassAsync(uid, id) return (M.ownedPasses[uid] or {})[id] == true end
+function MS:GetProductInfo(id) return { PriceInRobux = 99 } end
+function MS:PromptGamePassPurchase(pl, id) table.insert(M.prompts, id) end
 M.played = {}
 svc("SoundService").PlayLocalSound = function(_, snd) table.insert(M.played, snd.SoundId) end
 local store = { data = {} }

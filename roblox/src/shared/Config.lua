@@ -257,6 +257,18 @@ C.PVP_TURN_SEC = 60     -- 1回の操作の持ち時間（すぎると自動で�
 C.GIFT_PER_DAY = 1      -- フレンドへのプレゼントは1日1枚
 C.GIFT_MIN_OWN = 3      -- 3枚以上持っているカードだけ（デッキ用に2枚は残る）
 
+-- ---------- ゲームパス（Robux。見た目だけで、強さは変わらない） ----------
+-- id は Roblox で作ったパスの番号（0 のあいだは「準備中」）
+C.PASSES = {
+	{ key = "kira", id = 0, n = "キラキラパス", i = "✨", t = "自分のカードが金色にキラキラ光る特別な枠になります。\nランキングや「みんな」の名前に✨がつきます。" },
+	{ key = "ouen", id = 0, n = "応援パス", i = "💖", t = "ゲームを応援してくれた人のしるし。\nランキングや「みんな」の名前に💖がつきます。" },
+}
+function C.passMarks(passes)
+	local s = ""
+	if passes then for _, ps in ipairs(C.PASSES) do if passes[ps.key] then s = s .. ps.i end end end
+	return s
+end
+
 -- ---------- トレード ----------
 C.TRADE_MAX_CARDS = 5   -- 1回に出せる枚数
 C.TRADE_PER_DAY = 5     -- 1日の回数

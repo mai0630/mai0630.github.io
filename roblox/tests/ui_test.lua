@@ -6,6 +6,8 @@ math.randomseed(tonumber(arg and arg[1]) or 7)
 local function fail(msg) print("FAIL: " .. msg); for _, e in ipairs(M.errors) do print("  err: " .. e) end os.exit(1) end
 local function noErr(where) if #M.errors > 0 then fail("errors at " .. where) end end
 
+local Cfg = require(game:GetService("ReplicatedStorage"):FindFirstChild("Shared"):FindFirstChild("Config"))
+Cfg.PASSES[1].id = 111; Cfg.PASSES[2].id = 222
 dofile("roblox/src/server/Main.server.lua")
 game:GetService("Players").PlayerAdded:Fire(M.player)
 _G.GENJU_TEST = _G.GENJU_TEST or {}
@@ -193,6 +195,20 @@ print("surrender ok", c0)
 local coinText
 for _, t in ipairs(M.texts(gui)) do if t:find("^💰 %d") then coinText = t end end
 print("coins", coinText)
+-- ゲームパス
+M.click(btn("✨ パス")); noErr("pass modal")
+assert(has("R$ 99 で買う"), "price shown")
+M.click(btn("R$ 99 で買う")); noErr("prompt")
+assert(M.prompts[1] == 111, "prompt kira")
+M.ownedPasses[1] = { [111] = true }
+game:GetService("MarketplaceService").PromptGamePassPurchaseFinished:Fire(M.player, 111, true)
+M.runDelayed(); noErr("bought")
+assert(has("✅ 持っています"), "owned shown")
+M.click(btn("とじる"))
+M.click(M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text == "📖 図鑑" end)[1]); noErr("book kira")
+assert(has("✨"), "kira mark on cards")
+local kiraCount = #M.find(gui, function(c) return c.Text == "✨" and M.visible(c) end)
+assert(kiraCount > 0, "kira frames " .. kiraCount)
 game:GetService("Players").PlayerRemoving:Fire(M.player)
 local saved = M.store.data.u_1
 for k, v in pairs(M.store.data) do print("key", k, v.coins, v.stats and v.stats.battles) end

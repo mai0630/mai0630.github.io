@@ -94,6 +94,8 @@ pcall(function()
 	rankStores.wins = DataStoreService:GetOrderedDataStore("GenjuRank_wins_v1")
 	rankStores.kinds = DataStoreService:GetOrderedDataStore("GenjuRank_kinds_v1")
 end)
+local badgeStore -- パスのしるし（ランキングで、いない人の名前にもつけるため）
+pcall(function() badgeStore = DataStoreService:GetDataStore("GenjuBadges_v1") end)
 local rankSent = {} -- [player] = { wins = n, kinds = n }（同じ数は送らない）
 local function kindsOf(p)
 	local n = 0
@@ -125,12 +127,13 @@ local function charges(p)
 end
 
 -- クライアントに渡す情報
+local passOf = setmetatable({}, { __mode = "k" }) -- [プロフィール] = { kira = true, ... }（保存しない。入るたびに確かめる）
 local function view(p)
 	local c = charges(p)
 	local nextIn = 0
 	if c < C.PACK_MAX then nextIn = C.PACK_INTERVAL - ((os.time() - p.packBase) % C.PACK_INTERVAL) end
 	return { cards = p.cards, coins = p.coins, charges = c, nextIn = nextIn, stats = p.stats, now = os.time(), pity = p.pity,
-		daily = p.daily, claimed = p.claimed, tickets = p.tickets, deck = p.deck, tradeMode = p.tradeMode }
+		daily = p.daily, claimed = p.claimed, tickets = p.tickets, deck = p.deck, tradeMode = p.tradeMode, passes = passOf[p] or {} }
 end
 
 -- 日がかわったらデイリーをリセットし、ログイン日数を数える
@@ -559,7 +562,7 @@ function actions.tradeList(player, p)
 	local list = {}
 	for _, pl in ipairs(Players:GetPlayers()) do
 		if pl ~= player and profiles[pl] then
-			table.insert(list, { uid = pl.UserId, name = pname(pl), kinds = kindsOf(profiles[pl]), open = accepts(pl, player), busy = tradeOf[pl] ~= nil or battles[pl] ~= nil })
+			table.insert(list, { uid = pl.UserId, name = pname(pl), marks = C.passMarks(passOf[profiles[pl]]), kinds = kindsOf(profiles[pl]), open = accepts(pl, player), busy = tradeOf[pl] ~= nil or battles[pl] ~= nil })
 		end
 	end
 	return { players = list, left = tradesLeft(p), log = p.tradeLog }
@@ -582,6 +585,12 @@ local function nameOf(uid)
 	if not n then
 		local ok, r = pcall(function() return Players:GetNameFromUserIdAsync(uid) end)
 		n = ok and r or "？？？"
+	end
+	if pl and profiles[pl] then
+		n = n .. C.passMarks(passOf[profiles[pl]])
+	elseif badgeStore then
+		local ok, b = pcall(function() return badgeStore:GetAsync("b_" .. uid) end)
+		if ok and type(b) == "table" then n = n .. C.passMarks(b) end
 	end
 	nameCache[uid] = n
 	return n
@@ -815,8 +824,44 @@ api.OnServerInvoke = function(player, action, arg1, arg2)
 	return res
 end
 
+-- ---------- ゲームパス ----------
+local MarketplaceService = game:GetService("MarketplaceService")
+local function passKey(id) for _, ps in ipairs(C.PASSES) do if ps.id == id and id > 0 then return ps.key end end end
+local function saveBadges(player, t)
+	if not badgeStore then return end
+	pcall(function() badgeStore:SetAsync("b_" .. player.UserId, t) end)
+end
+local function checkPasses(player)
+	local p = profiles[player]
+	if not p then return end
+	local t = {}
+	for _, ps in ipairs(C.PASSES) do
+		if ps.id > 0 then
+			local ok, own = pcall(function() return MarketplaceService:UserOwnsGamePassAsync(player.UserId, ps.id) end)
+			if ok and own then t[ps.key] = true end
+		end
+	end
+	passOf[p] = t
+	if next(t) then saveBadges(player, t) end
+	nameCache[player.UserId] = nil
+end
+MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, id, bought)
+	local key = passKey(id)
+	local p = profiles[player]
+	if not (bought and key and p) then return end
+	passOf[p] = passOf[p] or {}
+	passOf[p][key] = true
+	saveBadges(player, passOf[p])
+	nameCache[player.UserId] = nil
+end)
+function actions.passes(player, p)
+	checkPasses(player)
+	return {}
+end
+
 Players.PlayerAdded:Connect(function(player)
 	profiles[player] = load(player)
+	task.spawn(checkPasses, player)
 	task.delay(5, checkMail, player) -- 画面の準備ができたころにプレゼントを確認
 end)
 for _, pl in ipairs(Players:GetPlayers()) do
