@@ -25,6 +25,21 @@ local function btn(p) return M.button(gui, p) end
 -- トレードのページ
 M.click(M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text == "🤝 みんな" end)[1]); noErr("page")
 check(has("同じサーバーの人") and has("Friend") and has("今日のこり 5回"), "trade page")
+check(has("図鑑 3/"), "kinds shown")
+-- 相手の図鑑を見る
+M.click(btn("📖 図鑑")); noErr("peek")
+check(has("Friend の図鑑　3 / "), "peek title")
+M.click(btn("自分が持っていないカード")); noErr("peek new")
+check(#M.find(gui, function(c) return c.Text == "持ってない！" and M.visible(c) end) == 2, "two cards I don't own")
+M.click(btn("とじる"))
+-- ランキング
+M.click(btn("🏆 ランキング")); noErr("ranking")
+check(has("🏆 ランキング") and has("あなた："), "ranking modal")
+M.click(btn("図鑑の種類")); noErr("ranking kinds")
+check(has("Friend") and has("Tester"), "both ranked " .. tostring(has("Tester")))
+M.click(btn("とじる"))
+check(as1("ranking", "xx").err, "bad ranking kind")
+check(as1("peekBook", 999).err, "peek missing player")
 
 -- 相手から申し込み → ことわる
 check(as2("tradeRequest", 1).ok, "p2 request")

@@ -88,11 +88,36 @@ local function load(player)
 	return p
 end
 
+-- ランキング（勝利数・図鑑の種類）
+local rankStores = {}
+pcall(function()
+	rankStores.wins = DataStoreService:GetOrderedDataStore("GenjuRank_wins_v1")
+	rankStores.kinds = DataStoreService:GetOrderedDataStore("GenjuRank_kinds_v1")
+end)
+local rankSent = {} -- [player] = { wins = n, kinds = n }（同じ数は送らない）
+local function kindsOf(p)
+	local n = 0
+	for id, k in pairs(p.cards) do if k > 0 and D.cards[id] then n = n + 1 end end
+	return n
+end
+local function rankValues(p) return { wins = (p.stats and p.stats.wins) or 0, kinds = kindsOf(p) } end
+local function pushRank(player, p)
+	local sent = rankSent[player] or {}
+	rankSent[player] = sent
+	for k, v in pairs(rankValues(p)) do
+		if rankStores[k] and sent[k] ~= v and v > 0 then
+			local ok = pcall(function() rankStores[k]:SetAsync(tostring(player.UserId), v) end)
+			if ok then sent[k] = v end
+		end
+	end
+end
+
 local function save(player)
 	local p = profiles[player]
 	if not p or not store then return end
 	local ok = pcall(function() store:SetAsync("u_" .. player.UserId, p) end)
 	if ok then dirty[player] = nil end
+	pcall(pushRank, player, p)
 end
 
 local function charges(p)
@@ -534,11 +559,53 @@ function actions.tradeList(player, p)
 	local list = {}
 	for _, pl in ipairs(Players:GetPlayers()) do
 		if pl ~= player and profiles[pl] then
-			table.insert(list, { uid = pl.UserId, name = pname(pl), open = accepts(pl, player), busy = tradeOf[pl] ~= nil or battles[pl] ~= nil })
+			table.insert(list, { uid = pl.UserId, name = pname(pl), kinds = kindsOf(profiles[pl]), open = accepts(pl, player), busy = tradeOf[pl] ~= nil or battles[pl] ~= nil })
 		end
 	end
 	return { players = list, left = tradesLeft(p), log = p.tradeLog }
 end
+-- 同じサーバーの人の図鑑を見る
+function actions.peekBook(player, p, uid)
+	local target = findPlayer(tonumber(uid))
+	if not target or not profiles[target] then return { err = "その人は見つかりません" } end
+	local cards = {}
+	for id, k in pairs(profiles[target].cards) do if k > 0 and D.cards[id] then cards[id] = k end end
+	return { name = pname(target), cards = cards }
+end
+
+-- ランキング（上位10人）。DataStore を使いすぎないよう60秒ためておく
+local rankCache, nameCache = {}, {}
+local function nameOf(uid)
+	if nameCache[uid] then return nameCache[uid] end
+	local pl = findPlayer(uid)
+	local n = pl and pname(pl)
+	if not n then
+		local ok, r = pcall(function() return Players:GetNameFromUserIdAsync(uid) end)
+		n = ok and r or "？？？"
+	end
+	nameCache[uid] = n
+	return n
+end
+function actions.ranking(player, p, kind)
+	if not rankStores[kind] then return { err = "?" } end
+	pcall(pushRank, player, p)
+	local c = rankCache[kind]
+	if not c or os.clock() - c.t > 60 then
+		local ok, page = pcall(function() return rankStores[kind]:GetSortedAsync(false, 10):GetCurrentPage() end)
+		if not ok then return { err = "ランキングを読みこめませんでした" } end
+		local list = {}
+		for i, e in ipairs(page) do
+			local uid = tonumber(e.key)
+			list[i] = { name = uid and nameOf(uid) or "？？？", v = e.value, uid = uid }
+		end
+		c = { t = os.clock(), list = list }
+		rankCache[kind] = c
+	end
+	local list = {}
+	for i, e in ipairs(c.list) do list[i] = { name = e.name, v = e.v, me = e.uid == player.UserId } end
+	return { list = list, mine = rankValues(p)[kind] }
+end
+
 function actions.tradeMode(player, p, mode)
 	if mode ~= "all" and mode ~= "friends" and mode ~= "off" then return { err = "?" } end
 	p.tradeMode = mode
@@ -760,7 +827,7 @@ Players.PlayerRemoving:Connect(function(player)
 	save(player)
 	if tradeOf[player] then closeTrade(tradeOf[player], "相手がいなくなりました") end
 	requests[player] = nil
-	profiles[player] = nil; dirty[player] = nil; battles[player] = nil
+	profiles[player] = nil; dirty[player] = nil; battles[player] = nil; rankSent[player] = nil
 end)
 game:BindToClose(function()
 	for _, pl in ipairs(Players:GetPlayers()) do task.spawn(save, pl) end

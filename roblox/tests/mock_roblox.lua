@@ -100,6 +100,24 @@ function store:GetAsync(k) return self.data[k] end
 function store:SetAsync(k, v) self.data[k] = v end
 function store:UpdateAsync(k, f) local v = f(self.data[k]); if v ~= nil then self.data[k] = v end end
 svc("DataStoreService").GetDataStore = function() return store end
+M.ordered = {}
+svc("DataStoreService").GetOrderedDataStore = function(_, name)
+	if not M.ordered[name] then
+		local o = { data = {} }
+		function o:SetAsync(k, v) self.data[k] = v end
+		function o:GetSortedAsync(asc, n)
+			local arr = {}
+			for k, v in pairs(self.data) do table.insert(arr, { key = k, value = v }) end
+			table.sort(arr, function(x, y) if asc then return x.value < y.value end return x.value > y.value end)
+			local page = {}
+			for i = 1, math.min(n, #arr) do page[i] = arr[i] end
+			return { GetCurrentPage = function() return page end }
+		end
+		M.ordered[name] = o
+	end
+	return M.ordered[name]
+end
+function Players:GetNameFromUserIdAsync(uid) return "user" .. uid end
 M.store = store
 
 -- モジュール

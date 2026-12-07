@@ -937,6 +937,78 @@ tradeEvt.OnClientEvent:Connect(function(kind, data)
 	elseif kind == "gifts" then giftsArrived(data) end
 end)
 
+-- ほかの人の図鑑を見る
+local function peekBook(uid, fallbackName, onlyNew)
+	local res = call("peekBook", uid)
+	if not res or not res.cards then return end
+	local ov = openOverlay()
+	local pnl = panel(ov, 0.05, 0.05, 0.9, 0.9); pnl.ZIndex = 51
+	local n = 0
+	for _ in pairs(res.cards) do n = n + 1 end
+	place(label(pnl, "📖 " .. (res.name or fallbackName) .. " の図鑑　" .. n .. " / " .. #D.list, { TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 52 }, 28), 0.03, 0.02, 0.5, 0.08)
+	local b1 = place(button(pnl, "ぜんぶ", onlyNew and PANEL or PURPLE, function() peekBook(uid, fallbackName, false) end, 18), 0.52, 0.025, 0.14, 0.07)
+	local b2 = place(button(pnl, "自分が持っていないカード", onlyNew and PURPLE or PANEL, function() peekBook(uid, fallbackName, true) end, 18), 0.67, 0.025, 0.3, 0.07)
+	b1.ZIndex = 52; b2.ZIndex = 52
+	local sf = place(make("ScrollingFrame", { BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 6, AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		CanvasSize = UDim2.new(0, 0, 0, 0), ScrollingDirection = Enum.ScrollingDirection.Y, ZIndex = 52 }, pnl), 0.02, 0.11, 0.96, 0.76)
+	local grid = make("UIGridLayout", { SortOrder = Enum.SortOrder.LayoutOrder, CellPadding = UDim2.fromOffset(6, 6) }, sf)
+	local function fit()
+		local w = sf.AbsoluteSize.X - 14
+		local cw = math.floor((w - 6 * 9) / 10)
+		grid.CellSize = UDim2.fromOffset(cw, math.floor(cw / 0.72))
+	end
+	fit()
+	sf:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+	local shown = 0
+	for _, c in ipairs(D.list) do
+		local k = res.cards[c.id] or 0
+		local show = (not onlyNew) or (k > 0 and owned(c.id) == 0)
+		if show then
+			shown = shown + 1
+			local cf = cardFrame(sf, c.id, { button = true, locked = k == 0 })
+			cf.LayoutOrder = c.order; cf.ZIndex = 53
+			if k > 0 then
+				local cnt = place(label(cf, "×" .. k, { BackgroundColor3 = Color3.fromRGB(0, 0, 0), BackgroundTransparency = 0.3, ZIndex = 54 }, 14), 0.66, 0.68, 0.3, 0.1)
+				corner(cnt, 0.4)
+				if owned(c.id) == 0 then
+					local nw = place(label(cf, "持ってない！", { BackgroundColor3 = GOLD, TextColor3 = Color3.fromRGB(58, 35, 0), ZIndex = 54 }, 14), 0.04, 0.56, 0.92, 0.1)
+					corner(nw, 0.4)
+				end
+				cf.Activated:Connect(function() showDetail(c.id) end)
+			end
+		end
+	end
+	if shown == 0 then place(label(pnl, "あなたが持っていないカードはありません", { TextColor3 = MUTED, ZIndex = 53 }, 22), 0.1, 0.4, 0.8, 0.1) end
+	local x = place(button(pnl, "とじる", GOLD, closeOverlay, 22), 0.38, 0.89, 0.24, 0.09); x.ZIndex = 52
+end
+
+-- ランキング
+local function rankingModal(kind)
+	kind = kind or "wins"
+	local res = call("ranking", kind)
+	if not res or not res.list then return end
+	local ov = openOverlay()
+	local pnl = panel(ov, 0.25, 0.06, 0.5, 0.88); pnl.ZIndex = 51
+	place(label(pnl, "🏆 ランキング", { TextColor3 = GOLD, ZIndex = 52 }, 30), 0.04, 0.02, 0.92, 0.08)
+	for i, t in ipairs({ { "wins", "バトルの勝利数" }, { "kinds", "図鑑の種類" } }) do
+		local b = place(button(pnl, t[2], (kind == t[1]) and PURPLE or PANEL, function() rankingModal(t[1]) end, 18), 0.06 + (i - 1) * 0.45, 0.11, 0.43, 0.08)
+		b.ZIndex = 52; stroke(b, (kind == t[1]) and GOLD or LINE, 2)
+	end
+	local unit = (kind == "wins") and "勝" or "種"
+	local MEDAL = { "🥇", "🥈", "🥉" }
+	for i, e in ipairs(res.list) do
+		local y = 0.21 + (i - 1) * 0.058
+		local row = place(make("Frame", { BackgroundColor3 = e.me and Color3.fromRGB(90, 60, 20) or Color3.fromRGB(0, 0, 0), BackgroundTransparency = e.me and 0.1 or 0.6, ZIndex = 52 }, pnl), 0.06, y, 0.88, 0.052)
+		corner(row, 0.3)
+		place(label(row, MEDAL[i] or (i .. "位"), { ZIndex = 53 }, 20), 0.01, 0, 0.12, 1)
+		place(label(row, e.name, { ZIndex = 53, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = e.me and GOLD or WHITE }, 18), 0.15, 0, 0.6, 1)
+		place(label(row, e.v .. unit, { ZIndex = 53, TextXAlignment = Enum.TextXAlignment.Right }, 20), 0.75, 0, 0.22, 1)
+	end
+	if #res.list == 0 then place(label(pnl, "まだだれもいません", { TextColor3 = MUTED, ZIndex = 52 }, 22), 0.1, 0.4, 0.8, 0.1) end
+	place(label(pnl, "あなた：" .. (res.mine or 0) .. unit .. "（ランキングは少し遅れて更新されます）", { TextColor3 = MUTED, ZIndex = 52 }, 18), 0.04, 0.8, 0.92, 0.06)
+	local x = place(button(pnl, "とじる", GOLD, closeOverlay, 22), 0.38, 0.88, 0.24, 0.09); x.ZIndex = 52
+end
+
 renderTrade = function()
 	clear(tradePage)
 	refreshTop()
@@ -950,9 +1022,10 @@ renderTrade = function()
 		place(label(l, "ほかの人がいません。\nフレンドやほかの人と同じサーバーに入るとトレードできます", { TextColor3 = MUTED }, 20), 0.05, 0.3, 0.9, 0.2)
 	end
 	for i, pl in ipairs(info.players) do
-		if i > 6 then break end
+		if i > 5 then break end
 		local y = 0.15 + (i - 1) * 0.14
-		place(label(l, pl.name, { TextXAlignment = Enum.TextXAlignment.Left }, 20), 0.05, y, 0.45, 0.12)
+		place(label(l, pl.name .. "\n図鑑 " .. (pl.kinds or 0) .. "/" .. #D.list, { TextXAlignment = Enum.TextXAlignment.Left }, 18), 0.05, y, 0.32, 0.12)
+		place(button(l, "📖 図鑑", PANEL, function() peekBook(pl.uid, pl.name) end, 16), 0.37, y + 0.01, 0.12, 0.1)
 		if pl.open and not pl.busy then
 			place(button(l, "🤝 トレード", PURPLE, function()
 				local r = call("tradeRequest", pl.uid)
@@ -966,6 +1039,7 @@ renderTrade = function()
 			place(label(l, pl.busy and "いそがしい" or "受け付けていません", { TextColor3 = MUTED }, 16), 0.55, y, 0.4, 0.12)
 		end
 	end
+	local rk = place(button(l, "🏆 ランキング", GOLD, function() rankingModal("wins") end, 20), 0.05, 0.87, 0.9, 0.1)
 	local r = panel(tradePage, 0.51, 0, 0.49, 1)
 	place(label(r, "トレード", { TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left }, 28), 0.05, 0.03, 0.4, 0.1)
 	place(label(r, "今日のこり " .. math.max(0, info.left) .. "回", { TextXAlignment = Enum.TextXAlignment.Right }, 22), 0.5, 0.03, 0.45, 0.1)
