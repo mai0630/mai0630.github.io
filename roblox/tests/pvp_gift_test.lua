@@ -87,7 +87,7 @@ local function startPvp()
 	check(as2("pvpAnswer", 1, true, "storm").ok, "p2 accepts")
 	check(arena().Visible, "arena shown")
 	-- 準備
-	for _ = 1, 3 do for _, h in ipairs(handCards()) do local st = strokeOf(h); if st and st.Thickness == 3.5 then M.click(h); break end end end
+	for _ = 1, 3 do for _, h in ipairs(handCards()) do local st = strokeOf(h); if st and st.Thickness == 3.5 then M.click(h); if not h._destroyed and h.Parent then M.click(h) end break end end end
 	M.click(btn("準備完了")); noErr("ready")
 	check(has("相手の準備を待っています"), "waiting for p2")
 	M.advance(100); _G.GENJU_TEST.pvpTick(); noErr("auto ready") -- 2人目は時間切れで自動準備

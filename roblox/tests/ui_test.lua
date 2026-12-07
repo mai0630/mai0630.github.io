@@ -154,6 +154,14 @@ M.click(btn("もどる"))
 
 -- バトル
 local COLORS = {}
+-- 手札を使う：1回目で選んで、2回目で使う。どうぐ・場所は「使う！」まで押す
+local function useHand(h)
+	M.click(h)
+	if not h._destroyed and h.Parent then M.click(h) end
+	if has("使いますか") or has("出しますか") then CONFIRMS = (CONFIRMS or 0) + 1 end
+	local ok = M.button(gui, "使う！") or M.button(gui, "出す！")
+	if ok then M.click(ok) elseif M.button(gui, "やめる") then M.click(M.button(gui, "やめる")) end
+end
 local function playBattle(diffText, deckText)
 	M.click(M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text == "⚔️ バトル" end)[1]); noErr("battle page")
 	if deckText then M.click(btn(deckText)) end
@@ -171,10 +179,18 @@ local function playBattle(diffText, deckText)
 	local function pickables() return M.find(arena, function(c) local s = c.ClassName == "TextButton" and (c.ZIndex or 0) <= 22 and strokeOf(c); return s and s.Thickness == 4 end) end
 	assert(#handCards() >= 5, "hand cards shown " .. #handCards())
 	assert(handCards()[1].Size.ys > 0.2, "hand cards are big")
+	-- 横になぞると、選んでいるカード（大きいカード）がかわる
+	local function focused() for _, h in ipairs(handCards()) do if h.ZIndex == 60 then return h end end end
+	local f0 = focused()
+	assert(f0 and f0.Size.ys > 0.25, "focused card is bigger")
+	M.swipe(handCards()[1], 400); noErr("swipe hand")
+	local f1 = focused()
+	M.swipe(handCards()[1], -400); noErr("swipe hand back")
+	assert(f1 ~= f0 or focused() ~= f0, "swipe changes focused card")
 	assert(_G.GENJU_TEST.bgm() == "battle", "battle bgm")
 	-- 準備：光っている手札を出す
 	for _ = 1, 4 do
-		for _, h in ipairs(handCards()) do local s = strokeOf(h); if s and s.Thickness == 3.5 then M.click(h); break end end
+		for _, h in ipairs(handCards()) do local s = strokeOf(h); if s and s.Thickness == 3.5 then useHand(h); break end end
 	end
 	noErr("setup")
 	TUT = TUT or has("💡")
@@ -196,7 +212,7 @@ local function playBattle(diffText, deckText)
 		if not did then
 			for _, h in ipairs(handCards()) do
 				local s = strokeOf(h)
-				if s and s.Thickness == 3.5 and math.random() < 0.8 then M.click(h); did = true; break end
+				if s and s.Thickness == 3.5 and math.random() < 0.8 then useHand(h); did = true; break end
 			end
 		end
 		if not did then
@@ -227,6 +243,7 @@ local r2, s2 = playBattle("上級", "星と月夜")
 print("battle2", r2, s2)
 
 assert(TUT, "tutorial hint shown")
+print("item/field confirms", CONFIRMS or 0)
 -- ずる対策：画面から「勝った」と送ってもコインは増えない
 local api = game:GetService("ReplicatedStorage"):FindFirstChild("Api")
 local before = M.store.data.u_1 and M.store.data.u_1.coins
@@ -243,7 +260,7 @@ M.click(btn("バトル開始")); noErr("start 3")
 for _ = 1, 4 do
 	local arena; for _, f in ipairs(M.find(gui, function(c) return c.ZIndex == 20 and c.ClassName == "Frame" end)) do arena = f end
 	for _, h in ipairs(M.find(arena, function(c) return c.ClassName == "TextButton" and c.Parent == arena and (c.ZIndex or 0) > 22 end)) do
-		local st = h:FindFirstChildOfClass("UIStroke"); if st and st.Thickness == 3.5 then M.click(h); break end
+		local st = h:FindFirstChildOfClass("UIStroke"); if st and st.Thickness == 3.5 then useHand(h); break end
 	end
 end
 M.click(btn("準備完了")); M.runDelayed()

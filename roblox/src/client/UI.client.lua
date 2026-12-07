@@ -519,6 +519,9 @@ local function showDetail(id, kira, others)
 			line(costText(a.cost) .. "  " .. a.n .. "   " .. (a.d > 0 and a.d or ""), 0.09, WHITE, 26)
 			if a.fx then line("　" .. string.format(C.FX[a.fx], a.v), 0.06, MUTED) end
 		end
+		local anyCost = false
+		for _, a in ipairs(c.atks) do for _, e in ipairs(a.cost) do if e == "any" then anyCost = true end end end
+		if anyCost then line("⚪ は、どの属性のエネルギーでもOK（" .. ICON[c.el] .. " は" .. C.EL[c.el].n .. "エネルギーだけ）", 0.06, MUTED, 16) end
 		local w = C.weakOf(c.el)
 		line("弱点 " .. ICON[w] .. "+20 ・ にげる " .. (c.rt > 0 and string.rep("⚪", c.rt) or "なし") .. (c.r == "SSR" and " ・ 倒されると相手に2ポイント" or ""), 0.07, MUTED)
 	end
@@ -1917,6 +1920,7 @@ renderBattle = function()
 			ab.ZIndex = 22
 			setEnabled(ab, myTurn and Battle.canPay(me.active.en, a.cost))
 		end
+		place(label(arena, "⚪ ＝ どの属性のエネルギーでもOK　" .. ICON[D.cards[me.active.id].el] .. " ＝ " .. C.EL[D.cards[me.active.id].el].n .. "エネルギーだけ", { ZIndex = 22, TextColor3 = MUTED }, 15), rx, 0.715, rw, 0.035)
 		local rt = Battle.rtCost(B, "me")
 		local rb = place(button(arena, "にげる " .. ((rt > 0) and string.rep("⚪", rt) or "（0）"), PANEL, function()
 			B.mode = "retreat"; B.log = "交代するベンチの幻獣を選んでね"; renderBattle()
@@ -1939,25 +1943,114 @@ renderBattle = function()
 			renderBattle()
 		end)
 	end
-	-- 手札（大きく並べる。出せるカードは少し上がって光り、出せないカードは暗くなる）
+	-- 手札：選んでいるカードは大きく前に。指で横になぞるとカードが回って選べる
 	local hh, hy = 0.235, 0.755
 	local cw = cardW(hh)
 	local n = #me.hand
 	local x0, x1 = 0.205, 0.99
-	local step = cw + 0.008
-	if n > 1 and cw + step * (n - 1) > x1 - x0 then step = (x1 - x0 - cw) / (n - 1) end -- 多いときは重ねる
+	local fits = n <= 1 or cw + (cw + 0.008) * (n - 1) <= x1 - x0
+	local step = fits and (cw + 0.008) or cw * 0.62
 	local total = cw + step * math.max(0, n - 1)
 	local left = math.max(x0, math.min(x1 - total, 0.44 - total / 2))
-	for i, id in ipairs(me.hand) do
+	local CX = (x0 + x1) / 2
+	local cards = {}
+	-- 選んでいるカード（前と同じカードがあればそれ、なければ出せるカード）
+	local focus
+	for i, id in ipairs(me.hand) do if id == B.handFocusId then focus = i end end
+	local function canUse(id)
 		local c = D.cards[id]
-		local can = false
-		if c.field then can = myTurn and not B.mode and Battle.fieldBlock(B, id) == nil
-		elseif c.item then can = myTurn and not B.mode and Battle.itemBlock(B, "me", id) == nil
-		elseif c.from then can = myTurn and not B.mode and #Battle.awakenTargets(B, "me", id) > 0
-		else can = Battle.canPlay(B) and not B.readyMe end
+		if c.field then return myTurn and not B.mode and Battle.fieldBlock(B, id) == nil end
+		if c.item then return myTurn and not B.mode and Battle.itemBlock(B, "me", id) == nil end
+		if c.from then return myTurn and not B.mode and #Battle.awakenTargets(B, "me", id) > 0 end
+		return Battle.canPlay(B) and not B.readyMe
+	end
+	if not focus then for i, id in ipairs(me.hand) do if canUse(id) then focus = i; break end end end
+	focus = focus or 1
+	local focusTag
+	local function layoutHand(anim)
+		B.handFocusId = me.hand[focus]
+		for i, h in ipairs(cards) do
+			local f = (i == focus)
+			local x
+			if fits then x = left + (i - 1) * step
+			else
+				x = CX - cw / 2 + (i - focus) * step
+				if i < focus then x = x - cw * 0.28 elseif i > focus then x = x + cw * 0.28 end
+			end
+			local sc = f and 1.14 or 1
+			local w, hgt = cw * sc, hh * sc
+			local y = f and (0.995 - hgt) or (hy + (h.can and -0.012 or 0.008))
+			local pos = UDim2.fromScale(x - (w - cw) / 2, y)
+			h.cf.Visible = x + cw > x0 - 0.01 and x < x1 + 0.01
+			h.cf.ZIndex = f and 60 or (40 - math.abs(i - focus))
+			local goal = { Position = pos, Size = UDim2.fromScale(w, hgt), Rotation = fits and 0 or (i - focus) * 2.5 }
+			if anim then TweenService:Create(h.cf, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), goal):Play()
+			else h.cf.Position, h.cf.Size, h.cf.Rotation = goal.Position, goal.Size, goal.Rotation end
+		end
+		if focusTag then focusTag:Destroy(); focusTag = nil end
+		local fh = cards[focus]
+		if fh and fh.can and myTurn ~= nil then
+			local c = D.cards[fh.id]
+			local txt = (c.item or c.field) and "タップで説明" or (c.from and "タップで覚醒" or "タップで出す")
+			focusTag = label(fh.cf, txt, { BackgroundColor3 = GOLD, TextColor3 = Color3.fromRGB(58, 35, 0), ZIndex = 5 }, 14)
+			place(focusTag, 0.08, 0.62, 0.84, 0.13); corner(focusTag, 0.4)
+		end
+	end
+	local function act(i)
+		local id = me.hand[i]
+		local c = D.cards[id]
+		if c.field or c.item then
+			-- どうぐ・場所：まず説明を出して「使いますか？」
+			local why
+			if B.phase == "setup" then why = (c.field and "場所カード" or "どうぐ") .. "はバトルが始まってから使えます"
+			elseif not myTurn then why = "自分の番に使えます"
+			elseif B.mode then why = "いまは使えません"
+			else why = c.field and Battle.fieldBlock(B, id) or Battle.itemBlock(B, "me", id) end
+			local ov = openOverlay()
+			local pnl = panel(ov, 0.22, 0.16, 0.56, 0.62); pnl.ZIndex = 51
+			local cf = place(cardFrame(pnl, id, { kira = (B.kiraMe or {})[id] and true or false }), 0.04, 0.06, cardW(0.88 * 0.62) / 0.56, 0.88)
+			cf.ZIndex = 52
+			place(label(pnl, c.name, { TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 52 }, 30), 0.44, 0.05, 0.53, 0.12)
+			place(label(pnl, (c.field and "🏞️ 場所カード" or "🎒 どうぐカード"), { TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 52 }, 18), 0.44, 0.17, 0.53, 0.07)
+			place(label(pnl, c.itemText or "", { TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 52 }, 22), 0.44, 0.26, 0.53, 0.3)
+			if why then
+				place(label(pnl, "⚠️ " .. why, { TextColor3 = Color3.fromRGB(255, 140, 140), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 52 }, 18), 0.44, 0.58, 0.53, 0.1)
+			else
+				place(label(pnl, (c.field and "この場所を出しますか？" or "このどうぐを使いますか？"), { TextColor3 = WHITE, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 52 }, 22), 0.44, 0.58, 0.53, 0.1)
+			end
+			local ub = place(button(pnl, c.field and "出す！" or "使う！", GOLD, function()
+				closeOverlay()
+				if why then return end
+				if c.field then sfx("flip"); send("field", i)
+				elseif c.fx == "swap" then
+					B.mode = "swapOpp"; B.pendingIdx = i; B.log = "交代の巻物：相手のベンチから、バトル場に出す幻獣を選んでね"; renderBattle()
+				else sfx("flip"); send("item", i) end
+			end, 24), 0.44, 0.74, 0.26, 0.16)
+			ub.ZIndex = 52
+			setEnabled(ub, why == nil)
+			local nb = place(button(pnl, "やめる", GRAY, closeOverlay, 22), 0.72, 0.74, 0.25, 0.16)
+			nb.ZIndex = 52
+			return
+		end
+		if c.from then
+			if B.phase == "setup" then toast("覚醒カードはバトルが始まってから使えます"); return end
+			if not myTurn or B.mode then if not B.mode then showDetail(id) end return end
+			if B.turn <= 2 then toast("最初のターンは覚醒できません"); return end
+			if #Battle.awakenTargets(B, "me", id) == 0 then toast("覚醒できる" .. D.cards[c.from].name .. "が場にいません（出したばかりの幻獣は次の番から）"); return end
+			B.mode = "awaken"; B.pendingIdx = i; B.log = "覚醒させる" .. D.cards[c.from].name .. "を選んでね"; renderBattle()
+			return
+		end
+		if not Battle.canPlay(B) then
+			if myTurn and not B.mode and #me.bench >= 3 then toast("ベンチがいっぱいです") elseif not B.mode then showDetail(id) end
+			return
+		end
+		sfx("flip"); send("play", i)
+	end
+	for i, id in ipairs(me.hand) do
+		local can = canUse(id)
 		local cf, cst = cardFrame(arena, id, { button = true, kira = (B.kiraMe or {})[id] and true or false })
-		place(cf, left + (i - 1) * step, hy + (can and -0.022 or 0.008), cw, hh)
-		cf.ZIndex = 22 + i
+		local h = { cf = cf, can = can, id = id }
+		cards[i] = h
 		if can then
 			cst.Color = GOLD; cst.Thickness = 3.5
 			local g = make("UIGradient", { Color = GOLDSEQ }, cst)
@@ -1965,37 +2058,24 @@ renderBattle = function()
 		else
 			corner(make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(0, 0, 0), BackgroundTransparency = 0.5, BorderSizePixel = 0, ZIndex = 2 }, cf), 0.07)
 		end
+		-- 横になぞると、選ぶカードが回る
+		local startFocus
+		local drag = dragOn(cf, {
+			start = function() startFocus = focus end,
+			move = function(dx)
+				local px = math.max(20, step * arena.AbsoluteSize.X)
+				local nf = math.max(1, math.min(n, startFocus - math.floor(dx / px + 0.5)))
+				if nf ~= focus then focus = nf; sfx("click"); layoutHand(true) end
+			end,
+		})
 		cf.Activated:Connect(function()
+			if drag.recent() then return end
 			if acting or B.phase == "over" then return end
-			if c.field then
-				if B.phase == "setup" then toast("場所カードはバトルが始まってから出せます"); return end
-				if not myTurn or B.mode then if not B.mode then showDetail(id) end return end
-				local why = Battle.fieldBlock(B, id)
-				if why then toast(c.name .. "：" .. why); return end
-				sfx("flip"); send("field", i)
-			elseif c.item then
-				if B.phase == "setup" then toast("どうぐはバトルが始まってから使えます"); return end
-				if not myTurn or B.mode then if not B.mode then showDetail(id) end return end
-				local why = Battle.itemBlock(B, "me", id)
-				if why then toast(c.name .. "：" .. why); return end
-				if c.fx == "swap" then
-					B.mode = "swapOpp"; B.pendingIdx = i; B.log = "交代の巻物：相手のベンチから、バトル場に出す幻獣を選んでね"; renderBattle()
-				else send("item", i) end
-			elseif c.from then
-				if B.phase == "setup" then toast("覚醒カードはバトルが始まってから使えます"); return end
-				if not myTurn or B.mode then if not B.mode then showDetail(id) end return end
-				if B.turn <= 2 then toast("最初のターンは覚醒できません"); return end
-				if #Battle.awakenTargets(B, "me", id) == 0 then toast("覚醒できる" .. D.cards[c.from].name .. "が場にいません（出したばかりの幻獣は次の番から）"); return end
-				B.mode = "awaken"; B.pendingIdx = i; B.log = "覚醒させる" .. D.cards[c.from].name .. "を選んでね"; renderBattle()
-			else
-				if not Battle.canPlay(B) then
-					if myTurn and not B.mode and #me.bench >= 3 then toast("ベンチがいっぱいです") elseif not B.mode then showDetail(id) end
-					return
-				end
-				sfx("flip"); send("play", i)
-			end
+			if i ~= focus then focus = i; sfx("click"); layoutHand(true); return end -- 1回目：選ぶ
+			act(i) -- 選んでいるカードをもう一度タップ：使う
 		end)
 	end
+	layoutHand(false)
 	-- はじめての人へのヒント
 	if B.tutorial and B.phase ~= "over" then
 		local hint
