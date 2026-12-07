@@ -1627,19 +1627,19 @@ local function giftModal(friend)
 		return
 	end
 	if not friend then
-		place(label(pnl, "🎁 だれにプレゼントする？（Roblox のフレンド）", { TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 52 }, 26), 0.04, 0.03, 0.74, 0.09)
+		place(label(pnl, "🎁 だれにプレゼントする？（このサーバーにいるフレンド）", { TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 52 }, 26), 0.04, 0.03, 0.74, 0.09)
 		local sf = place(make("ScrollingFrame", { BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 6, AutomaticCanvasSize = Enum.AutomaticSize.Y,
 			CanvasSize = UDim2.new(0, 0, 0, 0), ScrollingDirection = Enum.ScrollingDirection.Y, ZIndex = 52 }, pnl), 0.04, 0.15, 0.92, 0.8)
 		make("UIGridLayout", { CellSize = UDim2.new(0.31, 0, 0, 44), CellPadding = UDim2.new(0.02, 0, 0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, sf)
 		for i, f in ipairs(res.friends or {}) do
-			local b = button(sf, (f.online and "🟢 " or "") .. f.name, PURPLE, function() giftModal(f) end, 18)
+			local b = button(sf, "🟢 " .. f.name, PURPLE, function() giftModal(f) end, 18)
 			b.LayoutOrder = (f.online and 0 or 1000) + i; b.ZIndex = 53
 		end
-		if #(res.friends or {}) == 0 then place(label(pnl, "Roblox のフレンドがいません", { TextColor3 = MUTED, ZIndex = 52 }, 22), 0.1, 0.4, 0.8, 0.1) end
+		if #(res.friends or {}) == 0 then place(label(pnl, "このサーバーにフレンドがいません。\nフレンドといっしょのサーバーで遊ぶと、ここに出てきます", { TextColor3 = MUTED, ZIndex = 52 }, 22), 0.1, 0.4, 0.8, 0.1) end
 		return
 	end
 	place(label(pnl, "🎁 " .. friend.name .. " におくるカード（3枚目から1枚）", { TextColor3 = GOLD, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 52 }, 24), 0.04, 0.03, 0.74, 0.09)
-	place(label(pnl, "相手がオフラインでも、次にあそんだときに届きます（デッキ用に2枚は残ります）", { TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 52 }, 16), 0.04, 0.12, 0.9, 0.05)
+	place(label(pnl, "すぐに相手に届きます（デッキ用に2枚は残ります）", { TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 52 }, 16), 0.04, 0.12, 0.9, 0.05)
 	local ids = {}
 	for id, n in pairs(P.cards) do if n >= C.GIFT_MIN_OWN and n - myKira(id) >= 1 and D.cards[id] then table.insert(ids, id) end end
 	table.sort(ids, function(a, b) return D.cards[a].order < D.cards[b].order end)

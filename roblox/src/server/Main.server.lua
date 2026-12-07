@@ -834,7 +834,10 @@ local function checkMail(player)
 end
 function actions.friends(player, p)
 	dailyCheck(p)
-	return { friends = friendsOf(player), left = C.GIFT_PER_DAY - (p.daily.gifts or 0), log = p.giftLog or {} }
+	-- 同じサーバーにいるフレンドだけ（全員だと多すぎて探せない）
+	local here = {}
+	for _, f in ipairs(friendsOf(player)) do if findPlayer(f.uid) then table.insert(here, f) end end
+	return { friends = here, left = C.GIFT_PER_DAY - (p.daily.gifts or 0), log = p.giftLog or {} }
 end
 function actions.gift(player, p, uid, id)
 	uid = tonumber(uid)
@@ -846,6 +849,7 @@ function actions.gift(player, p, uid, id)
 	local friend
 	for _, f in ipairs(friendsOf(player)) do if f.uid == uid then friend = f end end
 	if not friend then return { err = "フレンドにだけプレゼントできます" } end
+	if not findPlayer(uid) then return { err = "同じサーバーにいるフレンドにだけプレゼントできます" } end
 	p.cards[id] = p.cards[id] - 1
 	p.daily.gifts = (p.daily.gifts or 0) + 1
 	local g = { from = pname(player), id = id, t = os.time() }
