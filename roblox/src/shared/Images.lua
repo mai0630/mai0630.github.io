@@ -324,6 +324,7 @@ return {
 		lose = "rbxassetid://92362198297568",
 		rare = "rbxassetid://125245318119208",
 		ssr = "rbxassetid://97703946804963",
+		start = "rbxassetid://73622816287084",
 		tear = "rbxassetid://91010809182454",
 		win = "rbxassetid://135625231253109",
 	},

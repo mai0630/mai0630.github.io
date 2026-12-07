@@ -167,6 +167,45 @@ def battle():
     s.save('bgm_battle.wav')
 
 
+def start():
+    """タイトルの「スタート」：シュワッと上がって、キラキラ→ジャーン！（1回だけ鳴る）"""
+    dur = 3.2
+    s = Song(dur)
+    n = int(1.0 * RATE); t = np.arange(n) / RATE
+    # 1) 風のようなシュワーッ（だんだん高く・大きく）
+    nz = rng.standard_normal(n)
+    sweep = np.zeros(n); y = 0.0; k0 = np.linspace(0.02, 0.35, n)
+    for i in range(n):        # かんたんなローパス（だんだん明るく）
+        y += k0[i] * (nz[i] - y); sweep[i] = y
+    s.add(0, 0.18 * sweep * np.linspace(0, 1, n) ** 3)
+    # 2) キラキラの上がっていく音（ニ長調のアルペジオ）
+    for k, m in enumerate([74, 78, 81, 86, 90, 93, 98]):
+        s.add(0.35 + k * 0.085, tone(m, 0.7, 'bell', 0.28))
+    # 3) ジャーン！（低いドン＋金管の和音＋ベル）
+    hit = 1.0
+    s.add(hit, kick(0.9))
+    s.add(hit, tone(38, 1.8, 'sub', 0.55))
+    for m in (50, 57, 62, 66, 69, 74):
+        s.add(hit, tone(m, 2.0, 'brass', 0.09))
+    for m in (86, 90, 93, 98):
+        s.add(hit + 0.02, tone(m, 2.0, 'bell', 0.1))
+    s.add(hit, snare(0.35))
+    s.reverb(0.3, 0.5)
+    w = s.buf[:int(dur * RATE)].copy()
+    w *= env(len(w), 0.005, 0.8)
+    w = np.tanh(w / np.max(np.abs(w)) * 1.2)
+    w = w / np.max(np.abs(w)) * 0.9
+    with wave.open(os.path.join(OUT, 'start.wav'), 'wb') as f:
+        f.setnchannels(1); f.setsampwidth(2); f.setframerate(RATE)
+        f.writeframes((w * 32767).astype('<i2').tobytes())
+    print('start.wav', dur, 's')
+
+
 if __name__ == '__main__':
-    home()
-    battle()
+    import sys
+    if 'start' in sys.argv:
+        start()
+    else:
+        home()
+        battle()
+        start()

@@ -27,7 +27,7 @@ pcall(function() StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false
 -- ---------- 効果音とBGM ----------
 -- 音量は 0〜10（7 がふつう）。BGM と効果音は別々に ON/OFF できる
 local snd = { bgm = 7, se = 7, bgmOn = true, seOn = true }
-local VOL = { click = 0.25, flip = 0.35, rare = 0.45, ssr = 0.5, tear = 0.3, win = 0.4, lose = 0.4, hit = 0.4, heal = 0.35, get = 0.4, energy = 0.35 }
+local VOL = { click = 0.25, flip = 0.35, rare = 0.45, ssr = 0.5, tear = 0.3, win = 0.4, lose = 0.4, hit = 0.4, heal = 0.35, get = 0.4, energy = 0.35, start = 0.6 }
 local soundObjs = {}
 local function seVol(name) return (VOL[name] or 0.4) * snd.se / 7 end
 local function sfxObj(name)
@@ -2085,7 +2085,8 @@ titleReady = true
 titleF.Activated:Connect(function()
 	if not titleReady then return end
 	titleReady = false
-	sfx("rare"); flash(true); setBgm("home")
+	sfx("start"); flash(true)
+	task.delay(2.2, function() setBgm("home") end) -- ジャーン！のあとに曲が始まる
 	titleF:Destroy()
 end)
 if first and P.stats and (P.stats.packs or 0) == 0 then

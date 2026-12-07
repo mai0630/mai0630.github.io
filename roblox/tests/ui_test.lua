@@ -24,6 +24,7 @@ local titleBtn = M.find(gui, function(c) return c.ClassName == "TextButton" and 
 assert(titleBtn, "title button")
 M.click(titleBtn); noErr("title")
 assert(not has("タップしてスタート"), "title closed")
+M.runDelayed()
 assert(_G.GENJU_TEST.bgm() == "home", "home bgm")
 
 -- 絵を大きく見る（キラ版）
