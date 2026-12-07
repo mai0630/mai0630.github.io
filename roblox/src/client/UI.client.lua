@@ -1365,7 +1365,7 @@ local function exchangeModal(id0)
 		local c = D.cards[id]
 		local price = C.EXCH[c.r]
 		local tx0 = 0.05 + cardW(0.8 * 0.9) / 0.88
-		place(label(pnl, "持っている数：" .. owned(id) .. "枚　💰" .. P.coins .. (owned(id) >= 2 and "\n※もう2枚持っています（デッキは2枚まで）" or ""), { ZIndex = 52, TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left }, 18), tx0, 0.85, 0.26, 0.1)
+		place(label(pnl, "持っている数：" .. owned(id) .. "枚　💰" .. P.coins .. (owned(id) >= 2 and "\n※もう2枚持っています（デッキは2枚まで）" or ""), { ZIndex = 52, TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left }, 18), tx0, 0.85, math.max(0.1, 0.57 - tx0), 0.1)
 		local b = place(button(pnl, "💰" .. price .. " で交換", PURPLE, function()
 			local res = call("exchange", id)
 			if res and res.id then
@@ -1373,7 +1373,7 @@ local function exchangeModal(id0)
 				flash(c.r == "SSR"); sfx(c.r == "SSR" and "ssr" or "get"); toast(c.name .. " を手に入れた！")
 				renderShop()
 			end
-		end, 22), tx0 + 0.27, 0.86, 0.2, 0.1); b.ZIndex = 52
+		end, 22), 0.59, 0.86, 0.2, 0.1); b.ZIndex = 52 -- 右はしからならべる（画面の形で重ならないように）
 		setEnabled(b, P.coins >= price)
 		local x = place(button(pnl, "やめる", GOLD, closeOverlay, 22), 0.81, 0.86, 0.16, 0.1); x.ZIndex = 52
 	end)
@@ -2569,8 +2569,8 @@ renderBattle = function()
 				local tx0 = 0.05 + cardW(0.8 * 0.9) / 0.88
 				local x = place(button(pnl, "やめる", GRAY, closeOverlay, 22), 0.81, 0.86, 0.16, 0.1); x.ZIndex = 52
 				if shown ~= id then return end -- 覚醒前・後のカードを見ているときは「やめる」だけ
-				place(label(pnl, why and ("⚠️ " .. why) or question, { ZIndex = 52, TextColor3 = why and Color3.fromRGB(255, 140, 140) or GOLD, TextXAlignment = Enum.TextXAlignment.Left }, 18), tx0, 0.85, 0.26, 0.11)
-				local b = place(button(pnl, okText, GOLD, function() closeOverlay(); if not why then onOk() end end, 24), tx0 + 0.27, 0.86, 0.2, 0.1)
+				place(label(pnl, why and ("⚠️ " .. why) or question, { ZIndex = 52, TextColor3 = why and Color3.fromRGB(255, 140, 140) or GOLD, TextXAlignment = Enum.TextXAlignment.Left }, 18), tx0, 0.85, math.max(0.1, 0.57 - tx0), 0.11)
+				local b = place(button(pnl, okText, GOLD, function() closeOverlay(); if not why then onOk() end end, 24), 0.59, 0.86, 0.2, 0.1)
 				b.ZIndex = 52
 				setEnabled(b, why == nil)
 			end)
