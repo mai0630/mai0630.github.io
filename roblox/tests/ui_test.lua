@@ -478,6 +478,22 @@ do
 	M.click(btn("閉じる")); noErr("quiz close")
 	print("quiz ok")
 end
+-- クリスマス限定パック：期間中はホームに「登場！」と出て、そのパックが開けられる
+do
+	local X
+	for _, k in ipairs(require(game:GetService("ReplicatedStorage"):FindFirstChild("Shared"):FindFirstChild("CardData")).packs) do if k.id == "xmas" then X = k end end
+	local keep = timeOff
+	timeOff = X.from + 3600 - T0
+	_G.GENJU_TEST.call("get")
+	M.click(M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text == "🏠 ホーム" end)[1]); noErr("home xmas")
+	assert(has("聖夜のプレゼントパック」登場！"), "xmas banner")
+	M.runDelayed(); game:GetService("RunService").Heartbeat:Fire(0.016); noErr("xmas tick")
+	local res = _G.GENJU_TEST.call("buyPack", "normal")
+	assert(res and res.pack == "xmas" and #res.ids == 5, "bought xmas pack")
+	timeOff = keep
+	_G.GENJU_TEST.call("get")
+	print("xmas home ok")
+end
 game:GetService("Players").PlayerRemoving:Fire(M.player)
 local saved = M.store.data.u_1
 for k, v in pairs(M.store.data) do print("key", k, v.coins, v.stats and v.stats.battles) end

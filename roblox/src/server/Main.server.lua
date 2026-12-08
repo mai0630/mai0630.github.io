@@ -159,10 +159,10 @@ local function view(p)
 	local c = charges(p)
 	local nextIn = 0
 	if c < C.PACK_MAX then nextIn = C.PACK_INTERVAL - ((os.time() - p.packBase) % C.PACK_INTERVAL) end
-	local packNow, packNext, packLeft = C.packAt(D, os.time())
+	local packNow, packNext, packLeft, lim = C.packAt(D, os.time())
 	local exIds, exSlot, exLeft = C.exchangeAt(D, os.time())
 	local bought = (type(p.exch) == "table" and p.exch.slot == exSlot) and p.exch.bought or {}
-	return { exch = { ids = exIds, left = exLeft, bought = bought }, packNow = packNow, packNext = packNext, packLeft = packLeft, cards = p.cards, coins = p.coins, charges = c, nextIn = nextIn, stats = p.stats, now = os.time(), pity = p.pity,
+	return { exch = { ids = exIds, left = exLeft, bought = bought }, packLimited = lim and lim.till or nil, packNow = packNow, packNext = packNext, packLeft = packLeft, cards = p.cards, coins = p.coins, charges = c, nextIn = nextIn, stats = p.stats, now = os.time(), pity = p.pity,
 		daily = p.daily, claimed = p.claimed, tickets = p.tickets, decks = decksOf(p), tradeMode = p.tradeMode, passes = passOf[p] or {}, kira = p.kira, fav = p.fav, snd = p.snd }
 end
 

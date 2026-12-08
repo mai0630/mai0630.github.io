@@ -1549,7 +1549,8 @@ local function oddsModal()
 	end
 	tbl(rows4, { 0.4, 0.15, 0.15, 0.15, 0.15 })
 	note("・同じレア度の中では、どのカードも同じ確率です。いま並んでいるパックのカードだけが出ます")
-	note(string.format("・パックは %d 時間ごとに %s の順で交代します", C.ROTATE_SEC / 3600, (function() local t = {} for _, k in ipairs(D.packs) do table.insert(t, k.n) end return table.concat(t, " → ") end)()))
+	note(string.format("・パックは %d 時間ごとに %s の順で交代します", C.ROTATE_SEC / 3600, (function() local t = {} for _, k in ipairs(C.rotation(D)) do table.insert(t, k.n) end return table.concat(t, " → ") end)()))
+	for _, k in ipairs(D.packs) do if k.limited then note("・「" .. k.n .. "」は期間限定です（" .. k.till .. "まで）。期間中は、このパックだけが並びます") end end
 	note("・パックはコインと無料パックだけで開けます。Robux（お金）では売っていません")
 	local close = place(button(pnl, "閉じる", GOLD, closeOverlay), 0.38, 0.885, 0.24, 0.09)
 	close.ZIndex = 52
@@ -1700,7 +1701,7 @@ renderHome = function()
 	local selPack = P.packNow or D.packs[1].id
 	local left = panel(homePage, 0, 0, 0.42, 1)
 	local ban = panel(left, 0.03, 0.02, 0.94, 0.09); ban.BackgroundColor3 = PURPLE; stroke(ban, GOLD, 2)
-	place(label(ban, "⏰ いまは「" .. packName(selPack) .. "」の時間！", { TextColor3 = GOLD }, 20), 0.02, 0.02, 0.96, 0.52)
+	place(label(ban, P.packLimited and ("🎄 「" .. packName(selPack) .. "」登場！") or ("⏰ いまは「" .. packName(selPack) .. "」の時間！"), { TextColor3 = GOLD }, 20), 0.02, 0.02, 0.96, 0.52)
 	rotL = place(label(ban, "", { TextColor3 = WHITE }, 15), 0.02, 0.52, 0.96, 0.44)
 	local pk = place(packImage(left, "normal", selPack), 0.27, 0.12, 0.46, 0.52)
 	timerL = place(label(left, "", { TextColor3 = MUTED }, 22), 0.05, 0.66, 0.9, 0.08)
@@ -1741,7 +1742,9 @@ end
 tickTimer = function()
 	if not timerL or not timerL.Parent then return end
 	local pl = math.max(0, math.floor((P.packLeft or 0) - (os.clock() - gotAt)))
-	if rotL and P.packNext then
+	if rotL and P.packLimited then
+		rotL.Text = "🎄 期間限定！ " .. P.packLimited .. "まで"
+	elseif rotL and P.packNext then
 		rotL.Text = string.format("あと %d:%02d:%02d で「%s」に交代", math.floor(pl / 3600), math.floor(pl % 3600 / 60), pl % 60, packName(P.packNext))
 	end
 	if P.packLeft and pl <= 0 and os.clock() - gotAt > 5 then
@@ -1777,7 +1780,7 @@ renderBook = function()
 	local tabs = { { "all", "全部" } }
 	for _, k in ipairs(D.packs) do table.insert(tabs, { k.id, k.n }) end
 	for i, t in ipairs(tabs) do
-		local b = place(button(bookPage, t[2], (bookPack == t[1]) and GOLD or PANEL, function() bookPack = t[1]; renderBook() end, 16), (i - 1) * 0.153, 0.1, 0.147, 0.07)
+		local b = place(button(bookPage, t[2], (bookPack == t[1]) and GOLD or PANEL, function() bookPack = t[1]; renderBook() end, 16), (i - 1) * (0.612 / #tabs), 0.1, 0.612 / #tabs - 0.006, 0.07)
 		stroke(b)
 	end
 	for i, f in ipairs(FILTERS) do

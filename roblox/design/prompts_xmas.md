@@ -113,3 +113,15 @@
 ```
 縦長（2:3）の絵を作って。Anime-style fantasy landscape illustration, vibrant colors, glowing sparkles, highly detailed, vertical portrait (2:3), no text, no letters, no card frame, no border. Christmas night theme. A quiet snowy town on Christmas night, houses with warm windows and wreaths, heavy soft snow falling, a frozen river glowing light blue, magical snowflakes shining.
 ```
+
+## 17. パックの絵（通常）
+氷と雪の王国パックの絵をいっしょに貼ってから送る：https://mai0630.github.io/roblox/assets/pack_yuki.png
+```
+この画像と同じデザインのパックを、縦長（2:3）で作って。同じ位置に「幻獣覚醒」の金色のロゴと「ORIGINAL CARD GAME」の文字を入れて、「氷と雪の王国パック」の部分を「聖夜のプレゼントパック」にして。色は赤と緑と金と白にして、雪とクリスマスツリーとプレゼントと星を入れて。描く幻獣は、白と金の竜セイヤリュウと、サンタ帽のホムラギツネと、トナカイのオーロラジカにして。
+```
+
+## 18. パックの絵（プレミアム）
+17で作った通常パックの絵をいっしょに貼ってから送る。
+```
+この画像と同じパックの、特別な「プレミアム版」を縦長（2:3）で作って。デザインと幻獣は同じまま、全体を金色にかがやかせて、ふちを豪華な金の飾りにして、キラキラの光と宝石を足して。「幻獣覚醒」の金色のロゴはそのまま。「PREMIUM」の文字は入れないで（あとでリボンをつけます）。
+```

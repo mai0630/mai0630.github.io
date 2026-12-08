@@ -455,3 +455,25 @@ do
 	end
 	print("legend gift OK")
 end
+-- 期間限定パック（クリスマス）：期間中はずっと並ぶ、期間外は交代にも交換所にも出ない
+do
+	local X
+	for _, k in ipairs(D.packs) do if k.id == "xmas" then X = k end end
+	check(X and X.limited, "xmas pack")
+	local before, inside, after = X.from - 1, X.from + 86400 * 5, X.to
+	for t = before - 86400 * 3, before, 3600 do check(C.packAt(D, t) ~= "xmas", "not before") end
+	local now, nxt, left, lim = C.packAt(D, inside)
+	check(now == "xmas" and lim == X and left == X.to - inside and nxt ~= "xmas", "xmas during event")
+	check(C.packAt(D, X.to - 1) == "xmas" and C.packAt(D, after) ~= "xmas", "event end")
+	for t = 0, 86400 * 30, C.EXCH_SEC do
+		for _, id in ipairs((C.exchangeAt(D, t))) do check(D.cards[id].pk ~= "xmas", "no xmas in exchange") end
+	end
+	local n = 0
+	for _, c in ipairs(D.list) do if c.pk == "xmas" then n = n + 1; check(c.s == 8, "xmas series") end end
+	check(n == 16, "16 xmas cards")
+	for _ = 1, 30 do
+		local ids = C.openPack(D, math.random, "normal", { sr = 0, ssr = 0 }, "xmas")
+		for _, id in ipairs(ids) do check(D.cards[id].pk == "xmas", "xmas pack only xmas cards") end
+	end
+	print("xmas pack OK")
+end
