@@ -23,6 +23,10 @@ C.GRANTS = {
 -- テストプレイ用：コインがいつも最大で、使っても減らない人
 C.MAX_COINS = 9999999
 C.INFINITE_COINS = { "kaito_170307" }
+-- テストプレイ用：ミニゲームの報酬が1日何回でももらえる人
+C.MINIGAME_NOLIMIT = { "kaito_170307" }
+-- テストプレイ用：期間限定パックを、始まる前から開けられる人（終わる日はみんなと同じ）
+C.EARLY_ACCESS = { "kaito_170307" }
 -- プレゼント：パックを開けたとき、かならず とくべつなパックが出る（上から順に1回ずつ）
 -- force = "god"（キラキラパック）／"legend"（伝説のSSRパック）、premiumOnly = プレミアムパックのときだけ
 C.LEGEND_GIFTS = {
@@ -111,11 +115,14 @@ function C.rotation(D)
 	for _, k in ipairs(D.packs) do if not k.limited then table.insert(r, k) end end
 	return r
 end
-function C.packAt(D, t)
+function C.packAt(D, t, early)
 	local r = C.rotation(D)
 	local n = #r
 	local i = math.floor(t / C.ROTATE_SEC) % n + 1
 	local lim = C.limitedAt(D, t)
+	if not lim and early then -- 先行テストの人：これから始まる限定パックを先に出す
+		for _, k in ipairs(D.packs) do if k.limited and t < k.to then lim = k; break end end
+	end
 	if lim then
 		local j = math.floor(lim.to / C.ROTATE_SEC) % n + 1 -- 期間が終わったあとに並ぶパック
 		return lim.id, r[j].id, lim.to - t, lim

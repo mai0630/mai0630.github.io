@@ -465,6 +465,8 @@ do
 	local now, nxt, left, lim = C.packAt(D, inside)
 	check(now == "xmas" and lim == X and left == X.to - inside and nxt ~= "xmas", "xmas during event")
 	check(C.packAt(D, X.to - 1) == "xmas" and C.packAt(D, after) ~= "xmas", "event end")
+	check(C.packAt(D, before - 86400 * 7, true) == "xmas" and C.packAt(D, before - 86400 * 7) ~= "xmas", "early access before the event")
+	check(C.packAt(D, after, true) ~= "xmas", "early access ends with everyone")
 	for t = 0, 86400 * 30, C.EXCH_SEC do
 		for _, id in ipairs((C.exchangeAt(D, t))) do check(D.cards[id].pk ~= "xmas", "no xmas in exchange") end
 	end

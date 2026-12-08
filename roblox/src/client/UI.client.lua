@@ -1357,16 +1357,18 @@ passBtn.Activated:Connect(function() sfx("click"); passModal() end)
 -- ---------- ミニゲーム ----------
 DK.gameBtn = place(make("TextButton", { Text = "🎮 ミニゲーム", TextScaled = true, Font = FONT, BackgroundColor3 = Color3.fromRGB(30, 120, 96), TextColor3 = WHITE }, topbar), 0.48, 0.2, 0.13, 0.6)
 corner(DK.gameBtn, 0.3); maxText(DK.gameBtn, 22)
+-- 今日あと何回報酬がもらえるか（-1 は上限なし）
+function DK.leftTxt(n) n = tonumber(n) or 0; return (n < 0) and "上限なし" or ("あと " .. n .. "回") end
+function DK.leftOf(key, per) if P.noLimit then return -1 end return math.max(0, per - ((P.daily and P.daily[key]) or 0)) end
 -- ミニゲームをえらぶ画面
 function DK.gameMenu()
 	local ov = openOverlay()
 	local pnl = panel(ov, 0.2, 0.1, 0.6, 0.8); pnl.ZIndex = 51
 	place(label(pnl, "🎮 ミニゲーム", { TextColor3 = GOLD, ZIndex = 52 }, 36), 0.05, 0.03, 0.9, 0.11)
-	local left = math.max(0, C.QUIZ.PER_DAY - ((P.daily and P.daily.quiz) or 0))
 	local games = {
-		{ "🔍 幻獣ズームクイズ", "絵の一部を見て、どの幻獣か当てよう！\n今日の報酬：あと " .. left .. "回", function() DK.quizStart() end },
-		{ DK.catchTheme().name, "落ちてくる" .. DK.catchTheme().what .. "を受け止めよう！💣に注意\n今日の報酬：あと " .. math.max(0, C.CATCH.PER_DAY - ((P.daily and P.daily.catch) or 0)) .. "回", function() DK.catchStart() end },
-		{ "🃏 神経衰弱", "めくって同じ幻獣を2枚そろえよう！\n今日の報酬：あと " .. math.max(0, C.MEM.PER_DAY - ((P.daily and P.daily.mem) or 0)) .. "回", function() DK.memStart() end },
+		{ "🔍 幻獣ズームクイズ", "絵の一部を見て、どの幻獣か当てよう！\n今日の報酬：" .. DK.leftTxt(DK.leftOf("quiz", C.QUIZ.PER_DAY)), function() DK.quizStart() end },
+		{ DK.catchTheme().name, "落ちてくる" .. DK.catchTheme().what .. "を受け止めよう！💣に注意\n今日の報酬：" .. DK.leftTxt(DK.leftOf("catch", C.CATCH.PER_DAY)), function() DK.catchStart() end },
+		{ "🃏 神経衰弱", "めくって同じ幻獣を2枚そろえよう！\n今日の報酬：" .. DK.leftTxt(DK.leftOf("mem", C.MEM.PER_DAY)), function() DK.memStart() end },
 	}
 	for i, g in ipairs(games) do
 		local y = 0.17 + (i - 1) * 0.22
@@ -1454,7 +1456,7 @@ function DK.quizResult()
 	elseif res.left == 0 then rw = "今日の報酬は終わりました（また明日！）"
 	else rw = "報酬なし" end
 	place(label(pnl, rw, { TextColor3 = (res.coin or 0) > 0 and GOLD or MUTED, ZIndex = 52 }, 24), 0.05, 0.42, 0.9, 0.1)
-	place(label(pnl, "今日の報酬：あと " .. (res.left or 0) .. "回　／　最高記録 " .. (res.best or 0) .. "問", { TextColor3 = MUTED, ZIndex = 52 }, 18), 0.05, 0.54, 0.9, 0.08)
+	place(label(pnl, "今日の報酬：" .. DK.leftTxt(res.left) .. "　／　最高記録 " .. (res.best or 0) .. "問", { TextColor3 = MUTED, ZIndex = 52 }, 18), 0.05, 0.54, 0.9, 0.08)
 	if perfect then sfx("ssr"); flash(true) elseif (res.coin or 0) > 0 then sfx("get") end
 	local again = place(button(pnl, "もう一度", GOLD, function() DK.quizStart() end, 26), 0.08, 0.78, 0.4, 0.13); again.ZIndex = 52
 	local cl = place(button(pnl, "閉じる", PURPLE, closeOverlay, 26), 0.52, 0.78, 0.4, 0.13); cl.ZIndex = 52
@@ -1594,7 +1596,7 @@ function DK.catchResult(list)
 	elseif res.left == 0 then rw = "今日の報酬は終わりました（また明日！）"
 	else rw = "報酬なし" end
 	place(label(pnl, rw, { TextColor3 = (res.coin or 0) > 0 and GOLD or MUTED, ZIndex = 52 }, 24), 0.05, 0.42, 0.9, 0.1)
-	place(label(pnl, "今日の報酬：あと " .. (res.left or 0) .. "回　／　最高記録 " .. (res.best or 0) .. "点", { TextColor3 = MUTED, ZIndex = 52 }, 18), 0.05, 0.54, 0.9, 0.08)
+	place(label(pnl, "今日の報酬：" .. DK.leftTxt(res.left) .. "　／　最高記録 " .. (res.best or 0) .. "点", { TextColor3 = MUTED, ZIndex = 52 }, 18), 0.05, 0.54, 0.9, 0.08)
 	if (res.coin or 0) > 0 then sfx("get") end
 	local again = place(button(pnl, "もう一度", GOLD, function() DK.catchStart() end, 26), 0.08, 0.78, 0.4, 0.13); again.ZIndex = 52
 	local cl = place(button(pnl, "閉じる", PURPLE, closeOverlay, 26), 0.52, 0.78, 0.4, 0.13); cl.ZIndex = 52
@@ -1611,7 +1613,7 @@ function DK.memStart()
 	DK.mem = M
 	place(label(pnl, xmas and "🎄 クリスマス神経衰弱" or "🃏 神経衰弱", { TextColor3 = GOLD, ZIndex = 52, TextXAlignment = Enum.TextXAlignment.Left }, 30), 0.03, 0.02, 0.4, 0.08)
 	M.movesL = place(label(pnl, "めくった回数 0", { ZIndex = 52 }, 24), 0.03, 0.12, 0.25, 0.07)
-	place(label(pnl, "同じ幻獣を2枚そろえよう！\n少ない回数でそろえると、報酬が多くなります（8回で💰" .. C.MEM.MAX_COIN .. "）\n今日の報酬：あと " .. (res.left or 0) .. "回", { ZIndex = 52, TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top }, 16), 0.03, 0.21, 0.25, 0.3)
+	place(label(pnl, "同じ幻獣を2枚そろえよう！\n少ない回数でそろえると、報酬が多くなります（8回で💰" .. C.MEM.MAX_COIN .. "）\n今日の報酬：" .. DK.leftTxt(res.left), { ZIndex = 52, TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top }, 16), 0.03, 0.21, 0.25, 0.3)
 	local quit = place(button(pnl, "やめる", GRAY, function() DK.mem = nil; closeOverlay() end, 18), 0.05, 0.86, 0.2, 0.08); quit.ZIndex = 53
 	-- 4×4 の札
 	local cols = 4
@@ -1684,7 +1686,7 @@ function DK.memResult(r)
 	elseif r.left == 0 then rw = "今日の報酬は終わりました（また明日！）"
 	else rw = "報酬なし" end
 	place(label(pnl, rw, { TextColor3 = (r.coin or 0) > 0 and GOLD or MUTED, ZIndex = 52 }, 24), 0.05, 0.42, 0.9, 0.1)
-	place(label(pnl, "今日の報酬：あと " .. (r.left or 0) .. "回　／　最高記録 " .. (r.best or r.moves) .. "回", { TextColor3 = MUTED, ZIndex = 52 }, 18), 0.05, 0.54, 0.9, 0.08)
+	place(label(pnl, "今日の報酬：" .. DK.leftTxt(r.left) .. "　／　最高記録 " .. (r.best or r.moves) .. "回", { TextColor3 = MUTED, ZIndex = 52 }, 18), 0.05, 0.54, 0.9, 0.08)
 	if perfect then sfx("ssr"); flash(true) elseif (r.coin or 0) > 0 then sfx("get") end
 	local again = place(button(pnl, "もう一度", GOLD, function() DK.memStart() end, 26), 0.08, 0.78, 0.4, 0.13); again.ZIndex = 52
 	local cl = place(button(pnl, "閉じる", PURPLE, closeOverlay, 26), 0.52, 0.78, 0.4, 0.13); cl.ZIndex = 52
