@@ -293,6 +293,35 @@ function actions.exchange(player, p, id)
 	return { id = id }
 end
 
+-- ---------- ミニゲーム：幻獣ズームクイズ ----------
+local quizOf = {}
+function actions.quizStart(player, p)
+	dailyCheck(p)
+	local qs = C.makeQuiz(D, rng)
+	quizOf[player] = { qs = qs, t0 = os.clock() }
+	return { qs = qs, left = math.max(0, C.QUIZ.PER_DAY - (p.daily.quiz or 0)) }
+end
+function actions.quizEnd(player, p, answers)
+	local q = quizOf[player]
+	quizOf[player] = nil
+	if not q or type(answers) ~= "table" then return { err = "?" } end
+	dailyCheck(p)
+	local n = 0
+	for i, x in ipairs(q.qs) do if answers[i] == x.id then n = n + 1 end end
+	local total = #q.qs
+	local coin = 0
+	local fast = os.clock() - q.t0 < total * C.QUIZ.MIN_SEC -- 速すぎる（ずる）ときは報酬なし
+	if (p.daily.quiz or 0) < C.QUIZ.PER_DAY and not fast then
+		p.daily.quiz = (p.daily.quiz or 0) + 1
+		coin = C.quizCoins(n, total)
+		p.coins = math.min(C.MAX_COINS, p.coins + coin)
+	end
+	p.stats.quizBest = math.max(p.stats.quizBest or 0, n)
+	p.stats.quizPlays = (p.stats.quizPlays or 0) + 1
+	dirty[player] = true
+	return { correct = n, total = total, coin = coin, left = math.max(0, C.QUIZ.PER_DAY - (p.daily.quiz or 0)), best = p.stats.quizBest }
+end
+
 -- 画面に送る盤面（山札・相手の手札の中身は送らない）
 local function monSnap(m)
 	if not m then return nil end
@@ -982,7 +1011,7 @@ Players.PlayerRemoving:Connect(function(player)
 	pcall(leaveBattle, player)
 	save(player)
 	if tradeOf[player] then closeTrade(tradeOf[player], "相手がいなくなりました") end
-	requests[player] = nil
+	requests[player] = nil; quizOf[player] = nil
 	profiles[player] = nil; dirty[player] = nil; battles[player] = nil; rankSent[player] = nil
 end)
 game:BindToClose(function()

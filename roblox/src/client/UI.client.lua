@@ -1353,6 +1353,112 @@ passModal = function()
 end
 corner(passBtn, 0.3)
 passBtn.Activated:Connect(function() sfx("click"); passModal() end)
+
+-- ---------- ミニゲーム ----------
+DK.gameBtn = place(make("TextButton", { Text = "🎮 ミニゲーム", TextScaled = true, Font = FONT, BackgroundColor3 = Color3.fromRGB(30, 120, 96), TextColor3 = WHITE }, topbar), 0.48, 0.2, 0.13, 0.6)
+corner(DK.gameBtn, 0.3); maxText(DK.gameBtn, 22)
+-- ミニゲームをえらぶ画面
+function DK.gameMenu()
+	local ov = openOverlay()
+	local pnl = panel(ov, 0.2, 0.1, 0.6, 0.8); pnl.ZIndex = 51
+	place(label(pnl, "🎮 ミニゲーム", { TextColor3 = GOLD, ZIndex = 52 }, 36), 0.05, 0.03, 0.9, 0.11)
+	local left = math.max(0, C.QUIZ.PER_DAY - ((P.daily and P.daily.quiz) or 0))
+	local games = {
+		{ "🔍 幻獣ズームクイズ", "絵の一部を見て、どの幻獣か当てよう！\n今日の報酬：あと " .. left .. "回", function() DK.quizStart() end },
+		{ "🎁 プレゼントキャッチ", "準備中…お楽しみに！", nil },
+		{ "🃏 神経衰弱", "準備中…お楽しみに！", nil },
+	}
+	for i, g in ipairs(games) do
+		local y = 0.17 + (i - 1) * 0.22
+		local row = place(make("Frame", { BackgroundColor3 = Color3.fromRGB(20, 12, 48), ZIndex = 52 }, pnl), 0.05, y, 0.9, 0.19)
+		corner(row, 0.15); stroke(row, g[3] and GOLD or LINE)
+		place(label(row, g[1], { TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 53, TextColor3 = g[3] and WHITE or MUTED }, 26), 0.04, 0.08, 0.6, 0.45)
+		place(label(row, g[2], { TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 53, TextColor3 = MUTED }, 16), 0.04, 0.52, 0.62, 0.42)
+		local b = place(button(row, g[3] and "遊ぶ" or "準備中", g[3] and GOLD or GRAY, g[3], 24), 0.7, 0.2, 0.26, 0.6)
+		b.ZIndex = 53
+		if not g[3] then setEnabled(b, false) end
+	end
+	local cl = place(button(pnl, "閉じる", PURPLE, closeOverlay, 24), 0.35, 0.86, 0.3, 0.1); cl.ZIndex = 52
+end
+DK.gameBtn.Activated:Connect(function() sfx("click"); DK.gameMenu() end)
+
+-- 幻獣ズームクイズ
+function DK.quizStart()
+	local res = call("quizStart")
+	if not res or res.err or type(res.qs) ~= "table" then return end
+	DK.quiz = { qs = res.qs, i = 0, answers = {}, ok = 0, left = res.left }
+	DK.quizNext()
+end
+function DK.quizNext()
+	local Q = DK.quiz
+	if not Q then return end
+	Q.i = Q.i + 1
+	local q = Q.qs[Q.i]
+	if not q then return DK.quizResult() end
+	local ov = openOverlay()
+	local pnl = panel(ov, 0.12, 0.03, 0.76, 0.94); pnl.ZIndex = 51
+	place(label(pnl, "🔍 この幻獣はだれ？", { TextColor3 = GOLD, ZIndex = 52 }, 32), 0.04, 0.02, 0.6, 0.09)
+	place(label(pnl, "第" .. Q.i .. "問 / " .. #Q.qs .. "　⭕ " .. Q.ok, { ZIndex = 52, TextXAlignment = Enum.TextXAlignment.Right }, 24), 0.6, 0.02, 0.36, 0.09)
+	-- 絵：わくの中で大きくして、一部だけ見せる
+	local box = place(make("Frame", { BackgroundColor3 = Color3.fromRGB(10, 6, 28), ClipsDescendants = true, ZIndex = 52 }, pnl), 0.06, 0.13, 0.42, 0.82)
+	make("UIAspectRatioConstraint", { AspectRatio = 0.72 }, box)
+	corner(box, 0.05); stroke(box, GOLD, 3)
+	local z = q.z or 3
+	local img = make("ImageLabel", { BackgroundTransparency = 1, Image = Images.cards[q.id] or "", ScaleType = Enum.ScaleType.Crop, ZIndex = 52,
+		Size = UDim2.fromScale(z, z), Position = UDim2.fromScale(0.5 - q.cx * z, 0.5 - q.cy * z) }, box)
+	local ansL = place(label(box, "", { ZIndex = 54, BackgroundColor3 = Color3.fromRGB(0, 0, 0), BackgroundTransparency = 0.35, Visible = false }, 26), 0, 0.86, 1, 0.14)
+	local btns = {}
+	local done = false
+	local function pick(id)
+		if done then return end
+		done = true
+		Q.answers[Q.i] = id
+		local good = id == q.id
+		if good then Q.ok = Q.ok + 1 end
+		sfx(good and "get" or "hit")
+		for cid, b in pairs(btns) do
+			b.AutoButtonColor = false
+			if cid == q.id then b.BackgroundColor3 = Color3.fromRGB(46, 170, 90)
+			elseif cid == id then b.BackgroundColor3 = RED
+			else b.BackgroundColor3 = GRAY end
+		end
+		-- 正解の発表：ズームが元にもどって、全体が見える
+		TweenService:Create(img, TweenInfo.new(0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = UDim2.fromScale(1, 1), Position = UDim2.fromScale(0, 0) }):Play()
+		local c = D.cards[q.id]
+		ansL.Text = c and c.name or ""; ansL.Visible = true
+		local mark = place(label(pnl, good and "⭕ 正解！" or "❌ ざんねん…", { ZIndex = 56, TextColor3 = good and GOLD or RED, TextStrokeTransparency = 0.2 }, 60), 0.5, 0.8, 0.48, 0.16)
+		mark.Rotation = -6
+		task.delay(1.8, function() if DK.quiz == Q then DK.quizNext() end end)
+	end
+	for k, cid in ipairs(q.ch) do
+		local c = D.cards[cid]
+		local b = place(button(pnl, c and c.name or cid, PURPLE, function() pick(cid) end, 26), 0.54, 0.14 + (k - 1) * 0.16, 0.42, 0.13)
+		b.ZIndex = 53; b.TextWrapped = false
+		btns[cid] = b
+	end
+	local quit = place(button(pnl, "やめる", GRAY, function() DK.quiz = nil; closeOverlay() end, 18), 0.82, 0.9, 0.14, 0.07); quit.ZIndex = 53
+end
+function DK.quizResult()
+	local Q = DK.quiz
+	DK.quiz = nil
+	local res = call("quizEnd", Q.answers)
+	if not res or res.err then closeOverlay(); return end
+	refreshTop()
+	local ov = openOverlay()
+	local pnl = panel(ov, 0.25, 0.12, 0.5, 0.76); pnl.ZIndex = 51
+	local perfect = res.correct == res.total
+	place(label(pnl, perfect and "🏆 パーフェクト！" or "🔍 クイズ終了！", { TextColor3 = GOLD, ZIndex = 52 }, 40), 0.05, 0.05, 0.9, 0.14)
+	place(label(pnl, res.total .. "問中 " .. res.correct .. "問 正解！", { ZIndex = 52 }, 36), 0.05, 0.24, 0.9, 0.14)
+	local rw
+	if (res.coin or 0) > 0 then rw = "報酬 💰+" .. res.coin .. (perfect and "（パーフェクトボーナス込み）" or "")
+	elseif res.left == 0 then rw = "今日の報酬は終わりました（また明日！）"
+	else rw = "報酬なし" end
+	place(label(pnl, rw, { TextColor3 = (res.coin or 0) > 0 and GOLD or MUTED, ZIndex = 52 }, 24), 0.05, 0.42, 0.9, 0.1)
+	place(label(pnl, "今日の報酬：あと " .. (res.left or 0) .. "回　／　最高記録 " .. (res.best or 0) .. "問", { TextColor3 = MUTED, ZIndex = 52 }, 18), 0.05, 0.54, 0.9, 0.08)
+	if perfect then sfx("ssr"); flash(true) elseif (res.coin or 0) > 0 then sfx("get") end
+	local again = place(button(pnl, "もう一度", GOLD, function() DK.quizStart() end, 26), 0.08, 0.78, 0.4, 0.13); again.ZIndex = 52
+	local cl = place(button(pnl, "閉じる", PURPLE, closeOverlay, 26), 0.52, 0.78, 0.4, 0.13); cl.ZIndex = 52
+end
 MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(pl, id, bought)
 	if pl ~= player or not bought then return end
 	task.wait(1)
