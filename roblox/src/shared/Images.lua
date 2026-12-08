@@ -547,6 +547,7 @@ return {
 		x_bell_squirrel = "rbxassetid://94642007957874",
 		x_cookie_man = "rbxassetid://97399986409274",
 		x_f_tree = "rbxassetid://121187693649226",
+		x_f_whitexmas = "rbxassetid://132139218331143",
 	},
 	face = {   -- カードの表（レア度・HP・名前つき・3Dの束用・まわりが透明）
 		a_aurora_deer = "rbxassetid://81705431644841",
