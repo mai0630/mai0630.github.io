@@ -427,6 +427,11 @@ do
 	assert(tapLayer, "pack 1 shown")
 	M.click(btn("スキップ")); noErr("skip pack 1")
 	assert(btn("次のパックへ（2/10）") and btn("残りをまとめて開ける"), "series buttons")
+	-- 一覧のカードを見て「閉じる」→ 一覧にもどる（10パックの続きが消えない）
+	local sumCards = M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text == "" and c.ZIndex == 51 and #c.Activated.fns > 0 end)
+	M.click(sumCards[1]); noErr("summary detail")
+	M.click(btn("閉じる")); noErr("detail back")
+	assert(btn("次のパックへ（2/10）"), "back to the pack summary")
 	M.click(btn("次のパックへ（2/10）")); noErr("pack 2")
 	M.click(btn("スキップ")); noErr("skip pack 2")
 	M.click(btn("残りをまとめて開ける")); noErr("bulk")
