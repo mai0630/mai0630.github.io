@@ -478,6 +478,54 @@ do
 	M.click(btn("閉じる")); noErr("quiz close")
 	print("quiz ok")
 end
+-- ミニゲーム：幻獣キャッチ（落ちてくる物を受け止める。💣は点が減る）
+do
+	local DKt = _G.GENJU_TEST.DK
+	local function coins() for _, pr in pairs(_G.GENJU_TEST.profiles) do return pr.coins end end
+	local HB = game:GetService("RunService").Heartbeat
+	local function play(good)
+		M.click(btn("🎮 ミニゲーム")); noErr("catch menu")
+		assert(has("幻獣キャッチ") and not has("プレゼントキャッチ"), "normal theme name")
+		local plays = M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text == "遊ぶ" end)
+		M.click(plays[2]); noErr("catch start")
+		local G = DKt.catch
+		assert(G and #G.drops == Cfg.CATCH.N and has("のこり 30秒"), "catch started")
+		for _ = 1, 700 do
+			if not DKt.catch then break end
+			-- いちばん下に近い物の下へ（good なら💣をよける、bad なら💣だけとる）
+			local best, by = nil, -1
+			for i, o in pairs(G.objs) do
+				local d = G.drops[i]
+				local y = -0.05 + (G.t - d.t) / d.f
+				if ((d.k ~= "b") == good) and y > by and y < 0.86 then best, by = d, y end
+			end
+			if best then G.x = best.x; G.target = best.x end
+			if G.t > 15 and G.t < 15.06 then M.advance(30) end
+			HB:Fire(0.05); M.runDelayed()
+		end
+		noErr("catch loop")
+		assert(not DKt.catch and has("終了！"), "catch finished")
+		return G
+	end
+	local c0 = coins()
+	local G = play(true)
+	assert(G.score > 100, "caught many " .. G.score)
+	local want = math.min(Cfg.CATCH.MAX_COIN, math.floor(G.score / Cfg.CATCH.DIV))
+	assert(has("報酬 💰+" .. want) and coins() == c0 + want, "catch coins " .. (coins() - c0) .. " " .. want)
+	M.click(btn("閉じる"))
+	local G2 = play(false)
+	local bombs = 0
+	for _, i in ipairs(G2.caught) do if G2.drops[i].k == "b" then bombs = bombs + 1 end end
+	assert(bombs >= 1 and G2.score < G.score and has("点数 " .. G2.score .. "点"), "bombs lower the score " .. G2.score)
+	M.click(btn("閉じる")); noErr("catch close")
+	-- やめるボタン
+	M.click(btn("🎮 ミニゲーム"))
+	M.click(M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text == "遊ぶ" end)[2])
+	HB:Fire(0.05)
+	M.click(btn("やめる")); HB:Fire(0.05); noErr("catch quit")
+	assert(not DKt.catch, "quit stops")
+	print("catch ok")
+end
 -- クリスマス限定パック：期間中はホームに「登場！」と出て、そのパックが開けられる
 do
 	local X
@@ -487,6 +535,7 @@ do
 	_G.GENJU_TEST.call("get")
 	M.click(M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text == "🏠 ホーム" end)[1]); noErr("home xmas")
 	assert(has("聖夜のプレゼントパック」登場！"), "xmas banner")
+	M.click(btn("🎮 ミニゲーム")); assert(has("プレゼントキャッチ"), "xmas catch theme"); M.click(btn("閉じる"))
 	M.runDelayed(); game:GetService("RunService").Heartbeat:Fire(0.016); noErr("xmas tick")
 	local res = _G.GENJU_TEST.call("buyPack", "normal")
 	assert(res and res.pack == "xmas" and #res.ids == 5, "bought xmas pack")

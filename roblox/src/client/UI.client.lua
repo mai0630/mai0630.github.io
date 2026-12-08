@@ -1365,7 +1365,7 @@ function DK.gameMenu()
 	local left = math.max(0, C.QUIZ.PER_DAY - ((P.daily and P.daily.quiz) or 0))
 	local games = {
 		{ "🔍 幻獣ズームクイズ", "絵の一部を見て、どの幻獣か当てよう！\n今日の報酬：あと " .. left .. "回", function() DK.quizStart() end },
-		{ "🎁 プレゼントキャッチ", "落ちてくるプレゼントを受け止めよう！💣に注意\n今日の報酬：あと " .. math.max(0, C.CATCH.PER_DAY - ((P.daily and P.daily.catch) or 0)) .. "回", function() DK.catchStart() end },
+		{ DK.catchTheme().name, "落ちてくる" .. DK.catchTheme().what .. "を受け止めよう！💣に注意\n今日の報酬：あと " .. math.max(0, C.CATCH.PER_DAY - ((P.daily and P.daily.catch) or 0)) .. "回", function() DK.catchStart() end },
 		{ "🃏 神経衰弱", "準備中…お楽しみに！", nil },
 	}
 	for i, g in ipairs(games) do
@@ -1461,28 +1461,38 @@ function DK.quizResult()
 end
 
 -- プレゼントキャッチ：左右に動いて、落ちてくるプレゼントを受け止める
-DK.CATCH_ICON = { p = "🎁", g = "🌟", b = "💣" }
+-- 見た目は季節で切りかえる：いつもは「幻獣キャッチ」、クリスマスの期間は「プレゼントキャッチ」
+function DK.catchTheme()
+	if P and P.packNow == "xmas" then
+		return { name = "🎁 プレゼントキャッチ", what = "プレゼント", icon = { p = "🎁", g = "🌟", b = "💣" }, char = "x_fire_fox",
+			bg = { Color3.fromRGB(30, 40, 110), Color3.fromRGB(10, 12, 40) }, ground = Color3.fromRGB(235, 240, 255) }
+	end
+	local fav = P and P.fav and D.cards[P.fav] and (P.cards[P.fav] or 0) > 0 and P.fav or "fire_fox"
+	return { name = "✨ 幻獣キャッチ", what = "エネルギーの玉", icon = { p = "🔮", g = "⭐", b = "💣" }, char = fav,
+		bg = { Color3.fromRGB(70, 40, 140), Color3.fromRGB(16, 10, 44) }, ground = Color3.fromRGB(80, 160, 90) }
+end
 function DK.catchStart()
 	local res = call("catchStart")
 	if not res or res.err or type(res.drops) ~= "table" then return end
 	local ov = openOverlay()
 	local pnl = panel(ov, 0.12, 0.02, 0.76, 0.96); pnl.ZIndex = 51
-	local G = { drops = res.drops, dur = res.dur or 30, t = 0, x = 0.5, dir = 0, target = nil, score = 0, got = {}, caught = {}, objs = {}, done = false }
+	local TH = DK.catchTheme()
+	local G = { th = TH, drops = res.drops, dur = res.dur or 30, t = 0, x = 0.5, dir = 0, target = nil, score = 0, got = {}, caught = {}, objs = {}, done = false }
 	G.pnl = pnl
 	DK.catch = G
-	place(label(pnl, "🎁 プレゼントキャッチ", { TextColor3 = GOLD, ZIndex = 52, TextXAlignment = Enum.TextXAlignment.Left }, 28), 0.03, 0.01, 0.45, 0.07)
+	place(label(pnl, TH.name, { TextColor3 = GOLD, ZIndex = 52, TextXAlignment = Enum.TextXAlignment.Left }, 28), 0.03, 0.01, 0.45, 0.07)
 	G.scoreL = place(label(pnl, "点数 0", { ZIndex = 52 }, 26), 0.48, 0.01, 0.24, 0.07)
 	G.timeL = place(label(pnl, "のこり " .. G.dur .. "秒", { ZIndex = 52, TextColor3 = MUTED }, 22), 0.72, 0.01, 0.25, 0.07)
-	place(label(pnl, "🎁+10　🌟+50　💣-20", { ZIndex = 52, TextColor3 = MUTED }, 16), 0.03, 0.075, 0.94, 0.04)
+	place(label(pnl, TH.icon.p .. "+" .. C.CATCH.PTS.p .. "　" .. TH.icon.g .. "+" .. C.CATCH.PTS.g .. "　" .. TH.icon.b .. C.CATCH.PTS.b, { ZIndex = 52, TextColor3 = MUTED }, 16), 0.03, 0.075, 0.94, 0.04)
 	-- 遊ぶ場所：雪の夜
 	local area = place(make("Frame", { BackgroundColor3 = Color3.fromRGB(16, 22, 60), ClipsDescendants = true, ZIndex = 52 }, pnl), 0.03, 0.12, 0.94, 0.72)
 	corner(area, 0.03); stroke(area, GOLD, 2)
-	make("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(30, 40, 110), Color3.fromRGB(10, 12, 40)) }, area)
-	place(make("Frame", { BackgroundColor3 = Color3.fromRGB(235, 240, 255), BorderSizePixel = 0, ZIndex = 52 }, area), 0, 0.95, 1, 0.05) -- 雪の地面
+	make("UIGradient", { Rotation = 90, Color = ColorSequence.new(TH.bg[1], TH.bg[2]) }, area)
+	place(make("Frame", { BackgroundColor3 = TH.ground, BorderSizePixel = 0, ZIndex = 52 }, area), 0, 0.95, 1, 0.05) -- 地面（冬は雪）
 	G.area = area
-	-- 受け止める幻獣（サンタホムラギツネ）とかご
+	-- 受け止める幻獣（いつもはお気に入り、冬はサンタホムラギツネ）とかご
 	local pl = make("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.96), Size = UDim2.fromScale(0.13, 0.22), ZIndex = 54 }, area)
-	local face = (Images.round and Images.round.x_fire_fox) or Images.cards.x_fire_fox or Images.cards.fire_fox
+	local face = (Images.round and Images.round[TH.char]) or Images.cards[TH.char] or Images.cards.fire_fox
 	local im = make("ImageLabel", { BackgroundTransparency = 1, Image = face or "", ScaleType = Enum.ScaleType.Fit, Position = UDim2.fromScale(0, 0.25), Size = UDim2.fromScale(1, 0.75), ZIndex = 54 }, pl)
 	place(label(pl, "🧺", { ZIndex = 55 }, 60), 0, -0.05, 1, 0.4)
 	G.pl = pl; G.im = im
@@ -1540,7 +1550,7 @@ function DK.catchStep(dt)
 	for i, d in ipairs(G.drops) do
 		local o = G.objs[i]
 		if G.t >= d.t and not o and not G.got[i] and not d.gone then
-			o = place(label(G.area, DK.CATCH_ICON[d.k] or "🎁", { ZIndex = 53, AnchorPoint = Vector2.new(0.5, 0.5) }, 60), d.x, -0.05, 0.09, 0.13)
+			o = place(label(G.area, G.th.icon[d.k] or "🔮", { ZIndex = 53, AnchorPoint = Vector2.new(0.5, 0.5) }, 60), d.x, -0.05, 0.09, 0.13)
 			G.objs[i] = o
 		end
 		if o then
@@ -1550,7 +1560,7 @@ function DK.catchStep(dt)
 			if y > 0.72 and y < 0.86 and math.abs(d.x - G.x) < 0.085 then
 				G.got[i] = true; table.insert(G.caught, i)
 				local pts = C.CATCH.PTS[d.k]
-				G.score = math.max(0, G.score + pts)
+				G.raw = (G.raw or 0) + pts; G.score = math.max(0, G.raw) -- サーバーと同じ数え方（最後に0未満なら0）
 				sfx(d.k == "b" and "hit" or d.k == "g" and "rare" or "get")
 				G.popL.Text = (pts > 0 and "+" or "") .. pts; G.popL.TextColor3 = (pts > 0) and GOLD or RED
 				G.popL.Position = UDim2.fromScale(math.clamp(G.x - 0.2, 0, 0.6), 0.55); G.popL.Visible = true
@@ -1577,7 +1587,7 @@ function DK.catchResult(list)
 	refreshTop()
 	local ov = openOverlay()
 	local pnl = panel(ov, 0.25, 0.12, 0.5, 0.76); pnl.ZIndex = 51
-	place(label(pnl, "🎁 終了！", { TextColor3 = GOLD, ZIndex = 52 }, 40), 0.05, 0.05, 0.9, 0.14)
+	place(label(pnl, (DK.catchTheme().name:match("^(%S+)") or "🎁") .. " 終了！", { TextColor3 = GOLD, ZIndex = 52 }, 40), 0.05, 0.05, 0.9, 0.14)
 	place(label(pnl, "点数 " .. res.score .. "点", { ZIndex = 52 }, 40), 0.05, 0.24, 0.9, 0.14)
 	local rw
 	if (res.coin or 0) > 0 then rw = "報酬 💰+" .. res.coin
