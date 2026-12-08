@@ -322,6 +322,32 @@ function actions.quizEnd(player, p, answers)
 	return { correct = n, total = total, coin = coin, left = math.max(0, C.QUIZ.PER_DAY - (p.daily.quiz or 0)), best = p.stats.quizBest }
 end
 
+-- ---------- ミニゲーム：プレゼントキャッチ ----------
+local catchOf = {}
+function actions.catchStart(player, p)
+	dailyCheck(p)
+	local list = C.makeCatch(rng)
+	catchOf[player] = { list = list, t0 = os.clock() }
+	return { drops = list, dur = C.CATCH.DUR, left = math.max(0, C.CATCH.PER_DAY - (p.daily.catch or 0)) }
+end
+function actions.catchEnd(player, p, caught)
+	local g = catchOf[player]
+	catchOf[player] = nil
+	if not g then return { err = "?" } end
+	dailyCheck(p)
+	local score = C.catchScore(g.list, caught)
+	local coin = 0
+	local fast = os.clock() - g.t0 < C.CATCH.MIN_SEC -- 早すぎる（ずる）ときは報酬なし
+	if (p.daily.catch or 0) < C.CATCH.PER_DAY and not fast then
+		p.daily.catch = (p.daily.catch or 0) + 1
+		coin = C.catchCoins(score)
+		p.coins = math.min(C.MAX_COINS, p.coins + coin)
+	end
+	p.stats.catchBest = math.max(p.stats.catchBest or 0, score)
+	dirty[player] = true
+	return { score = score, coin = coin, left = math.max(0, C.CATCH.PER_DAY - (p.daily.catch or 0)), best = p.stats.catchBest }
+end
+
 -- 画面に送る盤面（山札・相手の手札の中身は送らない）
 local function monSnap(m)
 	if not m then return nil end
@@ -1011,7 +1037,7 @@ Players.PlayerRemoving:Connect(function(player)
 	pcall(leaveBattle, player)
 	save(player)
 	if tradeOf[player] then closeTrade(tradeOf[player], "相手がいなくなりました") end
-	requests[player] = nil; quizOf[player] = nil
+	requests[player] = nil; quizOf[player] = nil; catchOf[player] = nil
 	profiles[player] = nil; dirty[player] = nil; battles[player] = nil; rankSent[player] = nil
 end)
 game:BindToClose(function()

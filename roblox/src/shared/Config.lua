@@ -423,6 +423,30 @@ function C.makeQuiz(D, rng)
 	end
 	return qs
 end
+-- ミニゲーム「プレゼントキャッチ」：落ちてくるプレゼントを受け止める（💣は点が減る）
+C.CATCH = { DUR = 30, N = 46, PTS = { p = 10, g = 50, b = -20 }, PER_DAY = 3, DIV = 4, MAX_COIN = 150, MIN_SEC = 24 }
+-- 落ちてくる物の予定表（サーバーが作るので、とれる点の最大が決まる）
+function C.makeCatch(rng)
+	local list, D = {}, C.CATCH
+	for i = 1, D.N do
+		local u = rng()
+		local kind = (u < 0.08) and "g" or (u < 0.3) and "b" or "p"
+		local t = 1 + (i - 1) * (D.DUR - 4) / D.N + rng() * 0.3
+		list[i] = { t = t, x = 0.08 + rng() * 0.84, k = kind, f = 2.4 - 0.9 * (t / D.DUR) } -- f：落ちるのにかかる秒（後ほど速い）
+	end
+	return list
+end
+-- とった物の番号から点を出す（同じ番号は1回だけ）
+function C.catchScore(list, caught)
+	local score, seen = 0, {}
+	if type(caught) ~= "table" then return 0 end
+	for _, i in ipairs(caught) do
+		local d = (type(i) == "number") and list[i] or nil
+		if d and not seen[i] then seen[i] = true; score = score + C.CATCH.PTS[d.k] end
+	end
+	return math.max(0, score)
+end
+function C.catchCoins(score) return math.min(C.CATCH.MAX_COIN, math.floor(score / C.CATCH.DIV)) end
 -- 正解の数からもらえるコイン
 function C.quizCoins(n, total) return n * C.QUIZ.COIN + ((n == total and total > 0) and C.QUIZ.PERFECT or 0) end
 C.GIFT_PER_DAY = 1      -- フレンドへのプレゼントは1日1枚
