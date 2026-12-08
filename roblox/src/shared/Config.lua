@@ -100,10 +100,32 @@ end
 -- パックは時間交代制：D.packs の順に ROTATE_SEC ずつ交代してくり返す
 -- 返り値：いまのパックID, つぎのパックID, 交代までののこり秒
 C.ROTATE_SEC = 3 * 3600
+-- 期間限定のパック（limited）は交代に入らない。期間中は、ずっとそのパックが並ぶ
+function C.limitedAt(D, t)
+	for _, k in ipairs(D.packs) do
+		if k.limited and t >= k.from and t < k.to then return k end
+	end
+end
+function C.rotation(D)
+	local r = {}
+	for _, k in ipairs(D.packs) do if not k.limited then table.insert(r, k) end end
+	return r
+end
 function C.packAt(D, t)
-	local n = #D.packs
+	local r = C.rotation(D)
+	local n = #r
 	local i = math.floor(t / C.ROTATE_SEC) % n + 1
-	return D.packs[i].id, D.packs[i % n + 1].id, C.ROTATE_SEC - (t % C.ROTATE_SEC)
+	local lim = C.limitedAt(D, t)
+	if lim then
+		local j = math.floor(lim.to / C.ROTATE_SEC) % n + 1 -- 期間が終わったあとに並ぶパック
+		return lim.id, r[j].id, lim.to - t, lim
+	end
+	return r[i].id, r[i % n + 1].id, C.ROTATE_SEC - (t % C.ROTATE_SEC)
+end
+-- 限定パックのカードか（期間外は交換所にも出さない）
+function C.isLimitedCard(D, c)
+	for _, k in ipairs(D.packs) do if k.limited and k.id == c.pk then return true end end
+	return false
 end
 
 function C.drawPack(D, rng, kind, pack)
@@ -135,7 +157,7 @@ function C.exchangeAt(D, t)
 	local function rnd() seed = (seed * 16807) % 2147483647; return seed / 2147483647 end
 	for _ = 1, 4 do rnd() end
 	local byR = {}
-	for _, c in ipairs(D.list) do byR[c.r] = byR[c.r] or {}; table.insert(byR[c.r], c.id) end
+	for _, c in ipairs(D.list) do if not C.isLimitedCard(D, c) then byR[c.r] = byR[c.r] or {}; table.insert(byR[c.r], c.id) end end
 	local ids, used = {}, {}
 	for _, w in ipairs(C.EXCH_SLOTS) do
 		local u, r = rnd(), nil
@@ -298,14 +320,15 @@ C.QUESTS = {
 	{ id = "q_kind40", cat = "normal", i = "📖", t = "図鑑を40種類うめる",           src = "kinds", key = "kinds",   g = 40, r = { prem = 1 } },
 	{ id = "q_kindHalf", cat = "normal", i = "📖", t = "図鑑を半分（51種類）うめる",  src = "kinds", key = "kinds",   g = 51, r = { prem = 1 } },
 	{ id = "q_kind75", cat = "normal", i = "📖", t = "図鑑を77種類うめる",            src = "kinds", key = "kinds",   g = 77, r = { prem = 2 } },
-	{ id = "q_kindAll", cat = "normal", i = "👑", t = "図鑑をコンプリートする",       src = "kinds", key = "kinds",   g = 122, r = { prem = 3 } },
+	{ id = "q_kindAll", cat = "normal", i = "👑", t = "図鑑をコンプリートする",       src = "kinds", key = "kinds",   g = 138, r = { prem = 3 } },
 	{ id = "q_pk_base", cat = "normal", i = "🏅", t = "はじまりのパックを全部集める", src = "pack", key = "base",   g = 74, r = { prem = 2 } },
 	{ id = "q_pk_tsuki", cat = "normal", i = "🏅", t = "月影と雷鳴パックを全部集める", src = "pack", key = "tsuki", g = 28, r = { prem = 2 } },
 	{ id = "q_pk_yuki", cat = "normal", i = "🏅", t = "氷と雪の王国パックを全部集める", src = "pack", key = "yuki", g = 20, r = { prem = 2 } },
+	{ id = "q_pk_xmas", cat = "normal", i = "🎄", t = "聖夜のプレゼントパックを全部集める", src = "pack", key = "xmas", g = 16, r = { prem = 2 } },
 	{ id = "q_kira1",  cat = "normal", i = "🌈", t = "キラ版のカードを手に入れる",     src = "kiras", key = "kiras",  g = 1, r = { c = 100 } },
 	{ id = "q_kira10", cat = "normal", i = "🌈", t = "キラ版を10種類集める",          src = "kiras", key = "kiras",  g = 10, r = { prem = 1 } },
 	{ id = "q_kira30", cat = "normal", i = "🌈", t = "キラ版を30種類集める",          src = "kiras", key = "kiras",  g = 30, r = { prem = 2 } },
-	{ id = "q_kiraAll", cat = "normal", i = "👑", t = "キラ図鑑をコンプリートする",    src = "kiras", key = "kiras",  g = 122, r = { prem = 5 } },
+	{ id = "q_kiraAll", cat = "normal", i = "👑", t = "キラ図鑑をコンプリートする",    src = "kiras", key = "kiras",  g = 138, r = { prem = 5 } },
 	{ id = "q_login3", cat = "normal", i = "📅", t = "3日ログインする",              src = "stats", key = "loginDays", g = 3, r = { c = 100 } },
 	{ id = "q_login7", cat = "normal", i = "📅", t = "7日ログインする",              src = "stats", key = "loginDays", g = 7, r = { prem = 1 } },
 }
