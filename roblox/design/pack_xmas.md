@@ -48,4 +48,4 @@
 - Config の `C.packAt`：期間中は限定パックを返す。`C.rotation` は限定パックをのぞいた交代の順番
 - クエスト `q_pk_xmas`（全部集めるとプレミアム券2枚）
 - 来年も使うときは、from/to/till を書きかえるだけ
-- パックの絵（prompts_xmas.md の17・18）が届いたら、`roblox_cloud.py` の sources() に pack7/pack8 を足して、UI.client.lua の PACK_IMG・PREM_IMG・PACK_ASPECT に `xmas` を足す
+- パックの絵：assets/pack_xmas.png（pack7）・pack_xmas_premium.png（pack8、PREMIUMリボン入り）
