@@ -1366,7 +1366,7 @@ function DK.gameMenu()
 	local games = {
 		{ "🔍 幻獣ズームクイズ", "絵の一部を見て、どの幻獣か当てよう！\n今日の報酬：あと " .. left .. "回", function() DK.quizStart() end },
 		{ DK.catchTheme().name, "落ちてくる" .. DK.catchTheme().what .. "を受け止めよう！💣に注意\n今日の報酬：あと " .. math.max(0, C.CATCH.PER_DAY - ((P.daily and P.daily.catch) or 0)) .. "回", function() DK.catchStart() end },
-		{ "🃏 神経衰弱", "準備中…お楽しみに！", nil },
+		{ "🃏 神経衰弱", "めくって同じ幻獣を2枚そろえよう！\n今日の報酬：あと " .. math.max(0, C.MEM.PER_DAY - ((P.daily and P.daily.mem) or 0)) .. "回", function() DK.memStart() end },
 	}
 	for i, g in ipairs(games) do
 		local y = 0.17 + (i - 1) * 0.22
@@ -1597,6 +1597,96 @@ function DK.catchResult(list)
 	place(label(pnl, "今日の報酬：あと " .. (res.left or 0) .. "回　／　最高記録 " .. (res.best or 0) .. "点", { TextColor3 = MUTED, ZIndex = 52 }, 18), 0.05, 0.54, 0.9, 0.08)
 	if (res.coin or 0) > 0 then sfx("get") end
 	local again = place(button(pnl, "もう一度", GOLD, function() DK.catchStart() end, 26), 0.08, 0.78, 0.4, 0.13); again.ZIndex = 52
+	local cl = place(button(pnl, "閉じる", PURPLE, closeOverlay, 26), 0.52, 0.78, 0.4, 0.13); cl.ZIndex = 52
+end
+
+-- 神経衰弱：めくって同じ幻獣を2枚そろえる（めくるたびにサーバーにきく）
+function DK.memStart()
+	local res = call("memStart")
+	if not res or res.err or not res.n then return end
+	local ov = openOverlay()
+	local pnl = panel(ov, 0.1, 0.02, 0.8, 0.96); pnl.ZIndex = 51
+	local xmas = res.theme == "xmas"
+	local M = { n = res.n, busy = false, moves = 0, pnl = pnl, cells = {}, open = {} }
+	DK.mem = M
+	place(label(pnl, xmas and "🎄 クリスマス神経衰弱" or "🃏 神経衰弱", { TextColor3 = GOLD, ZIndex = 52, TextXAlignment = Enum.TextXAlignment.Left }, 30), 0.03, 0.02, 0.4, 0.08)
+	M.movesL = place(label(pnl, "めくった回数 0", { ZIndex = 52 }, 24), 0.03, 0.12, 0.25, 0.07)
+	place(label(pnl, "同じ幻獣を2枚そろえよう！\n少ない回数でそろえると、報酬が多くなります（8回で💰" .. C.MEM.MAX_COIN .. "）\n今日の報酬：あと " .. (res.left or 0) .. "回", { ZIndex = 52, TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top }, 16), 0.03, 0.21, 0.25, 0.3)
+	local quit = place(button(pnl, "やめる", GRAY, function() DK.mem = nil; closeOverlay() end, 18), 0.05, 0.86, 0.2, 0.08); quit.ZIndex = 53
+	-- 4×4 の札
+	local cols = 4
+	local rows = math.ceil(res.n / cols)
+	local grid = place(make("Frame", { BackgroundTransparency = 1, ZIndex = 52 }, pnl), 0.3, 0.03, 0.68, 0.94)
+	make("UIAspectRatioConstraint", { AspectRatio = cols * 0.72 / rows }, grid)
+	local function back(cell)
+		cell.img.Visible = false; cell.b.Text = xmas and "🎁" or "✨"; cell.b.BackgroundColor3 = xmas and Color3.fromRGB(150, 30, 50) or PURPLE
+	end
+	local function show(cell, id)
+		cell.img.Image = Images.cards[id] or ""; cell.img.Visible = true; cell.b.Text = ""
+		local c = D.cards[id]
+		cell.b.BackgroundColor3 = c and RCOLOR[c.r] or WHITE
+	end
+	for i = 1, res.n do
+		local c0, r0 = (i - 1) % cols, math.floor((i - 1) / cols)
+		local b = make("TextButton", { Text = "", Font = FONT, TextScaled = true, TextColor3 = WHITE, AutoButtonColor = true, ZIndex = 53,
+			Position = UDim2.fromScale(c0 / cols + 0.008, r0 / rows + 0.008), Size = UDim2.fromScale(1 / cols - 0.016, 1 / rows - 0.016) }, grid)
+		corner(b, 0.08); stroke(b, GOLD, 2)
+		local img = make("ImageLabel", { BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Crop, Visible = false, ZIndex = 54, Position = UDim2.fromScale(0.04, 0.03), Size = UDim2.fromScale(0.92, 0.94) }, b)
+		corner(img, 0.06)
+		local cell = { b = b, img = img, i = i }
+		M.cells[i] = cell
+		back(cell)
+		b.Activated:Connect(function() DK.memFlip(i) end)
+	end
+	M.back, M.show = back, show
+end
+function DK.memFlip(i)
+	local M = DK.mem
+	if not M or M.busy or M.open[i] or M.done then return end
+	M.busy = true
+	local r = call("memFlip", i)
+	if DK.mem ~= M then return end
+	M.busy = false
+	if not r or r.err or not r.id then return end
+	sfx("flip")
+	M.show(M.cells[i], r.id)
+	M.open[i] = true
+	if not r.a then return end -- 1枚目
+	M.moves = r.moves or (M.moves + 1)
+	M.movesL.Text = "めくった回数 " .. M.moves
+	if r.match then
+		sfx("get")
+		for _, k in ipairs({ r.a, i }) do stroke(M.cells[k].b, WHITE, 4) end
+		if r.done then
+			M.done = true
+			task.delay(0.8, function() if DK.mem == M then DK.memResult(r) end end)
+		end
+	else
+		M.busy = true
+		local a = r.a
+		task.delay(0.9, function()
+			if DK.mem ~= M then return end
+			M.back(M.cells[a]); M.back(M.cells[i]); M.open[a] = nil; M.open[i] = nil
+			M.busy = false
+		end)
+	end
+end
+function DK.memResult(r)
+	DK.mem = nil
+	refreshTop()
+	local ov = openOverlay()
+	local pnl = panel(ov, 0.25, 0.12, 0.5, 0.76); pnl.ZIndex = 51
+	local perfect = r.moves <= C.MEM.PAIRS
+	place(label(pnl, perfect and "🏆 パーフェクト！" or "🃏 ぜんぶそろった！", { TextColor3 = GOLD, ZIndex = 52 }, 40), 0.05, 0.05, 0.9, 0.14)
+	place(label(pnl, "めくった回数 " .. r.moves .. "回", { ZIndex = 52 }, 36), 0.05, 0.24, 0.9, 0.14)
+	local rw
+	if (r.coin or 0) > 0 then rw = "報酬 💰+" .. r.coin
+	elseif r.left == 0 then rw = "今日の報酬は終わりました（また明日！）"
+	else rw = "報酬なし" end
+	place(label(pnl, rw, { TextColor3 = (r.coin or 0) > 0 and GOLD or MUTED, ZIndex = 52 }, 24), 0.05, 0.42, 0.9, 0.1)
+	place(label(pnl, "今日の報酬：あと " .. (r.left or 0) .. "回　／　最高記録 " .. (r.best or r.moves) .. "回", { TextColor3 = MUTED, ZIndex = 52 }, 18), 0.05, 0.54, 0.9, 0.08)
+	if perfect then sfx("ssr"); flash(true) elseif (r.coin or 0) > 0 then sfx("get") end
+	local again = place(button(pnl, "もう一度", GOLD, function() DK.memStart() end, 26), 0.08, 0.78, 0.4, 0.13); again.ZIndex = 52
 	local cl = place(button(pnl, "閉じる", PURPLE, closeOverlay, 26), 0.52, 0.78, 0.4, 0.13); cl.ZIndex = 52
 end
 MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(pl, id, bought)

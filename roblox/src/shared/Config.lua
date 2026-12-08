@@ -447,6 +447,28 @@ function C.catchScore(list, caught)
 	return math.max(0, score)
 end
 function C.catchCoins(score) return math.min(C.CATCH.MAX_COIN, math.floor(score / C.CATCH.DIV)) end
+-- ミニゲーム「神経衰弱」：16枚（8ペア）をめくって、同じ幻獣をそろえる
+C.MEM = { PAIRS = 8, PER_DAY = 3, MIN_SEC = 8, BASE = 160, STEP = 5, MIN_COIN = 30, MAX_COIN = 120 }
+-- めくった回数（2枚で1回）からもらえるコイン。いちばん少ない8回で💰120
+function C.memCoins(moves) return math.max(C.MEM.MIN_COIN, math.min(C.MEM.MAX_COIN, C.MEM.BASE - moves * C.MEM.STEP)) end
+-- 並べ方を作る（限定パックの期間は、そのパックのカードで遊ぶ）
+function C.makeMem(D, rng, pack)
+	local pool = {}
+	for _, c in ipairs(D.list) do
+		if pack then
+			if c.pk == pack then table.insert(pool, c.id) end
+		elseif not c.item and not c.field and not c.from and not C.isLimitedCard(D, c) then table.insert(pool, c.id) end
+	end
+	local pick, used = {}, {}
+	while #pick < math.min(C.MEM.PAIRS, #pool) do
+		local id = pool[rng(#pool)]
+		if not used[id] then used[id] = true; table.insert(pick, id) end
+	end
+	local lay = {}
+	for _, id in ipairs(pick) do table.insert(lay, id); table.insert(lay, id) end
+	for k = #lay, 2, -1 do local j = rng(k); lay[k], lay[j] = lay[j], lay[k] end
+	return lay
+end
 -- 正解の数からもらえるコイン
 function C.quizCoins(n, total) return n * C.QUIZ.COIN + ((n == total and total > 0) and C.QUIZ.PERFECT or 0) end
 C.GIFT_PER_DAY = 1      -- フレンドへのプレゼントは1日1枚

@@ -450,7 +450,7 @@ do
 	local function coins() for _, pr in pairs(_G.GENJU_TEST.profiles) do return pr.coins end end
 	local function play(right)
 		M.click(btn("🎮 ミニゲーム")); noErr("game menu")
-		assert(has("幻獣ズームクイズ") and has("準備中"), "game menu items")
+		assert(has("幻獣ズームクイズ") and has("幻獣キャッチ") and has("神経衰弱"), "game menu items")
 		M.click(btn("遊ぶ")); noErr("quiz start")
 		for i = 1, 10 do
 			assert(has("第" .. i .. "問 / 10"), "quiz q" .. i)
@@ -526,6 +526,56 @@ do
 	assert(not DKt.catch, "quit stops")
 	print("catch ok")
 end
+-- ミニゲーム：神経衰弱（並びはサーバーだけが知っている）
+do
+	local DKt = _G.GENJU_TEST.DK
+	local function coins() for _, pr in pairs(_G.GENJU_TEST.profiles) do return pr.coins end end
+	local function start()
+		M.click(btn("🎮 ミニゲーム"))
+		M.click(M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text == "遊ぶ" end)[3]); noErr("mem start")
+		local G = DKt.mem
+		assert(G and G.n == 16 and has("めくった回数 0"), "mem started")
+		for _, g in pairs(_G.GENJU_TEST.memOf) do return G, g.lay end
+	end
+	local function flip(i) M.advance(1); M.click(DKt.mem.cells[i].b); noErr("flip " .. i) end
+	-- 1回まちがえると、2枚とも裏にもどる
+	local G, lay = start()
+	local a, b = 1, nil
+	for k = 2, 16 do if lay[k] ~= lay[1] then b = k; break end end
+	flip(a); assert(G.cells[a].img.Visible, "first shown")
+	flip(b); assert(G.busy and has("めくった回数 1"), "mismatch waits")
+	flip(3); assert(not G.open[3], "locked while showing")
+	M.runDelayed(); noErr("flip back")
+	assert(not G.cells[a].img.Visible and not G.cells[b].img.Visible and not G.busy, "flipped back")
+	flip(a); flip(a); noErr("same card twice ignored")
+	-- 残りを正しくそろえる
+	local done = {}
+	for i = 1, 16 do
+		if not done[i] and DKt.mem then
+			for j = i + 1, 16 do if lay[j] == lay[i] then
+				if not G.open[i] then flip(i) end
+				flip(j); done[i] = true; done[j] = true; break
+			end end
+		end
+	end
+	local c0 = coins()
+	M.advance(10); M.runDelayed(); noErr("mem result")
+	assert(has("ぜんぶそろった！") and has("めくった回数 9回"), "mem done")
+	M.click(btn("閉じる"))
+	-- 1回もまちがえない＝パーフェクト（8回で💰120）
+	c0 = coins()
+	G, lay = start()
+	M.advance(10)
+	for i = 1, 16 do
+		if not G.open[i] and DKt.mem then
+			for j = i + 1, 16 do if lay[j] == lay[i] then flip(i); flip(j); break end end
+		end
+	end
+	M.runDelayed()
+	assert(has("パーフェクト") and has("報酬 💰+" .. Cfg.MEM.MAX_COIN) and coins() == c0 + Cfg.MEM.MAX_COIN, "mem perfect " .. (coins() - c0))
+	M.click(btn("閉じる")); noErr("mem close")
+	print("memory ok")
+end
 -- クリスマス限定パック：期間中はホームに「登場！」と出て、そのパックが開けられる
 do
 	local X
@@ -536,6 +586,10 @@ do
 	M.click(M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text == "🏠 ホーム" end)[1]); noErr("home xmas")
 	assert(has("聖夜のプレゼントパック」登場！"), "xmas banner")
 	M.click(btn("🎮 ミニゲーム")); assert(has("プレゼントキャッチ"), "xmas catch theme"); M.click(btn("閉じる"))
+	M.click(btn("🎮 ミニゲーム")); M.click(M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text == "遊ぶ" end)[3])
+	assert(has("クリスマス神経衰弱"), "xmas memory")
+	for _, g in pairs(_G.GENJU_TEST.memOf) do for _, id in ipairs(g.lay) do assert(id:sub(1, 2) == "x_", "xmas memory cards") end end
+	M.click(btn("やめる")); noErr("xmas memory quit")
 	M.runDelayed(); game:GetService("RunService").Heartbeat:Fire(0.016); noErr("xmas tick")
 	local res = _G.GENJU_TEST.call("buyPack", "normal")
 	assert(res and res.pack == "xmas" and #res.ids == 5, "bought xmas pack")
