@@ -378,6 +378,30 @@ end
 C.PVP_PER_DAY = 3       -- 対人戦でコインがもらえるのは1日3回まで
 C.COIN_PVP_WIN = 40
 C.PVP_TURN_SEC = 60     -- 1回の操作の持ち時間（すぎると自動でターン終了）
+-- ミニゲーム「幻獣ズームクイズ」：絵の一部を大きく見せて、だれか4択で当てる
+C.QUIZ = { Q = 10, COIN = 10, PERFECT = 50, PER_DAY = 3, MIN_SEC = 0.8 }
+C.QUIZ_ZOOM = { 2.5, 2.5, 2.5, 2.5, 3.2, 3.2, 3.2, 4, 4, 4 } -- 後の問題ほど大きく（むずかしく）
+-- クイズの問題を作る（覚醒前の幻獣だけ。答えと同じ名前の選択肢は出さない）
+function C.makeQuiz(D, rng)
+	local pool = {}
+	for _, c in ipairs(D.list) do if not c.item and not c.field and not c.from then table.insert(pool, c.id) end end
+	local qs, used = {}, {}
+	for i = 1, math.min(C.QUIZ.Q, #pool) do
+		local id
+		repeat id = pool[rng(#pool)] until not used[id]
+		used[id] = true
+		local ch, seen = { id }, { [id] = true }
+		while #ch < 4 do
+			local o = pool[rng(#pool)]
+			if not seen[o] then seen[o] = true; table.insert(ch, o) end
+		end
+		for k = #ch, 2, -1 do local j = rng(k); ch[k], ch[j] = ch[j], ch[k] end
+		qs[i] = { id = id, ch = ch, z = C.QUIZ_ZOOM[i] or 3, cx = 0.3 + rng() * 0.4, cy = 0.25 + rng() * 0.45 }
+	end
+	return qs
+end
+-- 正解の数からもらえるコイン
+function C.quizCoins(n, total) return n * C.QUIZ.COIN + ((n == total and total > 0) and C.QUIZ.PERFECT or 0) end
 C.GIFT_PER_DAY = 1      -- フレンドへのプレゼントは1日1枚
 C.GIFT_MIN_OWN = 3      -- 3枚以上持っているカードだけ（デッキ用に2枚は残る）
 

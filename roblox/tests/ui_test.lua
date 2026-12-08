@@ -443,6 +443,41 @@ do
 	M.click(btn("閉じる")); noErr("bulk close")
 	print("10 packs ok")
 end
+-- ミニゲーム：幻獣ズームクイズ（全問正解でパーフェクト報酬、1日3回まで）
+do
+	local DKt = _G.GENJU_TEST.DK
+	local Dd = require(game:GetService("ReplicatedStorage"):FindFirstChild("Shared"):FindFirstChild("CardData"))
+	local function coins() for _, pr in pairs(_G.GENJU_TEST.profiles) do return pr.coins end end
+	local function play(right)
+		M.click(btn("🎮 ミニゲーム")); noErr("game menu")
+		assert(has("幻獣ズームクイズ") and has("準備中"), "game menu items")
+		M.click(btn("遊ぶ")); noErr("quiz start")
+		for i = 1, 10 do
+			assert(has("第" .. i .. "問 / 10"), "quiz q" .. i)
+			local q = DKt.quiz.qs[i]
+			assert(#q.ch == 4, "4 choices")
+			local pickId = q.id
+			if not right then for _, c in ipairs(q.ch) do if c ~= q.id then pickId = c end end end
+			M.advance(2)
+			M.click(btn(Dd.cards[pickId].name)); noErr("quiz answer " .. i)
+			assert(has(right and "正解！" or "ざんねん"), "quiz mark")
+			M.runDelayed(); noErr("quiz next " .. i)
+		end
+	end
+	local c0 = coins()
+	play(true)
+	assert(has("10問中 10問 正解！") and has("パーフェクト"), "quiz perfect")
+	assert(coins() == c0 + 10 * Cfg.QUIZ.COIN + Cfg.QUIZ.PERFECT, "quiz coins " .. coins() - c0)
+	M.click(btn("閉じる"))
+	play(false); assert(has("10問中 0問"), "quiz zero")
+	M.click(btn("閉じる"))
+	play(false); M.click(btn("閉じる"))
+	local c1 = coins()
+	play(true)
+	assert(has("今日の報酬は終わりました") and coins() == c1, "quiz daily limit")
+	M.click(btn("閉じる")); noErr("quiz close")
+	print("quiz ok")
+end
 game:GetService("Players").PlayerRemoving:Fire(M.player)
 local saved = M.store.data.u_1
 for k, v in pairs(M.store.data) do print("key", k, v.coins, v.stats and v.stats.battles) end
