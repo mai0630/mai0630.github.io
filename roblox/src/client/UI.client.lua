@@ -366,7 +366,7 @@ local function cardFrame(parent, id, opts)
 end
 
 -- ---------- モーダル ----------
-local function closeOverlay() clear(overlay); overlay.Visible = false end
+local function closeOverlay() DK.detailBack = nil; clear(overlay); overlay.Visible = false end
 local function openOverlay() clear(overlay); overlay.Visible = true; return overlay end
 
 local call -- サーバーをよぶ（下で中身を入れる）
@@ -569,7 +569,12 @@ local function showDetail(id, kira, others, extra)
 		end, 18), tx0 + 0.26, 0.86, 0.18, 0.1)
 		fb.ZIndex = 52
 	end
-	local close = place(button(pnl, "閉じる", GOLD, closeOverlay), 0.79, 0.86, 0.18, 0.1)
+	-- パックを開けたあとの一覧から見たときは、閉じると一覧にもどる（10パックの続きもそのまま）
+	local close = place(button(pnl, "閉じる", GOLD, function()
+		local back = DK.detailBack
+		DK.detailBack = nil
+		if back then back() else closeOverlay() end
+	end), 0.79, 0.86, 0.18, 0.1)
 	close.ZIndex = 52
 end
 
@@ -857,7 +862,7 @@ local function revealPack(res, again)
 			for i, id in ipairs(ids) do
 				local cf = place(cardFrame(ov, id, { button = true, mine = true, kira = isKira[i] and true or false }), x0 + (i - 1) * (w + 0.015), 0.18, w, h)
 				cf.ZIndex = 51
-				cf.Activated:Connect(function() showDetail(id) end)
+				cf.Activated:Connect(function() DK.detailBack = summary; showDetail(id) end)
 				if isNew[i] then
 					local nl = place(label(ov, "NEW", { BackgroundColor3 = RED, ZIndex = 53 }, 16), x0 + (i - 1) * (w + 0.015) + w * 0.6, 0.16, w * 0.4, 0.05)
 					corner(nl, 0.4)
