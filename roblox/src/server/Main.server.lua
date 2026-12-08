@@ -93,6 +93,9 @@ local function load(player)
 	for _, n in ipairs(C.INFINITE_COINS or {}) do
 		if string.lower(player.Name) == string.lower(n) then p.infCoins = true end
 	end
+	p.noLimit, p.early = nil, nil
+	for _, n in ipairs(C.MINIGAME_NOLIMIT or {}) do if string.lower(player.Name) == string.lower(n) then p.noLimit = true end end
+	for _, n in ipairs(C.EARLY_ACCESS or {}) do if string.lower(player.Name) == string.lower(n) then p.early = true end end
 	for _, g in ipairs(C.GRANTS or {}) do
 		if not p.grants[g.id] and string.lower(player.Name) == string.lower(g.name) then
 			p.grants[g.id] = true
@@ -159,10 +162,10 @@ local function view(p)
 	local c = charges(p)
 	local nextIn = 0
 	if c < C.PACK_MAX then nextIn = C.PACK_INTERVAL - ((os.time() - p.packBase) % C.PACK_INTERVAL) end
-	local packNow, packNext, packLeft, lim = C.packAt(D, os.time())
+	local packNow, packNext, packLeft, lim = C.packAt(D, os.time(), p.early)
 	local exIds, exSlot, exLeft = C.exchangeAt(D, os.time())
 	local bought = (type(p.exch) == "table" and p.exch.slot == exSlot) and p.exch.bought or {}
-	return { exch = { ids = exIds, left = exLeft, bought = bought }, packLimited = lim and lim.till or nil, packNow = packNow, packNext = packNext, packLeft = packLeft, cards = p.cards, coins = p.coins, charges = c, nextIn = nextIn, stats = p.stats, now = os.time(), pity = p.pity,
+	return { exch = { ids = exIds, left = exLeft, bought = bought }, packLimited = lim and lim.till or nil, noLimit = p.noLimit, packNow = packNow, packNext = packNext, packLeft = packLeft, cards = p.cards, coins = p.coins, charges = c, nextIn = nextIn, stats = p.stats, now = os.time(), pity = p.pity,
 		daily = p.daily, claimed = p.claimed, tickets = p.tickets, decks = decksOf(p), tradeMode = p.tradeMode, passes = passOf[p] or {}, kira = p.kira, fav = p.fav, snd = p.snd }
 end
 
@@ -190,7 +193,7 @@ local function addCards(p, ids, kiras)
 end
 
 local function openPack(player, p, kind)
-	local pack = C.packAt(D, os.time()) -- いま並んでいるパックだけ開けられる（時間交代制）
+	local pack = C.packAt(D, os.time(), p.early) -- いま並んでいるパックだけ開けられる（時間交代制）
 	local force
 	for _, g in ipairs(C.LEGEND_GIFTS or {}) do
 		if not p.grants[g.id] and string.lower(player.Name) == string.lower(g.name) and (kind == "premium" or not g.premiumOnly) then
@@ -294,12 +297,14 @@ function actions.exchange(player, p, id)
 end
 
 -- ---------- ミニゲーム：幻獣ズームクイズ ----------
+-- 今日あと何回報酬がもらえるか（上限なしの人は -1）
+local function gameLeft(p, key, per) if p.noLimit then return -1 end return math.max(0, per - (p.daily[key] or 0)) end
 local quizOf = {}
 function actions.quizStart(player, p)
 	dailyCheck(p)
 	local qs = C.makeQuiz(D, rng)
 	quizOf[player] = { qs = qs, t0 = os.clock() }
-	return { qs = qs, left = math.max(0, C.QUIZ.PER_DAY - (p.daily.quiz or 0)) }
+	return { qs = qs, left = gameLeft(p, "quiz", C.QUIZ.PER_DAY) }
 end
 function actions.quizEnd(player, p, answers)
 	local q = quizOf[player]
@@ -311,7 +316,7 @@ function actions.quizEnd(player, p, answers)
 	local total = #q.qs
 	local coin = 0
 	local fast = os.clock() - q.t0 < total * C.QUIZ.MIN_SEC -- 速すぎる（ずる）ときは報酬なし
-	if (p.daily.quiz or 0) < C.QUIZ.PER_DAY and not fast then
+	if (p.noLimit or (p.daily.quiz or 0) < C.QUIZ.PER_DAY) and not fast then
 		p.daily.quiz = (p.daily.quiz or 0) + 1
 		coin = C.quizCoins(n, total)
 		p.coins = math.min(C.MAX_COINS, p.coins + coin)
@@ -319,7 +324,7 @@ function actions.quizEnd(player, p, answers)
 	p.stats.quizBest = math.max(p.stats.quizBest or 0, n)
 	p.stats.quizPlays = (p.stats.quizPlays or 0) + 1
 	dirty[player] = true
-	return { correct = n, total = total, coin = coin, left = math.max(0, C.QUIZ.PER_DAY - (p.daily.quiz or 0)), best = p.stats.quizBest }
+	return { correct = n, total = total, coin = coin, left = gameLeft(p, "quiz", C.QUIZ.PER_DAY), best = p.stats.quizBest }
 end
 
 -- ---------- ミニゲーム：プレゼントキャッチ ----------
@@ -328,7 +333,7 @@ function actions.catchStart(player, p)
 	dailyCheck(p)
 	local list = C.makeCatch(rng)
 	catchOf[player] = { list = list, t0 = os.clock() }
-	return { drops = list, dur = C.CATCH.DUR, left = math.max(0, C.CATCH.PER_DAY - (p.daily.catch or 0)) }
+	return { drops = list, dur = C.CATCH.DUR, left = gameLeft(p, "catch", C.CATCH.PER_DAY) }
 end
 function actions.catchEnd(player, p, caught)
 	local g = catchOf[player]
@@ -338,14 +343,14 @@ function actions.catchEnd(player, p, caught)
 	local score = C.catchScore(g.list, caught)
 	local coin = 0
 	local fast = os.clock() - g.t0 < C.CATCH.MIN_SEC -- 早すぎる（ずる）ときは報酬なし
-	if (p.daily.catch or 0) < C.CATCH.PER_DAY and not fast then
+	if (p.noLimit or (p.daily.catch or 0) < C.CATCH.PER_DAY) and not fast then
 		p.daily.catch = (p.daily.catch or 0) + 1
 		coin = C.catchCoins(score)
 		p.coins = math.min(C.MAX_COINS, p.coins + coin)
 	end
 	p.stats.catchBest = math.max(p.stats.catchBest or 0, score)
 	dirty[player] = true
-	return { score = score, coin = coin, left = math.max(0, C.CATCH.PER_DAY - (p.daily.catch or 0)), best = p.stats.catchBest }
+	return { score = score, coin = coin, left = gameLeft(p, "catch", C.CATCH.PER_DAY), best = p.stats.catchBest }
 end
 
 -- ---------- ミニゲーム：神経衰弱（並びはサーバーだけが知っている） ----------
@@ -353,10 +358,10 @@ local memOf = {}
 if _G.GENJU_TEST then _G.GENJU_TEST.memOf = memOf end
 function actions.memStart(player, p)
 	dailyCheck(p)
-	local _, _, _, lim = C.packAt(D, os.time())
+	local _, _, _, lim = C.packAt(D, os.time(), p.early)
 	local lay = C.makeMem(D, rng, lim and lim.id or nil)
 	memOf[player] = { lay = lay, got = {}, moves = 0, pairs = 0, t0 = os.clock() }
-	return { n = #lay, theme = lim and lim.id or nil, left = math.max(0, C.MEM.PER_DAY - (p.daily.mem or 0)) }
+	return { n = #lay, theme = lim and lim.id or nil, left = gameLeft(p, "mem", C.MEM.PER_DAY) }
 end
 function actions.memFlip(player, p, i)
 	local g = memOf[player]
@@ -374,14 +379,14 @@ function actions.memFlip(player, p, i)
 			memOf[player] = nil
 			dailyCheck(p)
 			res.done = true; res.coin = 0
-			if (p.daily.mem or 0) < C.MEM.PER_DAY and os.clock() - g.t0 >= C.MEM.MIN_SEC then
+			if (p.noLimit or (p.daily.mem or 0) < C.MEM.PER_DAY) and os.clock() - g.t0 >= C.MEM.MIN_SEC then
 				p.daily.mem = (p.daily.mem or 0) + 1
 				res.coin = C.memCoins(g.moves)
 				p.coins = math.min(C.MAX_COINS, p.coins + res.coin)
 			end
 			p.stats.memBest = math.min(p.stats.memBest or 999, g.moves)
 			res.best = p.stats.memBest
-			res.left = math.max(0, C.MEM.PER_DAY - (p.daily.mem or 0))
+			res.left = gameLeft(p, "mem", C.MEM.PER_DAY)
 			dirty[player] = true
 		end
 	end

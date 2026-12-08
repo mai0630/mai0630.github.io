@@ -476,6 +476,15 @@ do
 	play(true)
 	assert(has("今日の報酬は終わりました") and coins() == c1, "quiz daily limit")
 	M.click(btn("閉じる")); noErr("quiz close")
+	-- テストプレイヤー（上限なし）は何回でも報酬
+	for _, pr in pairs(_G.GENJU_TEST.profiles) do pr.noLimit = true end
+	_G.GENJU_TEST.call("get")
+	local c2 = coins()
+	play(true)
+	assert(has("上限なし") and coins() == c2 + 10 * Cfg.QUIZ.COIN + Cfg.QUIZ.PERFECT, "quiz no limit")
+	M.click(btn("閉じる"))
+	for _, pr in pairs(_G.GENJU_TEST.profiles) do pr.noLimit = nil end
+	_G.GENJU_TEST.call("get")
 	print("quiz ok")
 end
 -- ミニゲーム：幻獣キャッチ（落ちてくる物を受け止める。💣は点が減る）

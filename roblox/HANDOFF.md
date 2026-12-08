@@ -72,6 +72,8 @@ python3 roblox/tools/roblox_cloud.py publish --universe 10781739115 --place 7127
 - `C.INFINITE_COINS`：コインがいつも最大（💰9,999,999）で減らない
 - `C.LEGEND_GIFTS`：次に開けるパックを、キラキラパックや伝説パックにする（1行で1回）
 - `C.GRANTS`：コインのプレゼント（1回だけ）
+- `C.MINIGAME_NOLIMIT`：ミニゲームの報酬が1日何回でももらえる
+- `C.EARLY_ACCESS`：期間限定パックを、始まる前から開けられる（終わる日はみんなと同じ）
 
 ## 6. アカウントなど
 - 作った人：かいママ（@NorthHill0630）、遊ぶ子：@kaito_170307（9歳）
