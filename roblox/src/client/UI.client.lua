@@ -1365,7 +1365,7 @@ function DK.gameMenu()
 	local left = math.max(0, C.QUIZ.PER_DAY - ((P.daily and P.daily.quiz) or 0))
 	local games = {
 		{ "🔍 幻獣ズームクイズ", "絵の一部を見て、どの幻獣か当てよう！\n今日の報酬：あと " .. left .. "回", function() DK.quizStart() end },
-		{ "🎁 プレゼントキャッチ", "準備中…お楽しみに！", nil },
+		{ "🎁 プレゼントキャッチ", "落ちてくるプレゼントを受け止めよう！💣に注意\n今日の報酬：あと " .. math.max(0, C.CATCH.PER_DAY - ((P.daily and P.daily.catch) or 0)) .. "回", function() DK.catchStart() end },
 		{ "🃏 神経衰弱", "準備中…お楽しみに！", nil },
 	}
 	for i, g in ipairs(games) do
@@ -1457,6 +1457,136 @@ function DK.quizResult()
 	place(label(pnl, "今日の報酬：あと " .. (res.left or 0) .. "回　／　最高記録 " .. (res.best or 0) .. "問", { TextColor3 = MUTED, ZIndex = 52 }, 18), 0.05, 0.54, 0.9, 0.08)
 	if perfect then sfx("ssr"); flash(true) elseif (res.coin or 0) > 0 then sfx("get") end
 	local again = place(button(pnl, "もう一度", GOLD, function() DK.quizStart() end, 26), 0.08, 0.78, 0.4, 0.13); again.ZIndex = 52
+	local cl = place(button(pnl, "閉じる", PURPLE, closeOverlay, 26), 0.52, 0.78, 0.4, 0.13); cl.ZIndex = 52
+end
+
+-- プレゼントキャッチ：左右に動いて、落ちてくるプレゼントを受け止める
+DK.CATCH_ICON = { p = "🎁", g = "🌟", b = "💣" }
+function DK.catchStart()
+	local res = call("catchStart")
+	if not res or res.err or type(res.drops) ~= "table" then return end
+	local ov = openOverlay()
+	local pnl = panel(ov, 0.12, 0.02, 0.76, 0.96); pnl.ZIndex = 51
+	local G = { drops = res.drops, dur = res.dur or 30, t = 0, x = 0.5, dir = 0, target = nil, score = 0, got = {}, caught = {}, objs = {}, done = false }
+	G.pnl = pnl
+	DK.catch = G
+	place(label(pnl, "🎁 プレゼントキャッチ", { TextColor3 = GOLD, ZIndex = 52, TextXAlignment = Enum.TextXAlignment.Left }, 28), 0.03, 0.01, 0.45, 0.07)
+	G.scoreL = place(label(pnl, "点数 0", { ZIndex = 52 }, 26), 0.48, 0.01, 0.24, 0.07)
+	G.timeL = place(label(pnl, "のこり " .. G.dur .. "秒", { ZIndex = 52, TextColor3 = MUTED }, 22), 0.72, 0.01, 0.25, 0.07)
+	place(label(pnl, "🎁+10　🌟+50　💣-20", { ZIndex = 52, TextColor3 = MUTED }, 16), 0.03, 0.075, 0.94, 0.04)
+	-- 遊ぶ場所：雪の夜
+	local area = place(make("Frame", { BackgroundColor3 = Color3.fromRGB(16, 22, 60), ClipsDescendants = true, ZIndex = 52 }, pnl), 0.03, 0.12, 0.94, 0.72)
+	corner(area, 0.03); stroke(area, GOLD, 2)
+	make("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(30, 40, 110), Color3.fromRGB(10, 12, 40)) }, area)
+	place(make("Frame", { BackgroundColor3 = Color3.fromRGB(235, 240, 255), BorderSizePixel = 0, ZIndex = 52 }, area), 0, 0.95, 1, 0.05) -- 雪の地面
+	G.area = area
+	-- 受け止める幻獣（サンタホムラギツネ）とかご
+	local pl = make("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.96), Size = UDim2.fromScale(0.13, 0.22), ZIndex = 54 }, area)
+	local face = (Images.round and Images.round.x_fire_fox) or Images.cards.x_fire_fox or Images.cards.fire_fox
+	local im = make("ImageLabel", { BackgroundTransparency = 1, Image = face or "", ScaleType = Enum.ScaleType.Fit, Position = UDim2.fromScale(0, 0.25), Size = UDim2.fromScale(1, 0.75), ZIndex = 54 }, pl)
+	place(label(pl, "🧺", { ZIndex = 55 }, 60), 0, -0.05, 1, 0.4)
+	G.pl = pl; G.im = im
+	G.popL = place(label(area, "", { ZIndex = 56, TextColor3 = GOLD, TextStrokeTransparency = 0.2, Visible = false }, 40), 0.3, 0.55, 0.4, 0.12)
+	-- 動かし方：◀▶ボタンを押しっぱなし／画面をなぞる／キーボードの ← →（A D）
+	local function holdBtn(text, x, d)
+		local b = place(button(pnl, text, PURPLE, nil, 34), x, 0.86, 0.22, 0.11); b.ZIndex = 53
+		b.InputBegan:Connect(function(i)
+			if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then G.dir = d; G.target = nil end
+		end)
+		return b
+	end
+	holdBtn("◀", 0.03, -1); holdBtn("▶", 0.75, 1)
+	local quit = place(button(pnl, "やめる", GRAY, function() DK.catchStop(); closeOverlay() end, 18), 0.4, 0.88, 0.2, 0.07); quit.ZIndex = 53
+	local conns = {}
+	G.conns = conns
+	table.insert(conns, UserInputService.InputBegan:Connect(function(i)
+		if i.KeyCode == Enum.KeyCode.Left or i.KeyCode == Enum.KeyCode.A then G.dir = -1; G.target = nil
+		elseif i.KeyCode == Enum.KeyCode.Right or i.KeyCode == Enum.KeyCode.D then G.dir = 1; G.target = nil end
+	end))
+	table.insert(conns, UserInputService.InputEnded:Connect(function(i)
+		if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch
+			or i.KeyCode == Enum.KeyCode.Left or i.KeyCode == Enum.KeyCode.Right or i.KeyCode == Enum.KeyCode.A or i.KeyCode == Enum.KeyCode.D then G.dir = 0 end
+	end))
+	table.insert(conns, UserInputService.InputChanged:Connect(function(i)
+		if i.UserInputType ~= Enum.UserInputType.Touch then return end -- 指でなぞると、その場所へ動く
+		local ax, aw = area.AbsolutePosition.X, area.AbsoluteSize.X
+		if aw > 0 and i.Position then G.target = math.clamp((i.Position.X - ax) / aw, 0.06, 0.94) end
+	end))
+	table.insert(conns, RunService.Heartbeat:Connect(function(dt) DK.catchStep(math.min(tonumber(dt) or 0.016, 0.1)) end))
+end
+function DK.catchStop()
+	local G = DK.catch
+	if not G then return end
+	G.done = true
+	for _, c in ipairs(G.conns or {}) do c:Disconnect() end
+	DK.catch = nil
+end
+function DK.catchStep(dt)
+	local G = DK.catch
+	if not G or G.done then return end
+	if not G.pnl.Parent then DK.catchStop(); return end
+	G.t = G.t + dt
+	-- 幻獣を動かす
+	local sp = 0.9
+	if G.target then
+		local d = G.target - G.x
+		G.x = G.x + math.clamp(d, -sp * dt * 1.4, sp * dt * 1.4)
+	else
+		G.x = G.x + G.dir * sp * dt
+	end
+	G.x = math.clamp(G.x, 0.06, 0.94)
+	G.pl.Position = UDim2.fromScale(G.x, 0.96)
+	-- 落ちてくる物
+	for i, d in ipairs(G.drops) do
+		local o = G.objs[i]
+		if G.t >= d.t and not o and not G.got[i] and not d.gone then
+			o = place(label(G.area, DK.CATCH_ICON[d.k] or "🎁", { ZIndex = 53, AnchorPoint = Vector2.new(0.5, 0.5) }, 60), d.x, -0.05, 0.09, 0.13)
+			G.objs[i] = o
+		end
+		if o then
+			local y = -0.05 + (G.t - d.t) / d.f
+			o.Position = UDim2.fromScale(d.x, y)
+			o.Rotation = math.sin((G.t - d.t) * 4 + i) * 12
+			if y > 0.72 and y < 0.86 and math.abs(d.x - G.x) < 0.085 then
+				G.got[i] = true; table.insert(G.caught, i)
+				local pts = C.CATCH.PTS[d.k]
+				G.score = math.max(0, G.score + pts)
+				sfx(d.k == "b" and "hit" or d.k == "g" and "rare" or "get")
+				G.popL.Text = (pts > 0 and "+" or "") .. pts; G.popL.TextColor3 = (pts > 0) and GOLD or RED
+				G.popL.Position = UDim2.fromScale(math.clamp(G.x - 0.2, 0, 0.6), 0.55); G.popL.Visible = true
+				local n = #G.caught
+				task.delay(0.5, function() if G.popL.Parent and #G.caught == n then G.popL.Visible = false end end)
+				o:Destroy(); G.objs[i] = nil; d.gone = true
+			elseif y > 1.05 then
+				o:Destroy(); G.objs[i] = nil; d.gone = true
+			end
+		end
+	end
+	G.scoreL.Text = "点数 " .. G.score
+	G.timeL.Text = "のこり " .. math.max(0, math.ceil(G.dur - G.t)) .. "秒"
+	if G.t >= G.dur then
+		local list = {}
+		for _, i in ipairs(G.caught) do table.insert(list, i) end
+		DK.catchStop()
+		DK.catchResult(list)
+	end
+end
+function DK.catchResult(list)
+	local res = call("catchEnd", list)
+	if not res or res.err then closeOverlay(); return end
+	refreshTop()
+	local ov = openOverlay()
+	local pnl = panel(ov, 0.25, 0.12, 0.5, 0.76); pnl.ZIndex = 51
+	place(label(pnl, "🎁 終了！", { TextColor3 = GOLD, ZIndex = 52 }, 40), 0.05, 0.05, 0.9, 0.14)
+	place(label(pnl, "点数 " .. res.score .. "点", { ZIndex = 52 }, 40), 0.05, 0.24, 0.9, 0.14)
+	local rw
+	if (res.coin or 0) > 0 then rw = "報酬 💰+" .. res.coin
+	elseif res.left == 0 then rw = "今日の報酬は終わりました（また明日！）"
+	else rw = "報酬なし" end
+	place(label(pnl, rw, { TextColor3 = (res.coin or 0) > 0 and GOLD or MUTED, ZIndex = 52 }, 24), 0.05, 0.42, 0.9, 0.1)
+	place(label(pnl, "今日の報酬：あと " .. (res.left or 0) .. "回　／　最高記録 " .. (res.best or 0) .. "点", { TextColor3 = MUTED, ZIndex = 52 }, 18), 0.05, 0.54, 0.9, 0.08)
+	if (res.coin or 0) > 0 then sfx("get") end
+	local again = place(button(pnl, "もう一度", GOLD, function() DK.catchStart() end, 26), 0.08, 0.78, 0.4, 0.13); again.ZIndex = 52
 	local cl = place(button(pnl, "閉じる", PURPLE, closeOverlay, 26), 0.52, 0.78, 0.4, 0.13); cl.ZIndex = 52
 end
 MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(pl, id, bought)
