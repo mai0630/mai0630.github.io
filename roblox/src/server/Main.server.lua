@@ -348,6 +348,46 @@ function actions.catchEnd(player, p, caught)
 	return { score = score, coin = coin, left = math.max(0, C.CATCH.PER_DAY - (p.daily.catch or 0)), best = p.stats.catchBest }
 end
 
+-- ---------- ミニゲーム：神経衰弱（並びはサーバーだけが知っている） ----------
+local memOf = {}
+if _G.GENJU_TEST then _G.GENJU_TEST.memOf = memOf end
+function actions.memStart(player, p)
+	dailyCheck(p)
+	local _, _, _, lim = C.packAt(D, os.time())
+	local lay = C.makeMem(D, rng, lim and lim.id or nil)
+	memOf[player] = { lay = lay, got = {}, moves = 0, pairs = 0, t0 = os.clock() }
+	return { n = #lay, theme = lim and lim.id or nil, left = math.max(0, C.MEM.PER_DAY - (p.daily.mem or 0)) }
+end
+function actions.memFlip(player, p, i)
+	local g = memOf[player]
+	i = tonumber(i)
+	if not g or not i or not g.lay[i] or g.got[i] or g.first == i then return { err = "?" } end
+	if not g.first then g.first = i; return { i = i, id = g.lay[i] } end
+	local a = g.first
+	g.first = nil
+	g.moves = g.moves + 1
+	local match = g.lay[a] == g.lay[i]
+	local res = { i = i, id = g.lay[i], a = a, match = match, moves = g.moves }
+	if match then
+		g.got[a] = true; g.got[i] = true; g.pairs = g.pairs + 1
+		if g.pairs * 2 >= #g.lay then
+			memOf[player] = nil
+			dailyCheck(p)
+			res.done = true; res.coin = 0
+			if (p.daily.mem or 0) < C.MEM.PER_DAY and os.clock() - g.t0 >= C.MEM.MIN_SEC then
+				p.daily.mem = (p.daily.mem or 0) + 1
+				res.coin = C.memCoins(g.moves)
+				p.coins = math.min(C.MAX_COINS, p.coins + res.coin)
+			end
+			p.stats.memBest = math.min(p.stats.memBest or 999, g.moves)
+			res.best = p.stats.memBest
+			res.left = math.max(0, C.MEM.PER_DAY - (p.daily.mem or 0))
+			dirty[player] = true
+		end
+	end
+	return res
+end
+
 -- 画面に送る盤面（山札・相手の手札の中身は送らない）
 local function monSnap(m)
 	if not m then return nil end
@@ -1037,7 +1077,7 @@ Players.PlayerRemoving:Connect(function(player)
 	pcall(leaveBattle, player)
 	save(player)
 	if tradeOf[player] then closeTrade(tradeOf[player], "相手がいなくなりました") end
-	requests[player] = nil; quizOf[player] = nil; catchOf[player] = nil
+	requests[player] = nil; quizOf[player] = nil; catchOf[player] = nil; memOf[player] = nil
 	profiles[player] = nil; dirty[player] = nil; battles[player] = nil; rankSent[player] = nil
 end)
 game:BindToClose(function()
