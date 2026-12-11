@@ -202,6 +202,43 @@ end)
 -- 指（マウス）でなぞる操作。btn を押したところから動かした量を cb.move(dx, dy) に渡す
 -- 戻り値の recent() は「いまのタップはなぞった後だった」（Activated で無視するため）
 local DK = { slot = 1 } -- デッキ画面で作っている番号など
+-- ---------- ことば（英語） ----------
+-- 画面の文字は日本語で作り、出るときに英語へ置きかえる（Lang.lua）
+DK.Lang = require(Shared:WaitForChild("Lang"))
+gui.AutoLocalize = false
+function DK.trObj(o)
+	if not (o:IsA("TextLabel") or o:IsA("TextButton")) then return end
+	local t = o.Text
+	if type(t) ~= "string" or t == "" or o:GetAttribute("enTx") == t then return end
+	local en = DK.Lang.t(t)
+	if en ~= t then o:SetAttribute("jaTx", t); o:SetAttribute("enTx", en); o.Text = en
+	else o:SetAttribute("jaTx", nil); o:SetAttribute("enTx", nil) end
+end
+function DK.hookText(o)
+	if not (o:IsA("TextLabel") or o:IsA("TextButton")) then return end
+	DK.trObj(o)
+	if not o:GetAttribute("trHook") then
+		o:SetAttribute("trHook", true)
+		o:GetPropertyChangedSignal("Text"):Connect(function() DK.trObj(o) end)
+	end
+end
+gui.DescendantAdded:Connect(function(o) DK.hookText(o) end)
+function DK.setLang(lang)
+	DK.Lang.set(lang)
+	for _, o in ipairs(gui:GetDescendants()) do
+		if o:IsA("TextLabel") or o:IsA("TextButton") then
+			local ja, en = o:GetAttribute("jaTx"), o:GetAttribute("enTx")
+			if ja and en and o.Text == en then o:SetAttribute("enTx", nil); o.Text = ja end
+			DK.hookText(o)
+		end
+	end
+end
+-- 最初の言葉：保存したもの → なければ Roblox の言語設定（日本語以外は英語）
+function DK.defaultLang()
+	local loc = ""
+	pcall(function() loc = tostring(player.LocaleId or "") end)
+	return (loc == "" or loc:lower():sub(1, 2) == "ja") and "ja" or "en"
+end
 local function dragOn(btn, cb)
 	local st = { down = false, moved = false, endAt = -1 }
 	local sx, sy = 0, 0
@@ -375,7 +412,18 @@ local call -- サーバーをよぶ（下で中身を入れる）
 soundModal = function()
 	local ov = openOverlay()
 	local pnl = panel(ov, 0.25, 0.12, 0.5, 0.76); pnl.ZIndex = 51
-	place(label(pnl, "🔊 音の設定", { TextColor3 = GOLD, ZIndex = 52 }, 34), 0.05, 0.03, 0.9, 0.1)
+	place(label(pnl, "🔊 音の設定", { TextColor3 = GOLD, ZIndex = 52 }, 34), 0.05, 0.03, 0.5, 0.1)
+	-- ことばの切りかえ（日本語 / English）
+	for i, lg in ipairs({ { "ja", "日本語" }, { "en", "English" } }) do
+		local on = DK.Lang.lang == lg[1]
+		local lb = place(button(pnl, lg[2], on and GOLD or GRAY, function()
+			if DK.Lang.lang == lg[1] then return end
+			DK.setLang(lg[1]); snd.lang = lg[1]
+			call("setSound", snd)
+			soundModal()
+		end, 20), 0.56 + (i - 1) * 0.21, 0.035, 0.19, 0.08)
+		lb.Name = "lang_" .. lg[1]; lb.ZIndex = 52
+	end
 	local function row(y, title, key, onKey, test)
 		place(label(pnl, title, { TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 52 }, 26), 0.06, y, 0.5, 0.08)
 		local on = snd[onKey]
@@ -1380,13 +1428,13 @@ function DK.loginBonus()
 	end
 	local b
 	b = place(button(pnl, "受け取る！", GOLD, function()
-		if b.Text ~= "受け取る！" then closeOverlay(); return end
+		if b:GetAttribute("got") then closeOverlay(); return end
 		local r = call("loginBonus")
 		if not r or r.err then closeOverlay(); return end
 		sfx(r.reward.prem and "ssr" or "get"); flash(r.reward.prem ~= nil)
 		cells[today].mark.Text = "✅"; fxReg[cells[today].f] = nil
 		toast("ログインボーナス：" .. (r.reward.prem and ("プレミアム券" .. r.reward.prem .. "枚") or ("💰" .. r.reward.c)) .. " もらった！")
-		b.Text = "閉じる"
+		b:SetAttribute("got", true); b.Text = "閉じる"
 		refreshTop()
 	end, 32), 0.34, 0.78, 0.32, 0.14)
 	b.ZIndex = 52
@@ -3629,6 +3677,8 @@ if P and type(P.snd) == "table" then
 	for k, v in pairs(P.snd) do if snd[k] ~= nil and type(v) == type(snd[k]) then snd[k] = v end end
 	soundIcon()
 end
+DK.setLang((P and type(P.snd) == "table" and (P.snd.lang == "en" or P.snd.lang == "ja")) and P.snd.lang or DK.defaultLang())
+snd.lang = DK.Lang.lang
 go("home")
 local titleReady = false
 tapL.Text = "▶ タップしてスタート"

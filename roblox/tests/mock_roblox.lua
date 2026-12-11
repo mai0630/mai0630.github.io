@@ -62,7 +62,11 @@ function methods:FindFirstChild(n) for _, c in ipairs(self._children) do if c.Na
 function methods:WaitForChild(n) local c = self:FindFirstChild(n); assert(c, "WaitForChild: missing " .. n); return c end
 function methods:SetAttribute(k, v) self._attr[k] = v end
 function methods:GetAttribute(k) return self._attr[k] end
-function methods:GetPropertyChangedSignal() return Signal() end
+function methods:GetPropertyChangedSignal(prop)
+	self._sig = self._sig or {}
+	if not self._sig[prop] then self._sig[prop] = Signal() end
+	return self._sig[prop]
+end
 function methods:Play() if self.ClassName == "Sound" then table.insert(M.played, self.SoundId); self.IsPlaying = true end end
 function methods:Stop() self.IsPlaying = false end
 function methods:PreloadAsync() end
@@ -80,7 +84,7 @@ local function newInst(cls)
 end
 Inst.__index = function(o, k)
 	if methods[k] then return methods[k] end
-	if (k == "OnServerEvent" or k == "OnClientEvent") and o._p[k] == nil then o._p[k] = Signal() end
+	if (k == "OnServerEvent" or k == "OnClientEvent" or k == "DescendantAdded") and o._p[k] == nil then o._p[k] = Signal() end
 	local v = o._p[k]
 	if v == nil and k == "Position" then return UDim2.new() end
 	return v
@@ -90,8 +94,19 @@ Inst.__newindex = function(o, k, v)
 		local old = o._p.Parent
 		if old then for i, c in ipairs(old._children) do if c == o then table.remove(old._children, i); break end end end
 		if v then table.insert(v._children, o) end
+		o._p[k] = v
+		-- 本物と同じく、先祖の DescendantAdded に知らせる（自分と、その子どもたち）
+		local a = v
+		while a do
+			local sig = rawget(a, "_p").DescendantAdded
+			if sig then sig:Fire(o); for _, d in ipairs(o:GetDescendants()) do sig:Fire(d) end end
+			a = a._p.Parent
+		end
+		return
 	end
+	local old = o._p[k]
 	o._p[k] = v
+	if old ~= v and o._sig and o._sig[k] then o._sig[k]:Fire() end
 end
 Instance = { new = function(cls) return newInst(cls) end }
 
@@ -165,7 +180,7 @@ M.store = store
 local RS = svc("ReplicatedStorage")
 local shared = newInst("Folder"); shared.Name = "Shared"; shared.Parent = RS
 local root = "roblox/src/"
-for _, n in ipairs({ "CardData", "Config", "Battle", "Images", "Lore" }) do
+for _, n in ipairs({ "CardData", "Config", "Battle", "Images", "Lore", "CardEn", "LangEn", "Lang" }) do
 	local ms = newInst("ModuleScript"); ms.Name = n; ms._file = root .. "shared/" .. n .. ".lua"; ms.Parent = shared
 end
 local cache = {}
@@ -216,5 +231,28 @@ end
 function M.button(node, pattern)
 	local list = M.find(node, function(c) return c.ClassName == "TextButton" and c.Text and c.Text:find(pattern, 1, true) and not c:GetAttribute("off") and M.visible(c) end)
 	return list[1]
+end
+
+-- 英語モードのテスト（en_test.lua）：画面は英語。テストは元の日本語で探し、残った日本語を集める
+if _G.GENJU_EN then
+	M.player.LocaleId = "en-us"
+	M.leftJa = {}; _G.GENJU_EN_M = M
+	local JP = "[\227-\233]"
+	function JA(c) return c:GetAttribute("jaTx") or c.Text end
+	function M.scanJa()
+		for _, c in ipairs(M.find(M.player, function(c) return type(c.Text) == "string" and c.Text ~= "日本語" and c.Text:gsub("・", ""):gsub("　", ""):find(JP) and M.visible(c) end)) do
+			M.leftJa[c.Text] = true
+		end
+	end
+	M.texts = function(node)
+		M.scanJa()
+		local t = {} for _, l in ipairs(M.find(node, function(c) return c.Text and c.Text ~= "" and M.visible(c) end)) do table.insert(t, JA(l)) end return t
+	end
+	M.button = function(node, pattern)
+		local list = M.find(node, function(c) return c.ClassName == "TextButton" and c.Text and JA(c):find(pattern, 1, true) and not c:GetAttribute("off") and M.visible(c) end)
+		return list[1]
+	end
+	local click = M.click
+	M.click = function(b) M.scanJa(); click(b) end
 end
 return M

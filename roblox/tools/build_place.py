@@ -29,7 +29,7 @@ def item(cls, name, props='', children=(), source=None):
 
 
 def build():
-    shared = [item('ModuleScript', n, source=read(f'shared/{n}.lua')) for n in ('CardData', 'Config', 'Battle', 'Images', 'Lore')]
+    shared = [item('ModuleScript', n, source=read(f'shared/{n}.lua')) for n in ('CardData', 'Config', 'Battle', 'Images', 'Lore', 'CardEn', 'LangEn', 'Lang')]
     tree = [
         item('Workspace', 'Workspace'),
         item('Players', 'Players', '<bool name="CharacterAutoLoads">false</bool>'),
