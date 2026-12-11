@@ -782,7 +782,7 @@ end
 function actions.setSound(player, p, v)
 	if type(v) ~= "table" then return { err = "?" } end
 	local function lv(x) x = tonumber(x); if not x or x ~= x then return 7 end return math.max(0, math.min(10, math.floor(x))) end
-	p.snd = { bgm = lv(v.bgm), se = lv(v.se), bgmOn = v.bgmOn ~= false, seOn = v.seOn ~= false }
+	p.snd = { bgm = lv(v.bgm), se = lv(v.se), bgmOn = v.bgmOn ~= false, seOn = v.seOn ~= false, lang = (v.lang == "en" or v.lang == "ja") and v.lang or nil }
 	dirty[player] = true
 	return { ok = true }
 end
