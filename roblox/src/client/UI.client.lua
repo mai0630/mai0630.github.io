@@ -1354,6 +1354,44 @@ end
 corner(passBtn, 0.3)
 passBtn.Activated:Connect(function() sfx("click"); passModal() end)
 
+-- ---------- ログインボーナス（7日で1周。休んでも進んだマスはそのまま） ----------
+function DK.lbText(r) if r.prem then return "👑\nプレミアム券" .. r.prem .. "枚" end return "💰\n" .. r.c end
+function DK.loginBonus()
+	if not (P and P.lb and P.lb.ready) then return end
+	local ov = openOverlay()
+	local pnl = panel(ov, 0.1, 0.12, 0.8, 0.76); pnl.ZIndex = 51; stroke(pnl, GOLD, 3)
+	local n = #C.LOGIN_BONUS
+	local today = (P.lb.n or 0) % n + 1
+	place(label(pnl, "📅 ログインボーナス", { TextColor3 = GOLD, ZIndex = 52 }, 40), 0.05, 0.04, 0.9, 0.13)
+	place(label(pnl, "今日は " .. today .. "日目！　毎日ログインして、7日目にはプレミアム券！", { ZIndex = 52, TextColor3 = MUTED }, 22), 0.05, 0.18, 0.9, 0.08)
+	local cells = {}
+	for d = 1, n do
+		local x = 0.04 + (d - 1) * (0.92 / n)
+		local cell = place(make("Frame", { BackgroundColor3 = (d == n) and Color3.fromRGB(120, 40, 70) or Color3.fromRGB(20, 12, 48), ZIndex = 52 }, pnl), x, 0.3, 0.92 / n - 0.012, 0.42)
+		corner(cell, 0.1)
+		local st = stroke(cell, (d == today) and GOLD or LINE, (d == today) and 4 or 1.5)
+		place(label(cell, d .. "日目", { ZIndex = 53, TextColor3 = (d == today) and GOLD or WHITE }, 20), 0, 0.03, 1, 0.2)
+		place(label(cell, DK.lbText(C.LOGIN_BONUS[d]), { ZIndex = 53 }, 26), 0.05, 0.25, 0.9, 0.5)
+		local mark = place(label(cell, (d < today) and "✅" or "", { ZIndex = 54 }, 40), 0, 0.72, 1, 0.26)
+		cells[d] = { f = cell, mark = mark, st = st }
+		if d == today then
+			fxReg[cell] = function(t) if st.Parent then st.Transparency = 0.5 + 0.5 * math.sin(t * 5) end end
+		end
+	end
+	local b
+	b = place(button(pnl, "受け取る！", GOLD, function()
+		if b.Text ~= "受け取る！" then closeOverlay(); return end
+		local r = call("loginBonus")
+		if not r or r.err then closeOverlay(); return end
+		sfx(r.reward.prem and "ssr" or "get"); flash(r.reward.prem ~= nil)
+		cells[today].mark.Text = "✅"; fxReg[cells[today].f] = nil
+		toast("ログインボーナス：" .. (r.reward.prem and ("プレミアム券" .. r.reward.prem .. "枚") or ("💰" .. r.reward.c)) .. " もらった！")
+		b.Text = "閉じる"
+		refreshTop()
+	end, 32), 0.34, 0.78, 0.32, 0.14)
+	b.ZIndex = 52
+end
+
 -- ---------- ミニゲーム ----------
 DK.gameBtn = place(make("TextButton", { Text = "🎮 ミニゲーム", TextScaled = true, Font = FONT, BackgroundColor3 = Color3.fromRGB(30, 120, 96), TextColor3 = WHITE }, topbar), 0.48, 0.2, 0.13, 0.6)
 corner(DK.gameBtn, 0.3); maxText(DK.gameBtn, 22)
@@ -3620,7 +3658,9 @@ if first and P.stats and (P.stats.packs or 0) == 0 then
 	local ov = openOverlay()
 	place(label(ov, "ようこそ、幻獣テイマー！", { TextColor3 = GOLD, ZIndex = 51 }, 50), 0.15, 0.18, 0.7, 0.14)
 	place(label(ov, "初めてのプレゼント：💰" .. C.START_COINS .. " と 無料パック" .. C.PACK_MAX .. "つ！\nパックを開けてカードを集め、バトルでコインをかせごう。", { ZIndex = 51 }, 26), 0.15, 0.36, 0.7, 0.2)
-	local b = place(button(ov, "始める！", GOLD, closeOverlay, 30), 0.38, 0.64, 0.24, 0.12); b.ZIndex = 51
+	local b = place(button(ov, "始める！", GOLD, function() closeOverlay(); DK.loginBonus() end, 30), 0.38, 0.64, 0.24, 0.12); b.ZIndex = 51
+else
+	DK.loginBonus()
 end
 task.spawn(function()
 	while true do
