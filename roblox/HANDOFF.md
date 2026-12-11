@@ -56,6 +56,7 @@ python3 roblox/tools/roblox_cloud.py publish --universe 10781739115 --place 7127
 - **新しい文字やカードを足したら英語も足す**。`lua5.1 roblox/tests/en_test.lua` が、英語の画面に残った日本語を全部出してくれる
 - 最初の言葉は Roblox の言語設定（日本語なら日本語、それ以外は英語）。🔊 の設定画面で 日本語 / English を切りかえ（保存される）
 - 画面のプログラムで `.Text` を見て判断しないこと（英語のときは英語になっている）
+- ゲームページの英語の名前・説明文：`assets/store/title_en.txt`・`description_en.txt`（日英いっしょの版は `*_both.txt`）。APIでは変えられないので、Creator Hub で入れる
 
 ## 4. いまのゲームのようす（大事なルール）
 - バトル：先に3ポイントで勝ち。どの幻獣も1体倒すと1ポイント
