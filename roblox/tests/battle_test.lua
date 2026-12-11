@@ -479,3 +479,6 @@ do
 	end
 	print("xmas pack OK")
 end
+-- ログインボーナス：7日で1周、7日目はプレミアム券
+check(#C.LOGIN_BONUS == 7 and C.LOGIN_BONUS[7].prem == 1, "login bonus table")
+print("login bonus OK")

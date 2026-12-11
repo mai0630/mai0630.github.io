@@ -165,7 +165,7 @@ local function view(p)
 	local packNow, packNext, packLeft, lim = C.packAt(D, os.time(), p.early)
 	local exIds, exSlot, exLeft = C.exchangeAt(D, os.time())
 	local bought = (type(p.exch) == "table" and p.exch.slot == exSlot) and p.exch.bought or {}
-	return { exch = { ids = exIds, left = exLeft, bought = bought }, packLimited = lim and lim.till or nil, noLimit = p.noLimit, packNow = packNow, packNext = packNext, packLeft = packLeft, cards = p.cards, coins = p.coins, charges = c, nextIn = nextIn, stats = p.stats, now = os.time(), pity = p.pity,
+	return { exch = { ids = exIds, left = exLeft, bought = bought }, packLimited = lim and lim.till or nil, lb = { n = (p.lb and p.lb.n) or 0, ready = not (p.lb and p.lb.last == C.today()) }, noLimit = p.noLimit, packNow = packNow, packNext = packNext, packLeft = packLeft, cards = p.cards, coins = p.coins, charges = c, nextIn = nextIn, stats = p.stats, now = os.time(), pity = p.pity,
 		daily = p.daily, claimed = p.claimed, tickets = p.tickets, decks = decksOf(p), tradeMode = p.tradeMode, passes = passOf[p] or {}, kira = p.kira, fav = p.fav, snd = p.snd }
 end
 
@@ -294,6 +294,22 @@ function actions.exchange(player, p, id)
 	p.cards[id] = (p.cards[id] or 0) + 1
 	dirty[player] = true
 	return { id = id }
+end
+
+-- ---------- ログインボーナス ----------
+function actions.loginBonus(player, p)
+	dailyCheck(p)
+	p.lb = type(p.lb) == "table" and p.lb or { n = 0 }
+	local today = C.today()
+	if p.lb.last == today then return { err = "今日のログインボーナスは受け取り済みです" } end
+	local day = (p.lb.n or 0) % #C.LOGIN_BONUS + 1
+	local r = C.LOGIN_BONUS[day]
+	p.lb.n = (p.lb.n or 0) + 1
+	p.lb.last = today
+	p.coins = math.min(C.MAX_COINS, p.coins + (r.c or 0))
+	p.tickets.prem = (p.tickets.prem or 0) + (r.prem or 0)
+	dirty[player] = true
+	return { day = day, reward = r }
 end
 
 -- ---------- ミニゲーム：幻獣ズームクイズ ----------

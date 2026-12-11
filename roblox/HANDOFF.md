@@ -73,7 +73,11 @@ python3 roblox/tools/roblox_cloud.py publish --universe 10781739115 --place 7127
 - `C.LEGEND_GIFTS`：次に開けるパックを、キラキラパックや伝説パックにする（1行で1回）
 - `C.GRANTS`：コインのプレゼント（1回だけ）
 - `C.MINIGAME_NOLIMIT`：ミニゲームの報酬が1日何回でももらえる
+- （ログインボーナスは C.LOGIN_BONUS。テスト用ではなく、みんなに出る）
 - `C.EARLY_ACCESS`：期間限定パックを、始まる前から開けられる（終わる日はみんなと同じ）
+
+## 5.5 これからの計画
+- design/roadmap.md（人気ゲームに近づけるための計画。できたらチェックを入れる）
 
 ## 6. アカウントなど
 - 作った人：かいママ（@NorthHill0630）、遊ぶ子：@kaito_170307（9歳）

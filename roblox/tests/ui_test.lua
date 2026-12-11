@@ -56,6 +56,16 @@ assert(not has("タップで戻る"), "art closed")
 assert(has("ようこそ"), "welcome")
 M.click(btn("始める")); noErr("welcome")
 assert(has("💰 300"), "coins 300")
+-- ログインボーナス（ようこその次に出る。1日1回）
+assert(has("ログインボーナス") and has("今日は 1日目"), "login bonus shown")
+game:GetService("RunService").Heartbeat:Fire(0.016); noErr("login bonus glow")
+M.click(btn("受け取る！")); noErr("login bonus claim")
+assert(has("💰 400") and has("✅"), "login bonus coins")
+M.click(btn("閉じる")); noErr("login bonus close")
+assert(not has("今日は 1日目"), "login bonus closed")
+assert(_G.GENJU_TEST.call("loginBonus").err, "only once a day")
+for _, pr in pairs(_G.GENJU_TEST.profiles) do pr.coins = 300 end
+_G.GENJU_TEST.call("get")
 
 -- 音の設定
 local before = #M.played

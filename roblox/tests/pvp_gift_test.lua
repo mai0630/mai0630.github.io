@@ -30,6 +30,7 @@ local function btn(p) return M.button(gui, p) end
 local function nav(text) M.click(M.find(gui, function(c) return c.ClassName == "TextButton" and c.Text == text end)[1]) end
 
 -- ===== プレゼント =====
+if has("受け取る！") then M.click(btn("受け取る！")); M.click(btn("閉じる")) end -- ログインボーナスを先に閉じる
 M.runDelayed(); noErr("mail")
 check(has("プレゼントが届いた") and has("Away から"), "offline gift arrived")
 -- 連打の上限
