@@ -233,12 +233,12 @@ function M.button(node, pattern)
 	return list[1]
 end
 
+function JA(c) return c:GetAttribute("jaTx") or c.Text end -- 元の日本語の文字
 -- 英語モードのテスト（en_test.lua）：画面は英語。テストは元の日本語で探し、残った日本語を集める
 if _G.GENJU_EN then
 	M.player.LocaleId = "en-us"
 	M.leftJa = {}; _G.GENJU_EN_M = M
 	local JP = "[\227-\233]"
-	function JA(c) return c:GetAttribute("jaTx") or c.Text end
 	function M.scanJa()
 		for _, c in ipairs(M.find(M.player, function(c) return type(c.Text) == "string" and c.Text ~= "日本語" and c.Text:gsub("・", ""):gsub("　", ""):find(JP) and M.visible(c) end)) do
 			M.leftJa[c.Text] = true

@@ -616,6 +616,45 @@ do
 	_G.GENJU_TEST.call("get")
 	print("xmas home ok")
 end
+-- コード（あいことば）：設定 → 🎟 コード → 入れて使う。1回だけ。ちがうコード・期限切れはだめ
+do
+	local prof = _G.GENJU_TEST.profiles[M.player]
+	local c0, t0 = prof.coins, prof.tickets.prem or 0
+	M.click(M.find(gui, function(c) return c.ClassName == "TextButton" and JA(c) == "🔊" end)[1])
+	M.click(btn("🎟 コード")); noErr("code modal")
+	assert(has("コードを入れよう"), "code modal shown")
+	local box = M.find(gui, function(c) return c.Name == "codeBox" end)[1]
+	box["Text"] = " genju "
+	M.click(btn("使う！")); noErr("redeem")
+	assert(prof.coins == c0 + 300 and has("💰300 をゲット"), "code reward")
+	box["Text"] = "GENJU"; M.click(btn("使う！"))
+	assert(prof.coins == c0 + 300 and has("もう使いました"), "code only once")
+	box["Text"] = "NOPE"; M.click(btn("使う！")); assert(has("コードがちがいます"), "wrong code")
+	box["Text"] = "MERRYXMAS"; M.click(btn("使う！")); assert(has("まだ使えません"), "xmas code not yet")
+	local keep = timeOff
+	timeOff = 1797260400 + 3600 - T0
+	box["Text"] = "merry xmas"; M.click(btn("使う！")); assert((prof.tickets.prem or 0) == t0 + 2, "xmas code reward")
+	timeOff = 1799247600 + 10 - T0
+	prof.codes.MERRYXMAS = nil
+	box["Text"] = "MERRYXMAS"; M.click(btn("使う！")); assert(has("期限が切れています"), "xmas code expired")
+	timeOff = keep
+	M.click(btn("閉じる")); noErr("code close")
+	print("codes ok")
+end
+-- Roblox のバッジ：番号が入っているバッジだけ、条件を満たしたら自動で1回配る
+do
+	local awarded = {}
+	game:GetService("BadgeService").AwardBadge = function(_, uid, id) table.insert(awarded, id); return true end
+	for i, b in ipairs(Cfg.BADGES) do if b.key ~= "legend" then b.id = 1000 + i end end
+	_G.GENJU_TEST.call("get"); M.runDelayed()
+	local prof = _G.GENJU_TEST.profiles[M.player]
+	assert(prof.rb.pack1 and prof.rb.win1 and not prof.rb.legend, "badges awarded")
+	local n = #awarded
+	_G.GENJU_TEST.call("get"); M.runDelayed()
+	assert(#awarded == n, "badges only once")
+	for _, b in ipairs(Cfg.BADGES) do b.id = 0 end
+	print("badges ok", n)
+end
 game:GetService("Players").PlayerRemoving:Fire(M.player)
 local saved = M.store.data.u_1
 for k, v in pairs(M.store.data) do print("key", k, v.coins, v.stats and v.stats.battles) end

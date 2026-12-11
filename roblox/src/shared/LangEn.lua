@@ -356,6 +356,18 @@ add({
 	["ようこそ、幻獣テイマー！"] = "Welcome, Genju Tamer!", ["始める！"] = "Start!",
 })
 
+-- ■ コード・バッジ
+add({
+	["🎟 コード"] = "🎟 Codes", ["🎟 コードを入れよう"] = "🎟 Enter a code",
+	["ゲームのお知らせで発表されたコードを入れると、プレゼントがもらえるよ（1つのコードは1回だけ）"] = "Enter codes from game announcements to get presents! (each code works once)",
+	["ここにコードを入力"] = "Type a code here", ["使う！"] = "Redeem!",
+	["コードを入れてね"] = "Please enter a code", ["このコードは、まだ使えません"] = "This code can't be used yet",
+	["このコードは、期限が切れています"] = "This code has expired", ["コードがちがいます"] = "Invalid code",
+	["このコードは、もう使いました"] = "You've already used this code",
+	["はじめてのパック"] = "First Pack", ["はじめての勝利"] = "First Victory", ["覚醒の力"] = "Power of Awakening",
+	["SSRゲット"] = "Got an SSR!", ["伝説を超えた者"] = "Beyond Legend",
+})
+
 -- ■ 小さな言葉（文の一部。最後の手段で、残った日本語をこれで置きかえる）
 add({
 	["枚"] = " cards", ["回"] = " times", ["秒"] = "s", ["点"] = " pts", ["問"] = "",
