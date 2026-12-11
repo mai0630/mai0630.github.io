@@ -463,6 +463,8 @@ soundModal = function()
 	end, 16), 0.05, 0.85, 0.25, 0.1)
 	tb2.ZIndex = 52
 	place(label(pnl, "音のチェック：読み込み " .. ok .. " / " .. total .. "　BGM " .. playing, { TextColor3 = (ok == total and total > 0) and Color3.fromRGB(120, 230, 150) or Color3.fromRGB(255, 140, 140), ZIndex = 52 }, 16), 0.05, 0.785, 0.9, 0.045)
+	local codeB = place(button(pnl, "🎟 コード", RED, function() call("setSound", snd); DK.codeModal() end, 20), 0.33, 0.85, 0.24, 0.1)
+	codeB.ZIndex = 52
 	local cb = place(button(pnl, "閉じる", GOLD, function()
 		closeOverlay()
 		call("setSound", snd)
@@ -1438,6 +1440,30 @@ function DK.loginBonus()
 		refreshTop()
 	end, 32), 0.34, 0.78, 0.32, 0.14)
 	b.ZIndex = 52
+end
+
+-- ---------- コード（あいことば） ----------
+function DK.codeModal()
+	local ov = openOverlay()
+	local pnl = panel(ov, 0.25, 0.2, 0.5, 0.6); pnl.ZIndex = 51; stroke(pnl, GOLD, 3)
+	place(label(pnl, "🎟 コードを入れよう", { TextColor3 = GOLD, ZIndex = 52 }, 36), 0.05, 0.05, 0.9, 0.15)
+	place(label(pnl, "ゲームのお知らせで発表されたコードを入れると、プレゼントがもらえるよ（1つのコードは1回だけ）", { TextColor3 = MUTED, ZIndex = 52 }, 18), 0.06, 0.22, 0.88, 0.14)
+	local box = make("TextBox", { Text = "", PlaceholderText = DK.Lang.t("ここにコードを入力"), ClearTextOnFocus = false, Font = FONT, TextScaled = true,
+		TextColor3 = WHITE, BackgroundColor3 = Color3.fromRGB(20, 12, 48), ZIndex = 52 }, pnl)
+	box.Name = "codeBox"
+	place(box, 0.1, 0.4, 0.8, 0.16); corner(box, 0.2); maxText(box, 30); stroke(box, LINE, 2)
+	local msg = place(label(pnl, "", { TextColor3 = MUTED, ZIndex = 52 }, 20), 0.06, 0.58, 0.88, 0.1)
+	local use = place(button(pnl, "使う！", GOLD, function()
+		local r = call("redeemCode", box.Text)
+		if r and r.reward then
+			sfx(r.reward.prem and "ssr" or "get"); flash(r.reward.prem ~= nil)
+			msg.TextColor3 = GOLD; msg.Text = "🎁 " .. C.rewardText(r.reward) .. " をゲット！"
+			box.Text = ""; refreshTop()
+		elseif r and r.err then msg.TextColor3 = Color3.fromRGB(255, 160, 160); msg.Text = r.err end
+	end, 28), 0.12, 0.74, 0.36, 0.17)
+	use.ZIndex = 52
+	local cl = place(button(pnl, "閉じる", GRAY, closeOverlay, 26), 0.52, 0.74, 0.36, 0.17)
+	cl.ZIndex = 52
 end
 
 -- ---------- ミニゲーム ----------

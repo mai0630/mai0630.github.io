@@ -58,6 +58,10 @@ python3 roblox/tools/roblox_cloud.py publish --universe 10781739115 --place 7127
 - 画面のプログラムで `.Text` を見て判断しないこと（英語のときは英語になっている）
 - ゲームページの英語の名前・説明文：`assets/store/title_en.txt`・`description_en.txt`（日英いっしょの版は `*_both.txt`）。APIでは変えられないので、Creator Hub で入れる
 
+## 3.6 コードとバッジ
+- コード：`C.CODES`（Config.lua）。🔊 の設定 → 🎟 コード から入れる。1人1回、自動でプレゼント。`from`/`to` で期間を決められる
+- バッジ：`C.BADGES`。Creator Hub で作った番号を `id` に入れると、条件を満たした人に自動で配る。くわしくは `design/badges.md`
+
 ## 4. いまのゲームのようす（大事なルール）
 - バトル：先に3ポイントで勝ち。どの幻獣も1体倒すと1ポイント
   - **技を使うと、その技のエネルギーはなくなる**。交代はエネルギー最大1つ。60ターンで引き分け

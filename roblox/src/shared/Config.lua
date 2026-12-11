@@ -24,6 +24,41 @@ C.GRANTS = {
 }
 -- テストプレイ用：コインがいつも最大で、使っても減らない人
 C.MAX_COINS = 9999999
+
+-- ---------- コード（あいことば） ----------
+-- 入れた人に1回だけ、自動でプレゼント。code は大文字。from / to は日時（os.time、なければいつでも）
+C.CODES = {
+	{ code = "GENJU", r = { c = 300 } },
+	{ code = "THANKYOU", r = { prem = 1 } },
+	{ code = "MERRYXMAS", r = { prem = 2 }, from = 1797260400, to = 1799247600 }, -- 12/15〜1/6（クリスマス）
+}
+function C.normCode(s) return (tostring(s or ""):upper():gsub("[%s%-_]", "")) end
+-- 使えるコードなら そのコード、だめなら nil と理由
+function C.findCode(s, t)
+	local key = C.normCode(s)
+	if key == "" then return nil, "コードを入れてね" end
+	for _, k in ipairs(C.CODES) do
+		if C.normCode(k.code) == key then
+			if k.from and t < k.from then return nil, "このコードは、まだ使えません" end
+			if k.to and t >= k.to then return nil, "このコードは、期限が切れています" end
+			return k
+		end
+	end
+	return nil, "コードがちがいます"
+end
+
+-- ---------- バッジ（Roblox のバッジ） ----------
+-- id は Creator Hub で作ったバッジの番号。0 のあいだは配らない（自動でスキップ）
+C.BADGES = {
+	{ key = "pack1", id = 0, n = "はじめてのパック", test = function(p) return (p.stats.packs or 0) >= 1 end },
+	{ key = "win1", id = 0, n = "はじめての勝利", test = function(p) return (p.stats.wins or 0) >= 1 end },
+	{ key = "awaken1", id = 0, n = "覚醒の力", test = function(p) return (p.stats.awakens or 0) >= 1 end },
+	{ key = "ssr", id = 0, n = "SSRゲット", test = function(p, D)
+		for id, n in pairs(p.cards or {}) do if n > 0 and D.cards[id] and D.cards[id].r == "SSR" then return true end end
+		return false
+	end },
+	{ key = "legend", id = 0, n = "伝説を超えた者", test = function(p) return ((p.stats.dw or {}).legend or 0) >= 1 end },
+}
 C.INFINITE_COINS = { "kaito_170307" }
 -- テストプレイ用：ミニゲームの報酬が1日何回でももらえる人
 C.MINIGAME_NOLIMIT = { "kaito_170307" }

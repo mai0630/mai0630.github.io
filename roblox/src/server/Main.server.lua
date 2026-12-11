@@ -297,6 +297,21 @@ function actions.exchange(player, p, id)
 end
 
 -- ---------- ログインボーナス ----------
+-- コード（あいことば）：1人1回、自動でプレゼント
+function actions.redeemCode(player, p, s)
+	if tooFast(player, "code", 1) then return { err = "ちょっと待ってね" } end
+	local k, why = C.findCode(s, os.time())
+	if not k then return { err = why } end
+	p.codes = type(p.codes) == "table" and p.codes or {}
+	local key = C.normCode(k.code)
+	if p.codes[key] then return { err = "このコードは、もう使いました" } end
+	p.codes[key] = true
+	p.coins = math.min(C.MAX_COINS, p.coins + (k.r.c or 0))
+	p.tickets.prem = (p.tickets.prem or 0) + (k.r.prem or 0)
+	dirty[player] = true
+	return { reward = k.r }
+end
+
 function actions.loginBonus(player, p)
 	dailyCheck(p)
 	p.lb = type(p.lb) == "table" and p.lb or { n = 0 }
@@ -1036,6 +1051,29 @@ task.spawn(function()
 	end
 end)
 
+-- Roblox のバッジ：条件を満たしたら自動で配る（id が 0 のバッジはとばす）
+local BadgeService = game:GetService("BadgeService")
+local badgeTried = setmetatable({}, { __mode = "k" }) -- [player] = { key = true }（1回の参加で1回だけためす）
+local function checkBadges(player, p)
+	if not p or not p.stats then return end
+	p.rb = type(p.rb) == "table" and p.rb or {}
+	local tried = badgeTried[player] or {}
+	badgeTried[player] = tried
+	for _, b in ipairs(C.BADGES) do
+		if (b.id or 0) > 0 and not p.rb[b.key] and not tried[b.key] then
+			local ok, met = pcall(b.test, p, D)
+			if ok and met then
+				tried[b.key] = true
+				task.spawn(function()
+					local okA, got = pcall(function() return BadgeService:AwardBadge(player.UserId, b.id) end)
+					if okA and got then p.rb[b.key] = true; dirty[player] = true end
+				end)
+			end
+		end
+	end
+end
+if _G.GENJU_TEST then _G.GENJU_TEST.checkBadges = checkBadges end
+
 api.OnServerInvoke = function(player, action, arg1, arg2)
 	if tooFast(player, "api", 8) then return { err = "ちょっと待ってね" } end
 	local p = profiles[player]
@@ -1047,6 +1085,7 @@ api.OnServerInvoke = function(player, action, arg1, arg2)
 	local ok, res = pcall(f, player, p, arg1, arg2)
 	if not ok then warn("[genju] " .. tostring(res)); res = { err = "エラーが起きました" } end
 	res = res or {}
+	pcall(checkBadges, player, p)
 	res.profile = view(p)
 	return res
 end
