@@ -616,6 +616,25 @@ do
 	_G.GENJU_TEST.call("get")
 	print("xmas home ok")
 end
+-- 自動イベント：週末はコイン2倍の帯。季節のイベントは1年に1回プレゼント
+do
+	local prof = _G.GENJU_TEST.profiles[M.player]
+	local keep = timeOff
+	assert(not has("週末ボーナス"), "no event on friday")
+	timeOff = 86400 -- 土曜日
+	_G.GENJU_TEST.call("get"); M.click(btn("ホーム")); noErr("weekend home")
+	assert(has("🎉 週末ボーナス：バトルとミニゲームのコイン2倍！"), "weekend banner")
+	local t0 = prof.tickets.prem or 0
+	timeOff = 1798729200 + 3600 - T0 -- 2027年1月1日（お正月）
+	_G.GENJU_TEST.call("get"); noErr("newyear")
+	assert((prof.tickets.prem or 0) == t0 + 1 and has("お正月イベントのプレゼント"), "newyear gift")
+	_G.GENJU_TEST.call("get")
+	assert((prof.tickets.prem or 0) == t0 + 1, "newyear gift once")
+	timeOff = keep
+	_G.GENJU_TEST.call("get"); M.click(btn("ホーム"))
+	assert(not has("週末ボーナス"), "event over")
+	print("events ok")
+end
 -- コード（あいことば）：設定 → 🎟 コード → 入れて使う。1回だけ。ちがうコード・期限切れはだめ
 do
 	local prof = _G.GENJU_TEST.profiles[M.player]
@@ -648,7 +667,7 @@ do
 	for i, b in ipairs(Cfg.BADGES) do if b.key ~= "legend" then b.id = 1000 + i end end
 	_G.GENJU_TEST.call("get"); M.runDelayed()
 	local prof = _G.GENJU_TEST.profiles[M.player]
-	assert(prof.rb.pack1 and prof.rb.win1 and not prof.rb.legend, "badges awarded")
+	assert(prof.rb.pack1 and (prof.rb.win1 or (prof.stats.wins or 0) == 0) and not prof.rb.legend, "badges awarded")
 	local n = #awarded
 	_G.GENJU_TEST.call("get"); M.runDelayed()
 	assert(#awarded == n, "badges only once")

@@ -165,7 +165,7 @@ local function view(p)
 	local packNow, packNext, packLeft, lim = C.packAt(D, os.time(), p.early)
 	local exIds, exSlot, exLeft = C.exchangeAt(D, os.time())
 	local bought = (type(p.exch) == "table" and p.exch.slot == exSlot) and p.exch.bought or {}
-	return { exch = { ids = exIds, left = exLeft, bought = bought }, packLimited = lim and lim.till or nil, lb = { n = (p.lb and p.lb.n) or 0, ready = not (p.lb and p.lb.last == C.today()) }, noLimit = p.noLimit, packNow = packNow, packNext = packNext, packLeft = packLeft, cards = p.cards, coins = p.coins, charges = c, nextIn = nextIn, stats = p.stats, now = os.time(), pity = p.pity,
+	return { exch = { ids = exIds, left = exLeft, bought = bought }, packLimited = lim and lim.till or nil, events = C.eventsAt(), lb = { n = (p.lb and p.lb.n) or 0, ready = not (p.lb and p.lb.last == C.today()) }, noLimit = p.noLimit, packNow = packNow, packNext = packNext, packLeft = packLeft, cards = p.cards, coins = p.coins, charges = c, nextIn = nextIn, stats = p.stats, now = os.time(), pity = p.pity,
 		daily = p.daily, claimed = p.claimed, tickets = p.tickets, decks = decksOf(p), tradeMode = p.tradeMode, passes = passOf[p] or {}, kira = p.kira, fav = p.fav, snd = p.snd }
 end
 
@@ -349,7 +349,7 @@ function actions.quizEnd(player, p, answers)
 	local fast = os.clock() - q.t0 < total * C.QUIZ.MIN_SEC -- 速すぎる（ずる）ときは報酬なし
 	if (p.noLimit or (p.daily.quiz or 0) < C.QUIZ.PER_DAY) and not fast then
 		p.daily.quiz = (p.daily.quiz or 0) + 1
-		coin = C.quizCoins(n, total)
+		coin = C.boostCoin(C.quizCoins(n, total))
 		p.coins = math.min(C.MAX_COINS, p.coins + coin)
 	end
 	p.stats.quizBest = math.max(p.stats.quizBest or 0, n)
@@ -376,7 +376,7 @@ function actions.catchEnd(player, p, caught)
 	local fast = os.clock() - g.t0 < C.CATCH.MIN_SEC -- 早すぎる（ずる）ときは報酬なし
 	if (p.noLimit or (p.daily.catch or 0) < C.CATCH.PER_DAY) and not fast then
 		p.daily.catch = (p.daily.catch or 0) + 1
-		coin = C.catchCoins(score)
+		coin = C.boostCoin(C.catchCoins(score))
 		p.coins = math.min(C.MAX_COINS, p.coins + coin)
 	end
 	p.stats.catchBest = math.max(p.stats.catchBest or 0, score)
@@ -412,7 +412,7 @@ function actions.memFlip(player, p, i)
 			res.done = true; res.coin = 0
 			if (p.noLimit or (p.daily.mem or 0) < C.MEM.PER_DAY) and os.clock() - g.t0 >= C.MEM.MIN_SEC then
 				p.daily.mem = (p.daily.mem or 0) + 1
-				res.coin = C.memCoins(g.moves)
+				res.coin = C.boostCoin(C.memCoins(g.moves))
 				p.coins = math.min(C.MAX_COINS, p.coins + res.coin)
 			end
 			p.stats.memBest = math.min(p.stats.memBest or 999, g.moves)
@@ -503,9 +503,10 @@ local function battleReward(player, p, b, res, kos, awakens, items)
 	p.daily.kos = (p.daily.kos or 0) + (kos or 0)
 	p.stats.awakens = (p.stats.awakens or 0) + (awakens or 0)
 	p.stats.items = (p.stats.items or 0) + (items or 0)
-	p.coins = p.coins + coin
+	coin = C.boostCoin(coin)
+	p.coins = math.min(C.MAX_COINS, p.coins + coin)
 	dirty[player] = true
-	return { coin = coin, first = first, pvpLeft = b.pvp and math.max(0, C.PVP_PER_DAY - (p.daily.pvp or 0)) or nil }
+	return { coin = coin, mult = C.coinMult(), first = first, pvpLeft = b.pvp and math.max(0, C.PVP_PER_DAY - (p.daily.pvp or 0)) or nil }
 end
 
 -- デッキはサーバーが持っているデータから決める。deckKey = "my"（マイデッキ）か レンタルデッキの名前
@@ -1086,6 +1087,21 @@ api.OnServerInvoke = function(player, action, arg1, arg2)
 	if not ok then warn("[genju] " .. tostring(res)); res = { err = "エラーが起きました" } end
 	res = res or {}
 	pcall(checkBadges, player, p)
+	-- 季節のイベントのプレゼント（1年に1回、自動）
+	local evs, year = C.eventsAt()
+	for _, e in ipairs(evs) do
+		if e.gift then
+			p.evGift = type(p.evGift) == "table" and p.evGift or {}
+			local k = e.key .. year
+			if not p.evGift[k] then
+				p.evGift[k] = true
+				p.coins = math.min(C.MAX_COINS, p.coins + (e.gift.c or 0))
+				p.tickets.prem = (p.tickets.prem or 0) + (e.gift.prem or 0)
+				dirty[player] = true
+				res.evGift = { n = e.n, icon = e.icon, r = e.gift }
+			end
+		end
+	end
 	res.profile = view(p)
 	return res
 end

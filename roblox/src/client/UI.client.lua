@@ -639,6 +639,7 @@ call = function(action, a1, a2)
 	if not ok or type(res) ~= "table" then toast("通信エラー。もう一度試してね"); return nil end
 	if res.profile then P = res.profile; myPasses = P.passes or {}; gotAt = os.clock() end
 	if res.err then toast(res.err) end
+	if res.evGift then DK.showEvGift(res.evGift) end
 	return res
 end
 local function owned(id) return P.cards[id] or 0 end
@@ -1442,6 +1443,21 @@ function DK.loginBonus()
 	b.ZIndex = 52
 end
 
+-- ---------- 自動イベント ----------
+-- いちばんコインが多いイベントの文（なければ nil）
+function DK.eventText()
+	local best
+	for _, e in ipairs(P.events or {}) do if not best or (e.mult or 1) > (best.mult or 1) then best = e end end
+	if not best or (best.mult or 1) <= 1 then return nil end
+	local m = (best.mult == math.floor(best.mult)) and tostring(math.floor(best.mult)) or tostring(best.mult)
+	return best.icon .. " " .. best.n .. "：バトルとミニゲームのコイン" .. m .. "倍！"
+end
+function DK.showEvGift(g)
+	if DK.titleUp then DK.pendingGift = g; return end
+	sfx(g.r.prem and "ssr" or "get"); flash(g.r.prem ~= nil)
+	toast(g.icon .. " " .. g.n .. "のプレゼント：" .. C.rewardText(g.r) .. " をゲット！")
+end
+
 -- ---------- コード（あいことば） ----------
 function DK.codeModal()
 	local ov = openOverlay()
@@ -2050,6 +2066,8 @@ renderHome = function()
 	local pk = place(packImage(left, "normal", selPack), 0.27, 0.12, 0.46, 0.52)
 	timerL = place(label(left, "", { TextColor3 = MUTED }, 22), 0.05, 0.66, 0.9, 0.08)
 	freeBtn = place(button(left, "", GOLD, function() openPackFlow("freePack") end, 28), 0.15, 0.77, 0.7, 0.16)
+	local ev = DK.eventText()
+	if ev then place(label(left, ev, { TextColor3 = GOLD, BackgroundTransparency = 0.2, BackgroundColor3 = RED }, 16), 0.03, 0.935, 0.94, 0.055).Name = "eventL" end
 	if player.UserId == game.CreatorId then -- 作った人だけ：テスト用にパックを回復
 		local db = place(button(left, "🛠 テスト：回復", GRAY, function()
 			local r = call("devRefill")
@@ -3681,6 +3699,7 @@ if _G.GENJU_TEST then _G.GENJU_TEST.opening = DK.opening; _G.GENJU_TEST.DK = DK 
 
 -- ---------- はじまり ----------
 -- タイトル画面（メインの絵とロゴ）
+DK.titleUp = true
 local titleF = make("TextButton", { Text = "", AutoButtonColor = false, Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(6, 3, 18), BorderSizePixel = 0, ZIndex = 85 }, gui)
 if Images.title then
 	local ti = make("ImageLabel", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Image = Images.title, ScaleType = Enum.ScaleType.Crop }, titleF)
@@ -3712,6 +3731,8 @@ titleReady = true
 function DK.titleStart()
 	if not titleReady then return end
 	titleReady = false
+	DK.titleUp = false
+	if DK.pendingGift then local g = DK.pendingGift; DK.pendingGift = nil; task.delay(3, function() DK.showEvGift(g) end) end
 	if DK.wantOp or (P.stats and (P.stats.packs or 0) == 0 and Images.opening and next(Images.opening)) then
 		-- はじめての人（と「オープニングを見る」を押した人）は、オープニングから
 		DK.wantOp = false
