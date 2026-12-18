@@ -441,6 +441,44 @@ function C.today(t)
 	return os.date("!%Y-%m-%d", (t or os.time()) + 9 * 3600) -- 日本時間の日付
 end
 
+-- ---------- 自動イベント（毎年・毎週、日付が来たら自動で始まって終わる） ----------
+-- md：毎年の日付（"月-日"、日本時間。to の日の終わりまで）、week：毎週の曜日（1=日 … 7=土）
+-- mult：バトルとミニゲームのコインが何倍か。gift：期間中に1回だけもらえるプレゼント
+C.EVENTS = {
+	{ key = "newyear", icon = "🎍", n = "お正月イベント", md = { "01-01", "01-07" }, mult = 2, gift = { prem = 1 } },
+	{ key = "valentine", icon = "💝", n = "バレンタインイベント", md = { "02-10", "02-14" }, mult = 2, gift = { c = 300 } },
+	{ key = "spring", icon = "🌸", n = "春のお花見イベント", md = { "03-25", "04-07" }, mult = 1.5, gift = { c = 300 } },
+	{ key = "gw", icon = "🎏", n = "ゴールデンウィークイベント", md = { "04-29", "05-05" }, mult = 2, gift = { prem = 1 } },
+	{ key = "summer", icon = "🌻", n = "夏休みイベント", md = { "07-20", "08-31" }, mult = 1.5, gift = { prem = 1 } },
+	{ key = "halloween", icon = "🎃", n = "ハロウィンイベント", md = { "10-25", "10-31" }, mult = 2, gift = { c = 300 } },
+	{ key = "xmas", icon = "🎄", n = "クリスマスイベント", md = { "12-20", "12-25" }, mult = 2, gift = { prem = 1 } },
+	{ key = "yearend", icon = "🔔", n = "年末イベント", md = { "12-28", "12-31" }, mult = 2, gift = { c = 300 } },
+	{ key = "weekend", icon = "🎉", n = "週末ボーナス", week = { 7, 1 }, mult = 2 },
+}
+-- いま開いているイベント（日本時間）
+function C.eventsAt(t)
+	local d = os.date("!*t", (t or os.time()) + 9 * 3600)
+	local md = string.format("%02d-%02d", d.month, d.day)
+	local out = {}
+	for _, e in ipairs(C.EVENTS) do
+		local on = false
+		if e.md then
+			if e.md[1] <= e.md[2] then on = md >= e.md[1] and md <= e.md[2] else on = md >= e.md[1] or md <= e.md[2] end
+		elseif e.week then
+			for _, w in ipairs(e.week) do if d.wday == w then on = true end end
+		end
+		if on then table.insert(out, e) end
+	end
+	return out, d.year
+end
+-- コインの倍率（いちばん大きいもの）
+function C.coinMult(t)
+	local m = 1
+	for _, e in ipairs(C.eventsAt(t)) do m = math.max(m, e.mult or 1) end
+	return m
+end
+function C.boostCoin(coin, t) return math.floor((coin or 0) * C.coinMult(t) + 0.5) end
+
 -- ---------- 対人戦・プレゼント ----------
 C.PVP_PER_DAY = 3       -- 対人戦でコインがもらえるのは1日3回まで
 C.COIN_PVP_WIN = 40

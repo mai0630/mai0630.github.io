@@ -482,3 +482,17 @@ end
 -- ログインボーナス：7日で1周、7日目はプレミアム券
 check(#C.LOGIN_BONUS == 7 and C.LOGIN_BONUS[7].prem == 1, "login bonus table")
 print("login bonus OK")
+-- 自動イベント：日付・曜日で自動で始まって終わる
+do
+	local function at(y, m, d, h) return os.time({ year = y, month = m, day = d, hour = h or 12 }) - 9 * 3600 + (os.time() - os.time(os.date("!*t"))) end
+	local function keys(t) local o = {} for _, e in ipairs(C.eventsAt(t)) do table.insert(o, e.key) end return table.concat(o, ",") end
+	check(keys(at(2027, 1, 1)) == "newyear", "newyear " .. keys(at(2027, 1, 1)))
+	check(keys(at(2027, 1, 8, 1)) == "", "newyear over " .. keys(at(2027, 1, 8, 1)))
+	check(keys(at(2026, 12, 19)) == "weekend", "saturday " .. keys(at(2026, 12, 19)))
+	check(keys(at(2026, 12, 20)) == "xmas,weekend", "xmas sunday " .. keys(at(2026, 12, 20)))
+	check(keys(at(2026, 12, 21)) == "xmas", "xmas monday")
+	check(keys(at(2026, 12, 18)) == "", "friday none")
+	check(C.coinMult(at(2026, 12, 19)) == 2 and C.coinMult(at(2026, 12, 18)) == 1 and C.coinMult(at(2027, 3, 26)) == 1.5, "mult")
+	check(C.boostCoin(50, at(2026, 12, 19)) == 100 and C.boostCoin(50, at(2026, 12, 18)) == 50, "boost")
+	print("events OK")
+end

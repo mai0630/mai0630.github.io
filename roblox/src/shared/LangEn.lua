@@ -368,6 +368,13 @@ add({
 	["SSRゲット"] = "Got an SSR!", ["伝説を超えた者"] = "Beyond Legend",
 })
 
+-- ■ 自動イベント
+add({
+	["お正月イベント"] = "New Year Event", ["バレンタインイベント"] = "Valentine Event", ["春のお花見イベント"] = "Spring Blossom Event",
+	["ゴールデンウィークイベント"] = "Golden Week Event", ["夏休みイベント"] = "Summer Vacation Event", ["ハロウィンイベント"] = "Halloween Event",
+	["クリスマスイベント"] = "Christmas Event", ["年末イベント"] = "Year-End Event", ["週末ボーナス"] = "Weekend Bonus",
+})
+
 -- ■ 小さな言葉（文の一部。最後の手段で、残った日本語をこれで置きかえる）
 add({
 	["枚"] = " cards", ["回"] = " times", ["秒"] = "s", ["点"] = " pts", ["問"] = "",
@@ -549,6 +556,8 @@ local R = {
 	{ "伝説の力！ (.+)", "Legendary power! %1" },
 	{ "本気の力！ (.+)", "Full power! %1" },
 	{ "(.+)・(.+)", "%1・%2" },
+	{ "(.-) (.+)：バトルとミニゲームのコイン(.+)倍！", "%1 %2: x%3 coins from battles and mini games!" },
+	{ "(.-) (.+)のプレゼント：(.+) をゲット！", "%1 %2 present: got %3!" },
 	-- オープニング
 	{ "初めてのプレゼント：💰(%d+) と 無料パック(%d+)つ！\nパックを開けてカードを集め、バトルでコインをかせごう。", "Your first gift: 💰%1 and %2 free packs!\nOpen packs to collect cards, and win battles to earn coins." },
 	{ "音のチェック：読み込み (%d+) / (%d+)　BGM (.*)", "Sound check: loaded %1 / %2  BGM %3" },
